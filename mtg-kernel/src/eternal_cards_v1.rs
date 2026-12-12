@@ -515,6 +515,12 @@ pub struct EternalStateV1 {
         skip_serializing_if = "crate::popular_w02_v1::StateV1::is_empty"
     )]
     pub popular_w02: crate::popular_w02_v1::StateV1,
+    #[cfg(feature = "popular-202612-fixtures")]
+    #[serde(
+        default,
+        skip_serializing_if = "crate::popular_w14_v1::StateV1::is_empty"
+    )]
+    pub popular_w14: crate::popular_w14_v1::StateV1,
 }
 
 fn is_no_emblem(emblems: &[bool; 2]) -> bool {
@@ -616,6 +622,8 @@ pub enum EternalTriggerV1 {
     PopularW03V1(crate::popular_w03_v1::TriggerV1),
     #[cfg(feature = "popular-202612-fixtures")]
     PopularW08V1(crate::popular_w08_v1::TriggerV1),
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW14V1(crate::popular_w14_v1::TriggerV1),
 }
 
 /// Effect leaves owned by this module, carried as
@@ -3375,6 +3383,12 @@ pub(crate) fn trigger_matches(
             condition, events, index, source, state,
         );
     }
+    // Lane w14's sacrifice conditions check their own source: they look back
+    // to the moment of the sacrifice.
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let EternalTriggerV1::PopularW14V1(condition) = condition {
+        return crate::popular_w14_v1::trigger_matches(condition, events, index, source, state);
+    }
     let Some(name) = definition_name(state, source) else {
         return false;
     };
@@ -3441,6 +3455,9 @@ pub(crate) fn trigger_matches(
         EternalTriggerV1::PopularW08V1(condition) => {
             crate::popular_w08_v1::trigger_matches(condition, events, index, source, state)
         }
+        // Dispatched before the battlefield-source check above.
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalTriggerV1::PopularW14V1(_) => false,
         EternalTriggerV1::Pf2aV1(condition) => {
             crate::eternal_pauper_pf2a_v1::trigger_matches(condition, events, index, source, state)
         }

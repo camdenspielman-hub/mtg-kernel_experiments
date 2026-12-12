@@ -9621,6 +9621,9 @@ pub(crate) fn log_sacrifice_owned(
         controller_before: live.controller,
         effective_subtype_ids_before: crate::engine::effective_subtype_ids(state, object),
     };
+    // Last-known artifact and token facts, in marker order (lane w14).
+    #[cfg(feature = "popular-202612-fixtures")]
+    crate::popular_w14_v1::note_sacrifice(state, object);
     state.engine.event_log.push(committed.clone());
     state.engine.event_history.push(committed)?;
     if let Some(input) = fiend_input {

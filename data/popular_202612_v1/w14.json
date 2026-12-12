@@ -3,7 +3,7 @@
  "cards": [
   {
    "name": "Biotech Specialist",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{R}{G}",
    "mana_value": 2,
    "colors": [
@@ -26,8 +26,14 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "etb_trigger",
+    "token_creation",
+    "lander",
+    "sacrifice_trigger",
+    "damage"
+   ]
   },
   {
    "name": "Greedy Freebooter",
@@ -86,7 +92,7 @@
   },
   {
    "name": "Obsessive Pursuit",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}{B}",
    "mana_value": 2,
    "colors": [
@@ -105,8 +111,17 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "etb_trigger",
+    "upkeep_trigger",
+    "life_loss",
+    "clue",
+    "attack_trigger",
+    "plus_one_counters",
+    "sacrificed_this_turn",
+    "lifelink"
+   ]
   },
   {
    "name": "Q, Stacking the Deck",
@@ -173,7 +188,7 @@
   },
   {
    "name": "The Sackville-Bagginses",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}{B}",
    "mana_value": 2,
    "colors": [
@@ -197,8 +212,15 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "etb_trigger",
+    "optional_sacrifice",
+    "draw",
+    "treasure",
+    "sacrifice_trigger",
+    "life_loss"
+   ]
   },
   {
    "name": "Umbral Collar Zealot",

@@ -3,7 +3,7 @@
 #![cfg(feature = "popular-202612-fixtures")]
 
 use mtg_kernel::card_def::{
-    card_id_by_name, CardCapability, CardType, Keywords, Subtype, CARD_DEFS,
+    card_id_by_name, CardCapability, CardType, Keywords, Subtype, Supertype, CARD_DEFS,
 };
 use mtg_kernel::engine::{self, Action, Decision, OptionalCostChoice};
 use mtg_kernel::event::{self, ProposedEvent};
@@ -34,6 +34,12 @@ const SMAUG: &str = "Smaug the Magnificent";
 const CHARM: &str = "Witherbloom Charm";
 const VEHICLE: &str = "Vehicle Token";
 const TREASURE: &str = "Treasure Token";
+const BIOTECH: &str = "Biotech Specialist";
+const SACKVILLE: &str = "The Sackville-Bagginses";
+const PURSUIT: &str = "Obsessive Pursuit";
+const LANDER: &str = "Lander Token";
+const CLUE: &str = "Clue Token";
+const ELVES: &str = "Llanowar Elves";
 
 const P0: PlayerId = PlayerId::P0;
 const P1: PlayerId = PlayerId::P1;
@@ -802,5 +808,687 @@ fn vehicle_token_crews_for_one_into_a_three_two_artifact_creature() {
         &state,
         vehicle,
         CardType::Creature
+    ));
+}
+
+// ---- Batch two: shared helpers ------------------------------------------------------
+
+/// Passes priority until the stack and pending triggers are empty, answering
+/// every trigger target with the opponent of its chooser (or the first legal
+/// target) and ordering simultaneous triggers as offered. Panics on any
+/// other choice.
+fn settle_targeting_opponent(state: &mut GameState) {
+    for _ in 0..200 {
+        match settle(state) {
+            None => return,
+            Some(Decision::ChooseTargets {
+                player,
+                legal_targets,
+                ..
+            }) => {
+                let opponent = Target::Player(player.opponent());
+                let target = if legal_targets.contains(&opponent) {
+                    opponent
+                } else {
+                    legal_targets[0]
+                };
+                act(state, Action::ChooseTarget(target));
+            }
+            Some(other) => panic!("unexpected choice: {other:?}"),
+        }
+    }
+    panic!("did not settle");
+}
+
+/// Activates Umbral Collar Zealot sacrificing `sacrificed`, answering the
+/// cost prompt if there is one, and stops before any trigger is announced.
+fn activate_zealot(state: &mut GameState, zealot: ObjectId, sacrificed: ObjectId) {
+    assert!(activatable(state, zealot, 0));
+    act(state, Action::ActivateAbility(zealot, 0));
+    if let Decision::ChooseCostTargets { candidates, .. } = next(state) {
+        assert!(candidates.contains(&sacrificed), "{candidates:?}");
+        act(state, Action::ChooseCostTarget(sacrificed));
+    }
+}
+
+/// Resolves everything, keeping every surveilled card on top and every
+/// trigger aimed at the opponent.
+fn settle_keeping_surveils(state: &mut GameState) {
+    for _ in 0..200 {
+        match settle(state) {
+            None => return,
+            Some(Decision::ChooseEffectOption {
+                option_count: 2, ..
+            }) => act(state, Action::ChooseEffectOption(0)),
+            Some(Decision::ChooseTargets {
+                player,
+                legal_targets,
+                ..
+            }) => {
+                let opponent = Target::Player(player.opponent());
+                assert!(legal_targets.contains(&opponent), "{legal_targets:?}");
+                act(state, Action::ChooseTarget(opponent));
+            }
+            Some(other) => panic!("unexpected choice: {other:?}"),
+        }
+    }
+    panic!("did not settle");
+}
+
+/// Sacrifices `object` the way an effect does, outside any ability.
+fn sacrifice_directly(state: &mut GameState, object: ObjectId) {
+    event::log_sacrifice(state, object);
+    event::propose_and_commit(state, ProposedEvent::zone_change(object, Zone::Graveyard));
+}
+
+fn life(state: &GameState, player: PlayerId) -> i32 {
+    state.players[player.index()].life
+}
+
+// ---- Batch two: definitions ----------------------------------------------------------
+
+#[test]
+fn w14_batch_two_cards_are_full_with_their_printed_characteristics() {
+    for name in [BIOTECH, SACKVILLE, PURSUIT, LANDER] {
+        let def = &CARD_DEFS[usize::from(id(name))];
+        assert_eq!(def.capability, CardCapability::Full, "{name}");
+        assert!(def.is_executable(), "{name}");
+        assert!(def.has_full_support(), "{name}");
+    }
+    let biotech = &CARD_DEFS[usize::from(id(BIOTECH))];
+    assert_eq!(biotech.types, &[CardType::Creature]);
+    assert_eq!(biotech.subtypes, &[Subtype::Insect, Subtype::Scientist]);
+    assert_eq!((biotech.power, biotech.toughness), (Some(1), Some(3)));
+    let sackville = &CARD_DEFS[usize::from(id(SACKVILLE))];
+    assert_eq!(sackville.supertypes, &[Supertype::Legendary]);
+    assert_eq!(sackville.subtypes, &[Subtype::Halfling, Subtype::Citizen]);
+    assert_eq!((sackville.power, sackville.toughness), (Some(2), Some(2)));
+    let pursuit = &CARD_DEFS[usize::from(id(PURSUIT))];
+    assert_eq!(pursuit.types, &[CardType::Enchantment]);
+    let lander = &CARD_DEFS[usize::from(id(LANDER))];
+    assert!(lander.is_token);
+    assert_eq!(lander.types, &[CardType::Artifact]);
+    assert_eq!(lander.subtypes, &[Subtype::Lander]);
+    assert_eq!((lander.power, lander.toughness), (None, None));
+}
+
+// ---- Biotech Specialist and the Lander token -------------------------------------------
+
+#[test]
+fn biotech_specialist_enters_and_creates_a_lander_token() {
+    let mut state = plains();
+    let biotech = put(&mut state, P0, BIOTECH, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::R, ManaColor::G], 0);
+    cast(&mut state, biotech);
+    settled(&mut state);
+    assert_eq!(zone(&state, biotech), Zone::Battlefield);
+    let landers = named(&state, P0, LANDER);
+    assert_eq!(landers.len(), 1);
+    let lander = landers[0];
+    assert!(state.objects.get(lander).v4.is_token);
+    assert!(engine::object_has_type(&state, lander, CardType::Artifact));
+    assert!(!engine::object_has_type(&state, lander, CardType::Creature));
+    assert!(engine::has_effective_subtype(
+        &state,
+        lander,
+        Subtype::Lander
+    ));
+    assert_eq!(engine::object_color_mask(&state, lander), 0, "colorless");
+    assert!(named(&state, P1, LANDER).is_empty());
+    assert_eq!(life(&state, P1), 20, "nothing was sacrificed");
+}
+
+#[test]
+fn lander_token_pays_two_taps_and_sacrifices_itself_to_fetch_a_basic_land_tapped() {
+    let mut state = plains();
+    let passage = put(&mut state, P0, "Fabled Passage", Zone::Library);
+    let elves = put(&mut state, P0, ELVES, Zone::Library);
+    let forest = put(&mut state, P0, "Forest", Zone::Library);
+    let lander = put(&mut state, P0, LANDER, Zone::Battlefield);
+    // An artifact that is not a creature taps the turn it arrives.
+    state.objects.get_mut(lander).summoning_sick = true;
+    assert!(!activatable(&mut state, lander, 0), "{{2}} unpaid");
+    pool(&mut state, P0, &[], 2);
+    state.objects.get_mut(lander).tapped = true;
+    assert!(!activatable(&mut state, lander, 0), "{{T}} in the cost");
+    state.objects.get_mut(lander).tapped = false;
+    assert!(activatable(&mut state, lander, 0));
+    act(&mut state, Action::ActivateAbility(lander, 0));
+    priority(&mut state);
+    assert_ne!(
+        zone(&state, lander),
+        Zone::Battlefield,
+        "sacrificed as a cost"
+    );
+    assert_eq!(
+        state.players[0].mana_pool.iter().sum::<u8>(),
+        0,
+        "{{2}} paid"
+    );
+    let Some(Decision::ChooseEffectTargets {
+        player: P0,
+        legal_targets,
+        ..
+    }) = settle(&mut state)
+    else {
+        panic!("library search");
+    };
+    assert!(legal_targets.contains(&Target::Object(forest)));
+    assert!(legal_targets.contains(&Target::Object(state.players[0].library[3])));
+    assert!(
+        !legal_targets.contains(&Target::Object(passage)),
+        "not basic"
+    );
+    assert!(
+        !legal_targets.contains(&Target::Object(elves)),
+        "not a land"
+    );
+    act(
+        &mut state,
+        Action::ChooseEffectTarget(Target::Object(forest)),
+    );
+    if let Decision::ChooseEffectTargets {
+        can_finish: true, ..
+    } = next(&mut state)
+    {
+        act(&mut state, Action::FinishEffectSelection);
+    }
+    settled(&mut state);
+    assert_eq!(zone(&state, forest), Zone::Battlefield);
+    assert_eq!(state.objects.get(forest).controller, P0);
+    assert!(state.objects.get(forest).tapped, "tapped");
+    assert_eq!(state.players[0].library.len(), 22);
+    assert!(named(&state, P0, LANDER).is_empty());
+}
+
+#[test]
+fn biotech_specialist_deals_two_to_target_opponent_whenever_you_sacrifice_an_artifact() {
+    let mut state = plains();
+    let biotech = put(&mut state, P0, BIOTECH, Zone::Battlefield);
+    let zealot = put(&mut state, P0, ZEALOT, Zone::Battlefield);
+    let treasure = put(&mut state, P0, TREASURE, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    // A creature that is not an artifact: no trigger.
+    activate_zealot(&mut state, zealot, elves);
+    surveil_one(&mut state, false);
+    settled(&mut state);
+    assert_eq!(zone(&state, elves), Zone::Graveyard);
+    assert_eq!(life(&state, P1), 20);
+    // The Treasure: the trigger targets an opponent, never its controller.
+    activate_zealot(&mut state, zealot, treasure);
+    let Decision::ChooseTargets {
+        player: P0,
+        legal_targets,
+        ..
+    } = next(&mut state)
+    else {
+        panic!("Biotech Specialist's target");
+    };
+    assert_eq!(legal_targets, vec![Target::Player(P1)]);
+    act(&mut state, Action::ChooseTarget(Target::Player(P1)));
+    // It resolves above the surveil ability.
+    priority(&mut state);
+    assert_eq!(state.stack.last().map(|item| item.source), Some(biotech));
+    surveil_one(&mut state, false);
+    assert_eq!(life(&state, P1), 18);
+    settled(&mut state);
+    assert_eq!(life(&state, P1), 18);
+    assert_eq!(life(&state, P0), 20);
+}
+
+#[test]
+fn biotech_specialist_ignores_an_opponents_artifact_sacrifice() {
+    let mut state = plains();
+    put(&mut state, P0, BIOTECH, Zone::Battlefield);
+    let zealot = put(&mut state, P1, ZEALOT, Zone::Battlefield);
+    let treasure = put(&mut state, P1, TREASURE, Zone::Battlefield);
+    state.priority_player = P1;
+    activate_zealot(&mut state, zealot, treasure);
+    let Some(Decision::ChooseEffectOption {
+        player: P1,
+        option_count: 2,
+        ..
+    }) = settle(&mut state)
+    else {
+        panic!("P1's surveil, and no Biotech trigger");
+    };
+    act(&mut state, Action::ChooseEffectOption(0));
+    settled(&mut state);
+    assert_eq!(zone(&state, treasure), Zone::Graveyard);
+    assert_eq!((life(&state, P0), life(&state, P1)), (20, 20));
+}
+
+#[test]
+fn biotech_specialist_and_sackville_see_a_lander_sacrificed_for_its_own_ability() {
+    let mut state = plains();
+    put(&mut state, P0, BIOTECH, Zone::Battlefield);
+    put(&mut state, P0, SACKVILLE, Zone::Battlefield);
+    let lander = put(&mut state, P0, LANDER, Zone::Battlefield);
+    pool(&mut state, P0, &[], 2);
+    assert!(activatable(&mut state, lander, 0));
+    act(&mut state, Action::ActivateAbility(lander, 0));
+    let mut searched = false;
+    for _ in 0..50 {
+        match settle(&mut state) {
+            None => break,
+            Some(Decision::ChooseTargets {
+                player: P0,
+                legal_targets,
+                ..
+            }) => {
+                assert_eq!(legal_targets, vec![Target::Player(P1)]);
+                act(&mut state, Action::ChooseTarget(Target::Player(P1)));
+            }
+            Some(Decision::ChooseEffectTargets {
+                player: P0,
+                legal_targets,
+                selected_count: 0,
+                ..
+            }) => {
+                // Both triggers resolve before the search below them.
+                assert_eq!(life(&state, P1), 17);
+                searched = true;
+                act(&mut state, Action::ChooseEffectTarget(legal_targets[0]));
+            }
+            Some(Decision::ChooseEffectTargets {
+                can_finish: true, ..
+            }) => act(&mut state, Action::FinishEffectSelection),
+            Some(other) => panic!("unexpected choice: {other:?}"),
+        }
+    }
+    assert!(searched);
+    assert_eq!(life(&state, P1), 17, "2 from Biotech, 1 from Sackville");
+    let lands: Vec<ObjectId> = state.players[0]
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|&object| engine::object_has_type(&state, object, CardType::Land))
+        .collect();
+    assert_eq!(lands.len(), 1);
+    assert!(state.objects.get(lands[0]).tapped);
+}
+
+#[test]
+fn a_treasure_sacrificed_for_mana_triggers_biotech_and_sackville() {
+    let mut state = plains();
+    put(&mut state, P0, BIOTECH, Zone::Battlefield);
+    put(&mut state, P0, SACKVILLE, Zone::Battlefield);
+    let treasure = put(&mut state, P0, TREASURE, Zone::Battlefield);
+    act(
+        &mut state,
+        Action::ActivateManaAbilityChoice(treasure, ManaColor::B),
+    );
+    assert_eq!(state.players[0].mana_pool[ManaColor::B.pool_index()], 1);
+    assert_ne!(zone(&state, treasure), Zone::Battlefield);
+    settle_targeting_opponent(&mut state);
+    assert_eq!(life(&state, P1), 17);
+    assert_eq!(life(&state, P0), 20);
+}
+
+#[test]
+fn biotech_specialist_leaving_after_the_artifact_still_sees_it() {
+    let mut state = plains();
+    let biotech = put(&mut state, P0, BIOTECH, Zone::Battlefield);
+    let treasure = put(&mut state, P0, TREASURE, Zone::Battlefield);
+    // One batch: the Treasure is sacrificed, then Biotech Specialist. A
+    // sacrifice trigger looks back in time, so Biotech saw the Treasure go.
+    sacrifice_directly(&mut state, treasure);
+    sacrifice_directly(&mut state, biotech);
+    let Decision::ChooseTargets {
+        player: P0,
+        legal_targets,
+        ..
+    } = next(&mut state)
+    else {
+        panic!("Biotech Specialist's look-back trigger");
+    };
+    assert_eq!(legal_targets, vec![Target::Player(P1)]);
+    act(&mut state, Action::ChooseTarget(Target::Player(P1)));
+    settled(&mut state);
+    assert_eq!(zone(&state, biotech), Zone::Graveyard);
+    assert_eq!(life(&state, P1), 18);
+}
+
+#[test]
+fn biotech_specialist_arriving_after_the_sacrifice_does_not_trigger() {
+    let mut state = plains();
+    let treasure = put(&mut state, P0, TREASURE, Zone::Battlefield);
+    let biotech = put(&mut state, P0, BIOTECH, Zone::Hand);
+    sacrifice_directly(&mut state, treasure);
+    event::propose_and_commit(
+        &mut state,
+        ProposedEvent::zone_change(biotech, Zone::Battlefield),
+    );
+    // Only its entry trigger: the Lander token, and no damage prompt.
+    settled(&mut state);
+    assert_eq!(zone(&state, biotech), Zone::Battlefield);
+    assert_eq!(named(&state, P0, LANDER).len(), 1);
+    assert_eq!(life(&state, P1), 20);
+}
+
+// ---- The Sackville-Bagginses --------------------------------------------------------
+
+#[test]
+fn sackville_may_sacrifice_another_creature_or_artifact_to_draw_and_make_a_treasure() {
+    for accept in [true, false] {
+        let mut state = plains();
+        let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+        let treasure = put(&mut state, P0, TREASURE, Zone::Battlefield);
+        let forest = put(&mut state, P0, "Forest", Zone::Battlefield);
+        let theirs = put(&mut state, P1, ELVES, Zone::Battlefield);
+        let sackville = put(&mut state, P0, SACKVILLE, Zone::Hand);
+        pool(&mut state, P0, &[ManaColor::B], 1);
+        cast(&mut state, sackville);
+        let Some(Decision::ChooseEffectTargets {
+            player: P0,
+            legal_targets,
+            can_finish: true,
+            max_targets: 1,
+            ..
+        }) = settle(&mut state)
+        else {
+            panic!("optional sacrifice");
+        };
+        // Not itself, a land, or an opponent's creature.
+        assert_eq!(
+            legal_targets,
+            vec![Target::Object(elves), Target::Object(treasure)]
+        );
+        act(
+            &mut state,
+            if accept {
+                Action::ChooseEffectTarget(Target::Object(elves))
+            } else {
+                Action::FinishEffectSelection
+            },
+        );
+        settled(&mut state);
+        assert_eq!(zone(&state, sackville), Zone::Battlefield);
+        assert_eq!(
+            zone(&state, elves),
+            if accept {
+                Zone::Graveyard
+            } else {
+                Zone::Battlefield
+            }
+        );
+        for object in [treasure, forest, theirs] {
+            assert_eq!(zone(&state, object), Zone::Battlefield);
+        }
+        let drawn = usize::from(accept);
+        assert_eq!(state.players[0].hand.len(), drawn);
+        assert_eq!(state.players[0].library.len(), 20 - drawn);
+        assert_eq!(named(&state, P0, TREASURE).len(), 1 + drawn);
+        assert_eq!(life(&state, P1), 20, "the Elves are not a token");
+    }
+}
+
+#[test]
+fn sackville_sacrificing_a_token_on_entry_also_drains_one() {
+    let mut state = plains();
+    let treasure = put(&mut state, P0, TREASURE, Zone::Battlefield);
+    let sackville = put(&mut state, P0, SACKVILLE, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::B], 1);
+    cast(&mut state, sackville);
+    let Some(Decision::ChooseEffectTargets { legal_targets, .. }) = settle(&mut state) else {
+        panic!("optional sacrifice");
+    };
+    assert_eq!(legal_targets, vec![Target::Object(treasure)]);
+    act(
+        &mut state,
+        Action::ChooseEffectTarget(Target::Object(treasure)),
+    );
+    let Some(Decision::ChooseTargets {
+        player: P0,
+        legal_targets,
+        ..
+    }) = settle(&mut state)
+    else {
+        panic!("the token trigger's target");
+    };
+    assert_eq!(legal_targets, vec![Target::Player(P1)]);
+    // The draw and the new Treasure came first, with the entry ability.
+    assert_eq!(state.players[0].hand.len(), 1);
+    act(&mut state, Action::ChooseTarget(Target::Player(P1)));
+    settled(&mut state);
+    assert_eq!(life(&state, P1), 19);
+    assert_eq!(life(&state, P0), 20);
+    let treasures = named(&state, P0, TREASURE);
+    assert_eq!(treasures.len(), 1);
+    assert_ne!(treasures[0], treasure);
+}
+
+#[test]
+fn sackville_with_nothing_else_to_sacrifice_does_nothing() {
+    let mut state = plains();
+    put(&mut state, P0, "Forest", Zone::Battlefield);
+    put(&mut state, P1, TREASURE, Zone::Battlefield);
+    let sackville = put(&mut state, P0, SACKVILLE, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::B], 1);
+    cast(&mut state, sackville);
+    settled(&mut state);
+    assert_eq!(zone(&state, sackville), Zone::Battlefield);
+    assert!(state.players[0].hand.is_empty());
+    assert!(named(&state, P0, TREASURE).is_empty());
+}
+
+#[test]
+fn sackville_drains_one_whenever_you_sacrifice_a_token_but_not_a_nontoken() {
+    let mut state = plains();
+    let sackville = put(&mut state, P0, SACKVILLE, Zone::Battlefield);
+    let zealot = put(&mut state, P0, ZEALOT, Zone::Battlefield);
+    let treasure = put(&mut state, P0, TREASURE, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    activate_zealot(&mut state, zealot, elves);
+    surveil_one(&mut state, false);
+    settled(&mut state);
+    assert_eq!(life(&state, P1), 20, "a nontoken creature");
+    activate_zealot(&mut state, zealot, treasure);
+    let Decision::ChooseTargets {
+        player: P0,
+        legal_targets,
+        ..
+    } = next(&mut state)
+    else {
+        panic!("Sackville's target");
+    };
+    assert_eq!(legal_targets, vec![Target::Player(P1)]);
+    act(&mut state, Action::ChooseTarget(Target::Player(P1)));
+    priority(&mut state);
+    assert_eq!(state.stack.last().map(|item| item.source), Some(sackville));
+    settle_keeping_surveils(&mut state);
+    assert_eq!(life(&state, P1), 19);
+    assert_eq!(life(&state, P0), 20);
+}
+
+#[test]
+fn sackville_ignores_an_opponents_token_sacrifice() {
+    let mut state = plains();
+    put(&mut state, P0, SACKVILLE, Zone::Battlefield);
+    let treasure = put(&mut state, P1, TREASURE, Zone::Battlefield);
+    sacrifice_directly(&mut state, treasure);
+    settled(&mut state);
+    assert_ne!(zone(&state, treasure), Zone::Battlefield);
+    assert_eq!((life(&state, P0), life(&state, P1)), (20, 20));
+}
+
+// ---- Obsessive Pursuit --------------------------------------------------------------
+
+#[test]
+fn obsessive_pursuit_enters_losing_one_life_and_making_a_clue() {
+    let mut state = plains();
+    let pursuit = put(&mut state, P0, PURSUIT, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::B], 1);
+    cast(&mut state, pursuit);
+    settled(&mut state);
+    assert_eq!(zone(&state, pursuit), Zone::Battlefield);
+    assert_eq!(life(&state, P0), 19);
+    assert_eq!(named(&state, P0, CLUE).len(), 1);
+    assert!(named(&state, P1, CLUE).is_empty());
+    assert_eq!(life(&state, P1), 20);
+}
+
+#[test]
+fn obsessive_pursuit_loses_one_and_makes_a_clue_at_its_controllers_upkeep_only() {
+    let mut state = plains();
+    put(&mut state, P0, PURSUIT, Zone::Battlefield);
+    to_next_turn(&mut state);
+    assert_eq!(state.active_player, P1);
+    assert_eq!(life(&state, P0), 20);
+    assert!(named(&state, P0, CLUE).is_empty());
+    to_next_turn(&mut state);
+    assert_eq!(state.active_player, P0);
+    assert_eq!(life(&state, P0), 19);
+    assert_eq!(named(&state, P0, CLUE).len(), 1);
+    assert!(named(&state, P1, CLUE).is_empty());
+}
+
+/// Moves to declare attackers, attacks with `attackers`, and returns the
+/// legal targets of Obsessive Pursuit's trigger.
+fn attack_with(state: &mut GameState, attackers: Vec<ObjectId>) -> Vec<Target> {
+    pass_until(state, |s| s.step == Step::DeclareAttackers);
+    act(state, Action::DeclareAttackers(attackers));
+    let Decision::ChooseTargets {
+        player: P0,
+        legal_targets,
+        ..
+    } = next(state)
+    else {
+        panic!("Obsessive Pursuit's target");
+    };
+    legal_targets
+}
+
+#[test]
+fn obsessive_pursuit_puts_x_counters_where_x_is_permanents_you_sacrificed_this_turn() {
+    for sacrificed in [0usize, 1, 2] {
+        let mut state = plains();
+        let pursuit = put(&mut state, P0, PURSUIT, Zone::Battlefield);
+        let zealot = put(&mut state, P0, ZEALOT, Zone::Battlefield);
+        let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+        let wall = put(&mut state, P0, "Wall of Roots", Zone::Battlefield);
+        let blocker = put(&mut state, P1, "Gurmag Angler", Zone::Battlefield);
+        for _ in 0..sacrificed {
+            let treasure = put(&mut state, P0, TREASURE, Zone::Battlefield);
+            activate_zealot(&mut state, zealot, treasure);
+            surveil_one(&mut state, false);
+            settled(&mut state);
+        }
+        // The opponent's sacrifice is theirs, not yours.
+        let theirs = put(&mut state, P1, TREASURE, Zone::Battlefield);
+        sacrifice_directly(&mut state, theirs);
+        settled(&mut state);
+        let legal = attack_with(&mut state, vec![elves, zealot]);
+        assert!(legal.contains(&Target::Object(elves)));
+        assert!(legal.contains(&Target::Object(zealot)));
+        for object in [pursuit, wall, blocker] {
+            assert!(!legal.contains(&Target::Object(object)), "{object:?}");
+        }
+        assert!(!legal.iter().any(|t| matches!(t, Target::Player(_))));
+        act(&mut state, Action::ChooseTarget(Target::Object(elves)));
+        settled(&mut state);
+        assert_eq!(
+            state.objects.get(elves).counters.plus1_plus1,
+            sacrificed as i32
+        );
+        assert_eq!(state.objects.get(zealot).counters.plus1_plus1, 0);
+        assert!(!engine::has_effective_keyword(
+            &state,
+            elves,
+            Keywords::LIFELINK
+        ));
+        assert_eq!(
+            power_toughness(&state, elves),
+            (1 + sacrificed as i32, 1 + sacrificed as i32)
+        );
+    }
+}
+
+#[test]
+fn obsessive_pursuit_counts_a_sacrifice_in_response_and_grants_lifelink_at_three() {
+    let mut state = plains();
+    put(&mut state, P0, PURSUIT, Zone::Battlefield);
+    let zealot = put(&mut state, P0, ZEALOT, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let treasures: Vec<ObjectId> = (0..3)
+        .map(|_| put(&mut state, P0, TREASURE, Zone::Battlefield))
+        .collect();
+    for &treasure in &treasures[..2] {
+        activate_zealot(&mut state, zealot, treasure);
+        surveil_one(&mut state, false);
+        settled(&mut state);
+    }
+    attack_with(&mut state, vec![elves]);
+    act(&mut state, Action::ChooseTarget(Target::Object(elves)));
+    // In response, the third permanent: X is counted as the ability resolves.
+    activate_zealot(&mut state, zealot, treasures[2]);
+    surveil_one(&mut state, false);
+    settled(&mut state);
+    assert_eq!(state.objects.get(elves).counters.plus1_plus1, 3);
+    assert!(engine::has_effective_keyword(
+        &state,
+        elves,
+        Keywords::LIFELINK
+    ));
+    pass_until(&mut state, |s| s.step == Step::Main2);
+    assert_eq!(life(&state, P1), 16);
+    assert_eq!(life(&state, P0), 24, "lifelink");
+    to_next_turn(&mut state);
+    assert!(
+        !engine::has_effective_keyword(&state, elves, Keywords::LIFELINK),
+        "until end of turn"
+    );
+    assert_eq!(state.objects.get(elves).counters.plus1_plus1, 3);
+}
+
+#[test]
+fn obsessive_pursuit_forgets_last_turns_sacrifices() {
+    let mut state = plains();
+    put(&mut state, P0, PURSUIT, Zone::Battlefield);
+    let zealot = put(&mut state, P0, ZEALOT, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    for _ in 0..3 {
+        let treasure = put(&mut state, P0, TREASURE, Zone::Battlefield);
+        activate_zealot(&mut state, zealot, treasure);
+        surveil_one(&mut state, false);
+        settled(&mut state);
+    }
+    to_next_turn(&mut state);
+    to_next_turn(&mut state);
+    assert_eq!(state.active_player, P0);
+    assert_eq!(life(&state, P0), 19, "one upkeep");
+    attack_with(&mut state, vec![elves]);
+    act(&mut state, Action::ChooseTarget(Target::Object(elves)));
+    settled(&mut state);
+    assert_eq!(state.objects.get(elves).counters.plus1_plus1, 0);
+    assert!(!engine::has_effective_keyword(
+        &state,
+        elves,
+        Keywords::LIFELINK
+    ));
+}
+
+#[test]
+fn obsessive_pursuit_does_nothing_once_its_target_is_gone() {
+    let mut state = plains();
+    put(&mut state, P0, PURSUIT, Zone::Battlefield);
+    let zealot = put(&mut state, P0, ZEALOT, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let treasure = put(&mut state, P0, TREASURE, Zone::Battlefield);
+    activate_zealot(&mut state, zealot, treasure);
+    surveil_one(&mut state, false);
+    settled(&mut state);
+    attack_with(&mut state, vec![elves, zealot]);
+    act(&mut state, Action::ChooseTarget(Target::Object(elves)));
+    // In response, the target itself is sacrificed.
+    activate_zealot(&mut state, zealot, elves);
+    surveil_one(&mut state, false);
+    settled(&mut state);
+    assert_eq!(zone(&state, elves), Zone::Graveyard);
+    assert_eq!(state.objects.get(zealot).counters.plus1_plus1, 0);
+    assert!(!engine::has_effective_keyword(
+        &state,
+        zealot,
+        Keywords::LIFELINK
     ));
 }

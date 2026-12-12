@@ -9,7 +9,8 @@
 use super::standard_lands::StandardLandFields;
 #[allow(unused_imports)]
 use super::{
-    AbilityCostRecipe, AbilityEffectRecipe, ActivatedAbilityRecipe, PermanentFilterRecipe, Special,
+    AbilityCostRecipe, AbilityEffectRecipe, ActivatedAbilityRecipe, LibrarySearchFilterRecipe,
+    PermanentFilterRecipe, Special,
 };
 
 /// Witherbloom Charm's first mode is its printed spell program; the other
@@ -57,10 +58,33 @@ const VEHICLE_TOKEN: [ActivatedAbilityRecipe; 1] = [ActivatedAbilityRecipe {
     max_activations_per_turn: None,
 }];
 
+/// Biotech Specialist's Lander token: "{2}, {T}, Sacrifice this token:
+/// Search your library for a basic land card, put it onto the battlefield
+/// tapped, then shuffle." (Evolving Wilds' search, with a mana cost.)
+const LANDER_TOKEN: [ActivatedAbilityRecipe; 1] = [ActivatedAbilityRecipe {
+    cost: &[
+        AbilityCostRecipe::Mana {
+            colored: None,
+            generic: 2,
+        },
+        AbilityCostRecipe::Tap,
+        AbilityCostRecipe::SacrificeSelf,
+    ],
+    effect: AbilityEffectRecipe::SearchLibraryToBattlefieldTapped {
+        filter: LibrarySearchFilterRecipe::BasicLand,
+    },
+    activation_zone: "Battlefield",
+    sorcery_speed_only: false,
+    target_spec: "None",
+    activation_target_filter: "TargetSpecOnly",
+    max_activations_per_turn: None,
+}];
+
 pub(super) fn activated_ability_recipes_for(name: &str) -> &'static [ActivatedAbilityRecipe] {
     match name {
         "Umbral Collar Zealot" => &UMBRAL_COLLAR_ZEALOT,
         "Vehicle Token" => &VEHICLE_TOKEN,
+        "Lander Token" => &LANDER_TOKEN,
         _ => &[],
     }
 }
@@ -74,6 +98,10 @@ pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
         "Smaug the Magnificent" => "flying;haste;attacks:damage_any_target_equal_to_controlled_treasures;your_upkeep:create_treasure_token",
         "Witherbloom Charm" => "spell:choose_one:may_sacrifice_a_permanent_if_you_do_draw_2|gain_5|destroy_nonland_permanent_mv_le_2",
         "Vehicle Token" => "crew:1",
+        "Lander Token" => "activated:2_tap_sacrifice_self:search_basic_land_battlefield_tapped_shuffle",
+        "Biotech Specialist" => "etb:create_lander_token;you_sacrifice_artifact_lki:damage_2_target_opponent",
+        "The Sackville-Bagginses" => "etb:may_sacrifice_another_creature_or_artifact_if_you_do_draw_1_create_treasure;you_sacrifice_token_lki:target_opponent_loses_1",
+        "Obsessive Pursuit" => "etb_and_your_upkeep:lose_1_create_clue;you_attack:x_plus_one_counters_target_attacking_x_permanents_you_sacrificed_this_turn_lifelink_if_x_ge_3",
         _ => "",
     }
 }
