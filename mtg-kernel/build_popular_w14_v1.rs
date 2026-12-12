@@ -8,34 +8,99 @@
 
 use super::standard_lands::StandardLandFields;
 #[allow(unused_imports)]
-use super::{AbilityCostRecipe, AbilityEffectRecipe, ActivatedAbilityRecipe, Special};
+use super::{
+    AbilityCostRecipe, AbilityEffectRecipe, ActivatedAbilityRecipe, PermanentFilterRecipe, Special,
+};
 
-pub(super) fn special_for(_name: &str) -> Option<Special> {
-    None
+/// Witherbloom Charm's first mode is its printed spell program; the other
+/// two are `mode2_for` and `mode3_for`.
+pub(super) fn special_for(name: &str) -> Option<Special> {
+    match name {
+        "Witherbloom Charm" => Some(Special::StandardProgram {
+            target_spec: "TargetSpec::None",
+            program: "crate::popular_w14_v1::witherbloom_sacrifice",
+        }),
+        _ => None,
+    }
 }
 
-pub(super) fn keywords_for(_name: &str) -> &'static [&'static str] {
-    &[]
+pub(super) fn keywords_for(name: &str) -> &'static [&'static str] {
+    match name {
+        "Smaug the Magnificent" => &["Keywords::FLYING", "Keywords::HASTE"],
+        _ => &[],
+    }
 }
 
-pub(super) fn activated_ability_recipes_for(_name: &str) -> &'static [ActivatedAbilityRecipe] {
-    &[]
+/// Umbral Collar Zealot: "Sacrifice another creature or artifact: Surveil 1."
+const UMBRAL_COLLAR_ZEALOT: [ActivatedAbilityRecipe; 1] = [ActivatedAbilityRecipe {
+    cost: &[AbilityCostRecipe::SacrificeControlled {
+        count: 1,
+        filter: PermanentFilterRecipe::AnotherArtifactOrCreature,
+    }],
+    effect: AbilityEffectRecipe::Surveil(1),
+    activation_zone: "Battlefield",
+    sorcery_speed_only: false,
+    target_spec: "None",
+    activation_target_filter: "TargetSpecOnly",
+    max_activations_per_turn: None,
+}];
+
+/// Chandra, Spark Hunter's token: "a 3/2 colorless Vehicle artifact token
+/// with crew 1" (Smuggler's Copter's crew ability).
+const VEHICLE_TOKEN: [ActivatedAbilityRecipe; 1] = [ActivatedAbilityRecipe {
+    cost: &[AbilityCostRecipe::Crew(1)],
+    effect: AbilityEffectRecipe::StandardProgram("crate::standard_cards_v1::crew_animation"),
+    activation_zone: "Battlefield",
+    sorcery_speed_only: false,
+    target_spec: "None",
+    activation_target_filter: "TargetSpecOnly",
+    max_activations_per_turn: None,
+}];
+
+pub(super) fn activated_ability_recipes_for(name: &str) -> &'static [ActivatedAbilityRecipe] {
+    match name {
+        "Umbral Collar Zealot" => &UMBRAL_COLLAR_ZEALOT,
+        "Vehicle Token" => &VEHICLE_TOKEN,
+        _ => &[],
+    }
 }
 
-pub(super) fn trigger_recipe_for(_name: &str) -> &'static str {
-    ""
+/// Identity tokens for the card-db hash. The triggers themselves are
+/// `popular_w14_v1::triggers_for`.
+pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
+    match name {
+        "Greedy Freebooter" => "dies:scry_1:create_treasure_token",
+        "Umbral Collar Zealot" => "activated:sacrifice_another_creature_or_artifact:surveil_1",
+        "Smaug the Magnificent" => "flying;haste;attacks:damage_any_target_equal_to_controlled_treasures;your_upkeep:create_treasure_token",
+        "Witherbloom Charm" => "spell:choose_one:may_sacrifice_a_permanent_if_you_do_draw_2|gain_5|destroy_nonland_permanent_mv_le_2",
+        "Vehicle Token" => "crew:1",
+        _ => "",
+    }
 }
 
 pub(super) fn alt_cost_for(_name: &str) -> &'static str {
     "None"
 }
 
-pub(super) fn mode2_for(_name: &str) -> &'static str {
-    "None"
+pub(super) fn mode2_for(name: &str) -> &'static str {
+    match name {
+        "Witherbloom Charm" => concat!(
+            "Some(ModeDef { target_spec: TargetSpec::None, ",
+            "effect: crate::popular_w14_v1::witherbloom_gain })"
+        ),
+        _ => "None",
+    }
 }
 
-pub(super) fn mode3_for(_name: &str) -> &'static str {
-    "None"
+pub(super) fn mode3_for(name: &str) -> &'static str {
+    match name {
+        "Witherbloom Charm" => concat!(
+            "Some(ModeDef { target_spec: TargetSpec::StandardV1(",
+            "crate::standard_cards_v1::StandardTargetV1::NonlandPermanentManaValueAtMostV1(2)), ",
+            "effect: crate::popular_w14_v1::witherbloom_destroy })"
+        ),
+        _ => "None",
+    }
 }
 
 pub(super) fn additional_modes_for(_name: &str) -> &'static str {

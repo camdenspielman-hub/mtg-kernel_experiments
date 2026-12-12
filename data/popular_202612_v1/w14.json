@@ -31,7 +31,7 @@
   },
   {
    "name": "Greedy Freebooter",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{B}",
    "mana_value": 1,
    "colors": [
@@ -53,8 +53,12 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "simple",
+   "mechanics": [
+    "dies_trigger",
+    "scry",
+    "treasure"
+   ]
   },
   {
    "name": "Lively Dirge",
@@ -134,7 +138,7 @@
   },
   {
    "name": "Smaug the Magnificent",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{R}{R}",
    "mana_value": 4,
    "colors": [
@@ -157,8 +161,15 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "flying",
+    "haste",
+    "attack_trigger",
+    "upkeep_trigger",
+    "treasure",
+    "dynamic_damage"
+   ]
   },
   {
    "name": "The Sackville-Bagginses",
@@ -191,7 +202,7 @@
   },
   {
    "name": "Umbral Collar Zealot",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}{B}",
    "mana_value": 2,
    "colors": [
@@ -213,12 +224,16 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "simple",
+   "mechanics": [
+    "activated_ability",
+    "sacrifice_cost",
+    "surveil"
+   ]
   },
   {
    "name": "Witherbloom Charm",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{B}{G}",
    "mana_value": 2,
    "colors": [
@@ -238,8 +253,14 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "modal",
+    "sacrifice",
+    "draw",
+    "lifegain",
+    "destroy"
+   ]
   },
   {
    "name": "Chandra, Spark Hunter",
