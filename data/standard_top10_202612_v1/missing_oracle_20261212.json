@@ -1,0 +1,1403 @@
+{
+ "schema": "scryfall_oracle_snapshot/v1",
+ "captured": "2026-12-12",
+ "source": "https://api.scryfall.com/cards/named?exact=",
+ "note": "Cards in the top-10 Standard lists that were absent from the popular-202612 catalog when captured.",
+ "cards": [
+  {
+   "name": "Ba Sing Se",
+   "mana_cost": "",
+   "cmc": 0.0,
+   "type_line": "Land",
+   "oracle_text": "This land enters tapped unless you control a basic land.\n{T}: Add {G}.\n{2}{G}, {T}: Earthbend 2. Activate only as a sorcery. (Target land you control becomes a 0/0 creature with haste that's still a land. Put two +1/+1 counters on it. When it dies or is exiled, return it to the battlefield tapped.)",
+   "colors": [],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Earthbend"
+   ],
+   "layout": "normal",
+   "set": "tla",
+   "collector_number": "266",
+   "legalities": {
+    "standard": "legal"
+   },
+   "produced_mana": [
+    "G"
+   ]
+  },
+  {
+   "name": "Bejeweled Warg",
+   "mana_cost": "{1}{G}",
+   "cmc": 2.0,
+   "type_line": "Creature — Wolf",
+   "oracle_text": "Trample\nWhenever this creature deals combat damage to a player, choose one —\n• Put a +1/+1 counter on target Wolf you control.\n• Create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+   "power": "3",
+   "toughness": "2",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Treasure",
+    "Trample"
+   ],
+   "layout": "normal",
+   "set": "hob",
+   "collector_number": "117",
+   "legalities": {
+    "standard": "legal"
+   },
+   "produced_mana": [
+    "B",
+    "G",
+    "R",
+    "U",
+    "W"
+   ]
+  },
+  {
+   "name": "Biotech Specialist",
+   "mana_cost": "{R}{G}",
+   "cmc": 2.0,
+   "type_line": "Creature — Insect Scientist",
+   "oracle_text": "When this creature enters, create a Lander token. (It's an artifact with \"{2}, {T}, Sacrifice this token: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\")\nWhenever you sacrifice an artifact, this creature deals 2 damage to target opponent.",
+   "power": "1",
+   "toughness": "3",
+   "colors": [
+    "G",
+    "R"
+   ],
+   "color_identity": [
+    "G",
+    "R"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "eoe",
+   "collector_number": "214",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Break Under Pressure",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "type_line": "Instant",
+   "oracle_text": "Target opponent sacrifices a creature or planeswalker with the greatest mana value among creatures and planeswalkers they control. You gain 2 life.",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "fra",
+   "collector_number": "50",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Daydream",
+   "mana_cost": "{W}",
+   "cmc": 1.0,
+   "type_line": "Sorcery",
+   "oracle_text": "Exile target creature you control, then return that card to the battlefield under its owner's control with a +1/+1 counter on it.\nFlashback {2}{W} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+   "colors": [
+    "W"
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "keywords": [
+    "Flashback"
+   ],
+   "layout": "normal",
+   "set": "sos",
+   "collector_number": "9",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Deceit",
+   "mana_cost": "{4}{U/B}{U/B}",
+   "cmc": 6.0,
+   "type_line": "Creature — Elemental Incarnation",
+   "oracle_text": "When this creature enters, if {U}{U} was spent to cast it, return up to one other target nonland permanent to its owner's hand.\nWhen this creature enters, if {B}{B} was spent to cast it, target opponent reveals their hand. You choose a nonland card from it. That player discards that card.\nEvoke {U/B}{U/B}",
+   "power": "5",
+   "toughness": "5",
+   "colors": [
+    "B",
+    "U"
+   ],
+   "color_identity": [
+    "B",
+    "U"
+   ],
+   "keywords": [
+    "Evoke"
+   ],
+   "layout": "normal",
+   "set": "ecl",
+   "collector_number": "212",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Demolition Field",
+   "mana_cost": "",
+   "cmc": 0.0,
+   "type_line": "Land",
+   "oracle_text": "{T}: Add {C}.\n{2}, {T}, Sacrifice this land: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [],
+   "layout": "normal",
+   "set": "fdn",
+   "collector_number": "687",
+   "legalities": {
+    "standard": "legal"
+   },
+   "produced_mana": [
+    "C"
+   ]
+  },
+  {
+   "name": "Earthbender Ascension",
+   "mana_cost": "{2}{G}",
+   "cmc": 3.0,
+   "type_line": "Enchantment",
+   "oracle_text": "When this enchantment enters, earthbend 2. Then search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\nLandfall — Whenever a land you control enters, put a quest counter on this enchantment. When you do, if it has four or more quest counters on it, put a +1/+1 counter on target creature you control. It gains trample until end of turn.",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Earthbend",
+    "Landfall"
+   ],
+   "layout": "normal",
+   "set": "tla",
+   "collector_number": "175",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Elven Passage",
+   "mana_cost": "",
+   "cmc": 0.0,
+   "type_line": "Land",
+   "oracle_text": "{T}, Pay 1 life, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle. You may behold an Elf. If you do, untap that land. (To behold an Elf, choose an Elf you control or reveal an Elf card from your hand.)",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [
+    "Behold"
+   ],
+   "layout": "normal",
+   "set": "hob",
+   "collector_number": "181",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Esper Origins // Summon: Esper Maduin",
+   "cmc": 2.0,
+   "type_line": "Sorcery // Enchantment Creature — Saga Elemental",
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Surveil",
+    "Transform",
+    "Flashback"
+   ],
+   "layout": "transform",
+   "set": "fin",
+   "collector_number": "185",
+   "legalities": {
+    "standard": "legal"
+   },
+   "produced_mana": [
+    "G"
+   ],
+   "card_faces": [
+    {
+     "name": "Esper Origins",
+     "mana_cost": "{1}{G}",
+     "type_line": "Sorcery",
+     "oracle_text": "Surveil 2. You gain 2 life. If this spell was cast from a graveyard, exile it, then put it onto the battlefield transformed under its owner's control with a finality counter on it. (If a creature with a finality counter on it would die, exile it instead.)\nFlashback {3}{G} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+     "colors": [
+      "G"
+     ]
+    },
+    {
+     "name": "Summon: Esper Maduin",
+     "mana_cost": "",
+     "type_line": "Enchantment Creature — Saga Elemental",
+     "oracle_text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Reveal the top card of your library. If it's a permanent card, put it into your hand.\nII — Add {G}{G}.\nIII — Other creatures you control get +2/+2 and gain trample until end of turn.",
+     "power": "4",
+     "toughness": "4",
+     "colors": [
+      "G"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Feed the Cycle",
+   "mana_cost": "{1}{B}",
+   "cmc": 2.0,
+   "type_line": "Instant",
+   "oracle_text": "As an additional cost to cast this spell, forage or pay {B}. (To forage, exile three cards from your graveyard or sacrifice a Food.)\nDestroy target creature or planeswalker.",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Forage"
+   ],
+   "layout": "normal",
+   "set": "blb",
+   "collector_number": "94",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Gene Pollinator",
+   "mana_cost": "{G}",
+   "cmc": 1.0,
+   "type_line": "Artifact Creature — Robot Insect",
+   "oracle_text": "{T}, Tap an untapped permanent you control: Add one mana of any color.",
+   "power": "1",
+   "toughness": "2",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "eoe",
+   "collector_number": "186",
+   "legalities": {
+    "standard": "legal"
+   },
+   "produced_mana": [
+    "B",
+    "G",
+    "R",
+    "U",
+    "W"
+   ]
+  },
+  {
+   "name": "Georgiou, Terran Emperor",
+   "mana_cost": "{4}{B}{B}",
+   "cmc": 6.0,
+   "type_line": "Legendary Creature — Human Rogue Noble",
+   "oracle_text": "You don't lose the game for having 0 or less life.\nAt the beginning of your end step, you lose 3 life and draw a card. Then if your life total is 0 or less, create ten 1/1 red Officer creature tokens.",
+   "power": "4",
+   "toughness": "6",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "trk",
+   "collector_number": "110",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Gleaming Bastion",
+   "mana_cost": "",
+   "cmc": 0.0,
+   "type_line": "Land",
+   "oracle_text": "{T}: Add {C}.\n{T}: Add {W} or {U}. Activate only if this land entered this turn or if you control a basic land.",
+   "colors": [],
+   "color_identity": [
+    "U",
+    "W"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "msh",
+   "collector_number": "267",
+   "legalities": {
+    "standard": "legal"
+   },
+   "produced_mana": [
+    "C",
+    "U",
+    "W"
+   ]
+  },
+  {
+   "name": "Greedy Freebooter",
+   "mana_cost": "{B}",
+   "cmc": 1.0,
+   "type_line": "Creature — Human Pirate",
+   "oracle_text": "When this creature dies, scry 1 and create a Treasure token. (To scry 1, look at the top card of your library. You may put that card on the bottom. A Treasure token is an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+   "power": "1",
+   "toughness": "1",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Treasure",
+    "Scry"
+   ],
+   "layout": "normal",
+   "set": "lci",
+   "collector_number": "109",
+   "legalities": {
+    "standard": "legal"
+   },
+   "produced_mana": [
+    "B",
+    "G",
+    "R",
+    "U",
+    "W"
+   ]
+  },
+  {
+   "name": "Guiding Hydra",
+   "mana_cost": "{X}{W}",
+   "cmc": 1.0,
+   "type_line": "Creature — Hydra Horror",
+   "oracle_text": "This creature enters with X +1/+1 counters on it.\nAt the beginning of combat on your turn, you may remove a +1/+1 counter from this creature. If you do, put a +1/+1 counter on each other creature you control.",
+   "power": "1",
+   "toughness": "0",
+   "colors": [
+    "W"
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "fra",
+   "collector_number": "11",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Lively Dirge",
+   "mana_cost": "{1}{B}",
+   "cmc": 2.0,
+   "type_line": "Sorcery",
+   "oracle_text": "Spree (Choose one or more additional costs.)\n+ {1} — Search your library for a card, put it into your graveyard, then shuffle.\n+ {2} — Return up to two creature cards with total mana value 4 or less from your graveyard to the battlefield.",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Spree"
+   ],
+   "layout": "normal",
+   "set": "otj",
+   "collector_number": "93",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Lumbering Worldwagon",
+   "mana_cost": "{2}{G}",
+   "cmc": 3.0,
+   "type_line": "Artifact — Vehicle",
+   "oracle_text": "This Vehicle's power is equal to the number of lands you control.\nWhenever this Vehicle enters or attacks, you may search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\nCrew 4",
+   "power": "*",
+   "toughness": "4",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Crew"
+   ],
+   "layout": "normal",
+   "set": "dft",
+   "collector_number": "168",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Meltstrider's Resolve",
+   "mana_cost": "{G}",
+   "cmc": 1.0,
+   "type_line": "Enchantment — Aura",
+   "oracle_text": "Enchant creature you control\nWhen this Aura enters, enchanted creature fights up to one target creature an opponent controls. (Each deals damage equal to its power to the other.)\nEnchanted creature gets +0/+2 and can't be blocked by more than one creature.",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Fight",
+    "Enchant"
+   ],
+   "layout": "normal",
+   "set": "eoe",
+   "collector_number": "199",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Michelangelo, Weirdness to 11",
+   "mana_cost": "{1}{G}",
+   "cmc": 2.0,
+   "type_line": "Legendary Creature — Mutant Ninja Turtle",
+   "oracle_text": "When Michelangelo enters, create a Mutagen token. (It's an artifact with \"{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery.\")\nIf one or more +1/+1 counters would be put on a creature you control, that many plus one +1/+1 counters are put on it instead.",
+   "power": "1",
+   "toughness": "1",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "tmt",
+   "collector_number": "121",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Mightform Harmonizer",
+   "mana_cost": "{2}{G}{G}",
+   "cmc": 4.0,
+   "type_line": "Creature — Insect Druid",
+   "oracle_text": "Landfall — Whenever a land you control enters, double the power of target creature you control until end of turn.\nWarp {2}{G} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)",
+   "power": "4",
+   "toughness": "4",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Warp",
+    "Double",
+    "Landfall"
+   ],
+   "layout": "normal",
+   "set": "eoe",
+   "collector_number": "200",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Momo, Friendly Flier",
+   "mana_cost": "{W}",
+   "cmc": 1.0,
+   "type_line": "Legendary Creature — Lemur Bat Ally",
+   "oracle_text": "Flying\nThe first non-Lemur creature spell with flying you cast during each of your turns costs {1} less to cast.\nWhenever another creature you control with flying enters, Momo gets +1/+1 until end of turn.",
+   "power": "1",
+   "toughness": "1",
+   "colors": [
+    "W"
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "keywords": [
+    "Flying"
+   ],
+   "layout": "normal",
+   "set": "tla",
+   "collector_number": "29",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Mossborn Hydra",
+   "mana_cost": "{2}{G}",
+   "cmc": 3.0,
+   "type_line": "Creature — Elemental Hydra",
+   "oracle_text": "Trample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)\nThis creature enters with a +1/+1 counter on it.\nLandfall — Whenever a land you control enters, double the number of +1/+1 counters on this creature.",
+   "power": "0",
+   "toughness": "0",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Trample",
+    "Double",
+    "Landfall"
+   ],
+   "layout": "normal",
+   "set": "fdn",
+   "collector_number": "107",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Ni'Var Science Academy",
+   "mana_cost": "",
+   "cmc": 0.0,
+   "type_line": "Land",
+   "oracle_text": "This land enters tapped unless you control two or more other lands.\nWhen this land enters untapped, choose one —\n• Target creature gains flying until end of turn.\n• Surveil 1.\n{T}: Add {U}.",
+   "colors": [],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [
+    "Surveil"
+   ],
+   "layout": "normal",
+   "set": "trk",
+   "collector_number": "287",
+   "legalities": {
+    "standard": "legal"
+   },
+   "produced_mana": [
+    "U"
+   ]
+  },
+  {
+   "name": "Nowhere to Run",
+   "mana_cost": "{1}{B}",
+   "cmc": 2.0,
+   "type_line": "Enchantment",
+   "oracle_text": "Flash\nWhen this enchantment enters, target creature an opponent controls gets -3/-3 until end of turn.\nCreatures your opponents control can be the targets of spells and abilities as though they didn't have hexproof. Ward abilities of those creatures don't trigger.",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Flash"
+   ],
+   "layout": "normal",
+   "set": "dsk",
+   "collector_number": "111",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Nurturing Pixie",
+   "mana_cost": "{W}",
+   "cmc": 1.0,
+   "type_line": "Creature — Faerie Rogue",
+   "oracle_text": "Flying\nWhen this creature enters, return up to one target non-Faerie, nonland permanent you control to its owner's hand. If a permanent was returned this way, put a +1/+1 counter on this creature.",
+   "power": "1",
+   "toughness": "1",
+   "colors": [
+    "W"
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "keywords": [
+    "Flying"
+   ],
+   "layout": "normal",
+   "set": "otj",
+   "collector_number": "20",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Obsessive Pursuit",
+   "mana_cost": "{1}{B}",
+   "cmc": 2.0,
+   "type_line": "Enchantment",
+   "oracle_text": "When this enchantment enters and at the beginning of your upkeep, you lose 1 life and create a Clue token. (It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nWhenever you attack, put X +1/+1 counters on target attacking creature, where X is the number of permanents you've sacrificed this turn. If X is three or more, that creature gains lifelink until end of turn.",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "tla",
+   "collector_number": "112",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Pit of Offerings",
+   "mana_cost": "",
+   "cmc": 0.0,
+   "type_line": "Land — Cave",
+   "oracle_text": "This land enters tapped.\nWhen this land enters, exile up to three target cards from graveyards.\n{T}: Add {C}.\n{T}: Add one mana of any of the exiled cards' colors.",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [],
+   "layout": "normal",
+   "set": "lci",
+   "collector_number": "278",
+   "legalities": {
+    "standard": "legal"
+   },
+   "produced_mana": [
+    "B",
+    "C",
+    "G",
+    "R",
+    "U",
+    "W"
+   ]
+  },
+  {
+   "name": "Practiced Offense",
+   "mana_cost": "{2}{W}",
+   "cmc": 3.0,
+   "type_line": "Sorcery",
+   "oracle_text": "Put a +1/+1 counter on each creature target player controls. Target creature gains your choice of double strike or lifelink until end of turn.\nFlashback {1}{W} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+   "colors": [
+    "W"
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "keywords": [
+    "Flashback"
+   ],
+   "layout": "normal",
+   "set": "sos",
+   "collector_number": "25",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Q, Stacking the Deck",
+   "mana_cost": "{2}{R}{R}",
+   "cmc": 4.0,
+   "type_line": "Legendary Creature — Q",
+   "oracle_text": "When Q enters, shuffle your library, then exile cards from the top of your library until you exile a nonland card. That nonland card gains \"Exile a card from your hand: Create a copy of this card. You may cast the copy. Activate only during your turn and only if this card is exiled.\"",
+   "power": "4",
+   "toughness": "4",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "trk",
+   "collector_number": "165",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Sapling Nursery",
+   "mana_cost": "{6}{G}{G}",
+   "cmc": 8.0,
+   "type_line": "Enchantment",
+   "oracle_text": "Affinity for Forests (This spell costs {1} less to cast for each Forest you control.)\nLandfall — Whenever a land you control enters, create a 3/4 green Treefolk creature token with reach.\n{1}{G}, Exile this enchantment: Treefolk and Forests you control gain indestructible until end of turn.",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Affinity",
+    "Landfall"
+   ],
+   "layout": "normal",
+   "set": "ecl",
+   "collector_number": "192",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Sazh's Chocobo",
+   "mana_cost": "{G}",
+   "cmc": 1.0,
+   "type_line": "Creature — Bird",
+   "oracle_text": "Landfall — Whenever a land you control enters, put a +1/+1 counter on this creature.",
+   "power": "0",
+   "toughness": "1",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Landfall"
+   ],
+   "layout": "normal",
+   "set": "fin",
+   "collector_number": "200",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Smaug the Magnificent",
+   "mana_cost": "{2}{R}{R}",
+   "cmc": 4.0,
+   "type_line": "Legendary Creature — Dragon",
+   "oracle_text": "Flying, haste\nWhenever Smaug attacks, he deals damage equal to the number of Treasures you control to any target.\nAt the beginning of your upkeep, create a Treasure token.",
+   "power": "4",
+   "toughness": "3",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [
+    "Flying",
+    "Treasure",
+    "Haste"
+   ],
+   "layout": "normal",
+   "set": "hob",
+   "collector_number": "110",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Springleaf Drum",
+   "mana_cost": "{1}",
+   "cmc": 1.0,
+   "type_line": "Artifact",
+   "oracle_text": "{T}, Tap an untapped creature you control: Add one mana of any color.",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [],
+   "layout": "normal",
+   "set": "ecl",
+   "collector_number": "260",
+   "legalities": {
+    "standard": "legal"
+   },
+   "produced_mana": [
+    "B",
+    "G",
+    "R",
+    "U",
+    "W"
+   ]
+  },
+  {
+   "name": "Starfield Shepherd",
+   "mana_cost": "{3}{W}{W}",
+   "cmc": 5.0,
+   "type_line": "Creature — Angel",
+   "oracle_text": "Flying\nWhen this creature enters, search your library for a basic Plains card or a creature card with mana value 1 or less, reveal it, put it into your hand, then shuffle.\nWarp {1}{W} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)",
+   "power": "3",
+   "toughness": "2",
+   "colors": [
+    "W"
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "keywords": [
+    "Flying",
+    "Warp"
+   ],
+   "layout": "normal",
+   "set": "eoe",
+   "collector_number": "37",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Steamcore Scholar",
+   "mana_cost": "{2}{U}",
+   "cmc": 3.0,
+   "type_line": "Creature — Weird Detective",
+   "oracle_text": "Flying, vigilance\nWhen this creature enters, draw two cards. Then discard two cards unless you discard an instant or sorcery card or a creature card with flying.",
+   "power": "2",
+   "toughness": "2",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [
+    "Flying",
+    "Vigilance"
+   ],
+   "layout": "normal",
+   "set": "mkm",
+   "collector_number": "71",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "The Naked Time",
+   "mana_cost": "{1}{R}",
+   "cmc": 2.0,
+   "type_line": "Enchantment — Saga",
+   "oracle_text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Search your library for a basic Mountain card, put it onto the battlefield tapped, then shuffle.\nII — Whenever a creature you control enters this turn, put a +1/+1 counter on it and it gains haste until end of turn.\nIII — Sacrifice a land.",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "layout": "saga",
+   "set": "trk",
+   "collector_number": "159",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "The Ooze",
+   "mana_cost": "{2}",
+   "cmc": 2.0,
+   "type_line": "Legendary Artifact",
+   "oracle_text": "Whenever a creature you control with a +1/+1 counter on it leaves the battlefield, create a Mutagen token for each +1/+1 counter on it. (A Mutagen token is an artifact with \"{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery.\")\n{T}: Exile target card from a graveyard. Create a Mutagen token.",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [],
+   "layout": "normal",
+   "set": "tmt",
+   "collector_number": "177",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "The Sackville-Bagginses",
+   "mana_cost": "{1}{B}",
+   "cmc": 2.0,
+   "type_line": "Legendary Creature — Halfling Citizen",
+   "oracle_text": "When The Sackville-Bagginses enter, you may sacrifice another creature or artifact. If you do, draw a card and create a Treasure token.\nWhenever you sacrifice a token, target opponent loses 1 life.",
+   "power": "2",
+   "toughness": "2",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Treasure"
+   ],
+   "layout": "normal",
+   "set": "hob",
+   "collector_number": "83",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Theorix Charm",
+   "mana_cost": "{U}{B}",
+   "cmc": 2.0,
+   "type_line": "Instant",
+   "oracle_text": "Choose one —\n• Counter target noncreature spell unless its controller pays {2}.\n• Target creature gets -2/-2 until end of turn.\n• Mill three cards, then draw a card. (To mill three cards, put the top three cards of your library into your graveyard.)",
+   "colors": [
+    "B",
+    "U"
+   ],
+   "color_identity": [
+    "B",
+    "U"
+   ],
+   "keywords": [
+    "Mill"
+   ],
+   "layout": "normal",
+   "set": "fra",
+   "collector_number": "155",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Torch the Tower",
+   "mana_cost": "{R}",
+   "cmc": 1.0,
+   "type_line": "Instant",
+   "oracle_text": "Bargain (You may sacrifice an artifact, enchantment, or token as you cast this spell.)\nTorch the Tower deals 2 damage to target creature or planeswalker. If this spell was bargained, instead it deals 3 damage to that permanent and you scry 1.\nIf a permanent dealt damage by Torch the Tower would die this turn, exile it instead.",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [
+    "Bargain",
+    "Scry"
+   ],
+   "layout": "normal",
+   "set": "woe",
+   "collector_number": "153",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Uldaros Theorix",
+   "mana_cost": "{3}{U}{B}{B}",
+   "cmc": 6.0,
+   "type_line": "Legendary Creature — Elder Sphinx",
+   "oracle_text": "Flying\nWhen Uldaros Theorix enters, if you cast him, exile up to one target nonland card of each card type from your graveyard. Copy those cards. You may cast any number of spells with total mana value 6 or less from among the copies without paying their mana costs. (Permanent spells cast this way become tokens.)",
+   "power": "5",
+   "toughness": "5",
+   "colors": [
+    "B",
+    "U"
+   ],
+   "color_identity": [
+    "B",
+    "U"
+   ],
+   "keywords": [
+    "Flying"
+   ],
+   "layout": "normal",
+   "set": "fra",
+   "collector_number": "159",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Umbral Collar Zealot",
+   "mana_cost": "{1}{B}",
+   "cmc": 2.0,
+   "type_line": "Creature — Human Cleric",
+   "oracle_text": "Sacrifice another creature or artifact: Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)",
+   "power": "3",
+   "toughness": "2",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Surveil"
+   ],
+   "layout": "normal",
+   "set": "soc",
+   "collector_number": "227",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Winternight Stories",
+   "mana_cost": "{2}{U}",
+   "cmc": 3.0,
+   "type_line": "Sorcery",
+   "oracle_text": "Draw three cards. Then discard two cards unless you discard a creature card.\nHarmonize {4}{U} (You may cast this card from your graveyard for its harmonize cost. You may tap a creature you control to reduce that cost by {X}, where X is its power. Then exile this spell.)",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [
+    "Harmonize"
+   ],
+   "layout": "normal",
+   "set": "tdm",
+   "collector_number": "67",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Witherbloom Charm",
+   "mana_cost": "{B}{G}",
+   "cmc": 2.0,
+   "type_line": "Instant",
+   "oracle_text": "Choose one —\n• You may sacrifice a permanent. If you do, draw two cards.\n• You gain 5 life.\n• Destroy target nonland permanent with mana value 2 or less.",
+   "colors": [
+    "B",
+    "G"
+   ],
+   "color_identity": [
+    "B",
+    "G"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "sos",
+   "collector_number": "244",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Arachne, Psionic Weaver",
+   "mana_cost": "{2}{W}",
+   "cmc": 3.0,
+   "type_line": "Legendary Creature — Spider Human Hero",
+   "oracle_text": "Web-slinging {W} (You may cast this spell for {W} if you also return a tapped creature you control to its owner's hand.)\nAs Arachne enters, look at an opponent's hand, then choose a card type other than creature.\nSpells of the chosen type cost {1} more to cast.",
+   "power": "3",
+   "toughness": "3",
+   "colors": [
+    "W"
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "keywords": [
+    "Web-slinging"
+   ],
+   "layout": "normal",
+   "set": "spm",
+   "collector_number": "2",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Authority of the Consuls",
+   "mana_cost": "{W}",
+   "cmc": 1.0,
+   "type_line": "Enchantment",
+   "oracle_text": "Creatures your opponents control enter tapped.\nWhenever a creature an opponent controls enters, you gain 1 life.",
+   "colors": [
+    "W"
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "fdn",
+   "collector_number": "137",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Chandra, Spark Hunter",
+   "mana_cost": "{3}{R}",
+   "cmc": 4.0,
+   "type_line": "Legendary Planeswalker — Chandra",
+   "oracle_text": "At the beginning of combat on your turn, choose up to one target Vehicle you control. Until end of turn, it becomes an artifact creature and gains haste.\n+2: You may sacrifice an artifact or discard a card. If you do, draw a card.\n0: Create a 3/2 colorless Vehicle artifact token with crew 1.\n−7: You get an emblem with \"Whenever an artifact you control enters, this emblem deals 3 damage to any target.\"",
+   "loyalty": "4",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "dft",
+   "collector_number": "116",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Doomsday Excruciator",
+   "mana_cost": "{B}{B}{B}{B}{B}{B}",
+   "cmc": 6.0,
+   "type_line": "Creature — Demon",
+   "oracle_text": "Flying\nWhen this creature enters, if it was cast, each player exiles all but the bottom six cards of their library face down.\nAt the beginning of your upkeep, draw a card.",
+   "power": "6",
+   "toughness": "6",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Flying"
+   ],
+   "layout": "normal",
+   "set": "dsk",
+   "collector_number": "94",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Guerrilla Gorilla",
+   "mana_cost": "{1}{G}",
+   "cmc": 2.0,
+   "type_line": "Creature — Ape Soldier Hero",
+   "oracle_text": "Reach\nSacrifice this creature: Destroy target noncreature artifact or noncreature enchantment. Activate only as a sorcery.",
+   "power": "2",
+   "toughness": "2",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Reach"
+   ],
+   "layout": "normal",
+   "set": "msh",
+   "collector_number": "169",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Leatherhead, Swamp Stalker",
+   "mana_cost": "{2}{G}{G}",
+   "cmc": 4.0,
+   "type_line": "Legendary Creature — Crocodile Mutant Rogue",
+   "oracle_text": "Trample\nLeatherhead enters with a hexproof counter on her.\nWhenever Leatherhead deals combat damage to a player, you may remove a counter from her. When you do, destroy target artifact or enchantment that player controls.",
+   "power": "5",
+   "toughness": "4",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Trample"
+   ],
+   "layout": "normal",
+   "set": "tmt",
+   "collector_number": "117",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "M.O.D.O.K.",
+   "mana_cost": "{3}{B}{B}",
+   "cmc": 5.0,
+   "type_line": "Legendary Artifact Creature — Villain",
+   "oracle_text": "Flying, lifelink\nMental Organism — Pay 3 life: M.O.D.O.K. connives. Activate only during your turn. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on this creature.)\nDesigned Only for Killing — Creatures your opponents control get -1/-1.",
+   "power": "2",
+   "toughness": "2",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Mental Organism",
+    "Flying",
+    "Lifelink",
+    "Designed Only for Killing",
+    "Connive"
+   ],
+   "layout": "normal",
+   "set": "msh",
+   "collector_number": "106",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Pawpatch Formation",
+   "mana_cost": "{1}{G}",
+   "cmc": 2.0,
+   "type_line": "Instant",
+   "oracle_text": "Choose one —\n• Destroy target creature with flying.\n• Destroy target enchantment.\n• Draw a card. Create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Food"
+   ],
+   "layout": "normal",
+   "set": "blb",
+   "collector_number": "186",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Pyrrhic Strike",
+   "mana_cost": "{2}{W}",
+   "cmc": 3.0,
+   "type_line": "Instant",
+   "oracle_text": "As an additional cost to cast this spell, you may blight 2. (You may put two -1/-1 counters on a creature you control.)\nChoose one. If this spell's additional cost was paid, choose both instead.\n• Destroy target artifact or enchantment.\n• Destroy target creature with mana value 3 or greater.",
+   "colors": [
+    "W"
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "keywords": [
+    "Blight"
+   ],
+   "layout": "normal",
+   "set": "ecl",
+   "collector_number": "30",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Sunspine Lynx",
+   "mana_cost": "{2}{R}{R}",
+   "cmc": 4.0,
+   "type_line": "Creature — Elemental Cat",
+   "oracle_text": "Players can't gain life.\nDamage can't be prevented.\nWhen this creature enters, it deals damage to each player equal to the number of nonbasic lands that player controls.",
+   "power": "5",
+   "toughness": "4",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "blb",
+   "collector_number": "155",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Terminal Criticism",
+   "mana_cost": "{1}{B}",
+   "cmc": 2.0,
+   "type_line": "Instant",
+   "oracle_text": "Destroy target creature or planeswalker that's blue or red. You gain 1 life.",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "fra",
+   "collector_number": "68",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Test of Courage",
+   "mana_cost": "{G}",
+   "cmc": 1.0,
+   "type_line": "Instant",
+   "oracle_text": "Choose one —\n• Alter the Past — Exile target card from a graveyard. You gain 2 life.\n• Obliterate the Transwarp Network — Destroy target artifact or enchantment with mana value 3 or less.",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Obliterate the Transwarp Network",
+    "Alter the Past"
+   ],
+   "layout": "normal",
+   "set": "trk",
+   "collector_number": "220",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Warg Tactics",
+   "mana_cost": "{1}{G}",
+   "cmc": 2.0,
+   "type_line": "Instant",
+   "oracle_text": "Choose one —\n• Destroy target creature with flying.\n• Put a +1/+1 counter on target creature you control. It gains trample and hexproof until end of turn. (It can't be the target of spells or abilities your opponents control.)",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "layout": "normal",
+   "set": "hob",
+   "collector_number": "139",
+   "legalities": {
+    "standard": "legal"
+   }
+  },
+  {
+   "name": "Wolverine, Fierce Fighter",
+   "mana_cost": "{2}{R}{G}",
+   "cmc": 4.0,
+   "type_line": "Legendary Creature — Mutant Berserker Hero",
+   "oracle_text": "Haste\nWhen Wolverine enters, he fights up to one other target creature.\nIf damage would be dealt to Wolverine, instead that damage is dealt, but all other damage already dealt to him is healed.",
+   "power": "3",
+   "toughness": "5",
+   "colors": [
+    "G",
+    "R"
+   ],
+   "color_identity": [
+    "G",
+    "R"
+   ],
+   "keywords": [
+    "Heal",
+    "Haste",
+    "Fight"
+   ],
+   "layout": "normal",
+   "set": "msh",
+   "collector_number": "240",
+   "legalities": {
+    "standard": "legal"
+   }
+  }
+ ]
+}
