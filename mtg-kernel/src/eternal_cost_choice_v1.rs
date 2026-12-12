@@ -20,7 +20,9 @@
 //! between three costs the same way (`popular_w15_v1`): three modes, whose
 //! first exiles three cards from its caster's graveyard (`graveyard_exile`),
 //! second sacrifices a Food and third pays {B}. It has no printed
-//! `additional_cost`.
+//! `additional_cost`; an escape cast (Underworld Breach) still pays a
+//! chosen forage with the escape exile as one compound object cost
+//! (`engine::compound_cast_cost_v1`).
 //!
 //! Bitter Triumph ("discard a card or pay 3 life") has the same printed shape
 //! but keeps its earlier registration (the discard is its additional cost and

@@ -176,8 +176,14 @@ impl Costs {
                 return Some(costs);
             }
         }
-        if method != CastMethodV4::Alternative {
-            def.additional_cost?;
+        // A choice between additional costs without a printed marker (the
+        // December catalog's Feed the Cycle) stages its chosen mode's object
+        // cost here too, as the castability quote does (`Costs::new`).
+        if method != CastMethodV4::Alternative
+            && def.additional_cost.is_none()
+            && !crate::eternal_cost_choice_v1::applies(def)
+        {
+            return None;
         }
         if pending.cast_mode == Some(CastMode::Alternative)
             && crate::eternal_legacy_e8a_v1::graveyard_life_choice(def, pending.origin_zone, method)

@@ -1416,3 +1416,139 @@ fn georgiou_triggers_only_at_its_controllers_end_step() {
     assert_eq!(state.players[1].life, 17);
     assert_eq!(state.players[0].life, 20);
 }
+
+// ---------------------------------------------------------------------------
+// Feed the Cycle escaped through Underworld Breach: the escape exile and the
+// chosen additional cost are both paid (601.2h, in an order the caster picks).
+// ---------------------------------------------------------------------------
+
+/// Feed the Cycle in P0's graveyard under P0's Underworld Breach, with
+/// `others` other cards in that graveyard and {1}{B} (plus `extra_black`
+/// more {B}) floating.
+fn breach_feed(
+    others: usize,
+    extra_black: bool,
+) -> (GameState, ObjectId, ObjectId, Vec<ObjectId>) {
+    let mut state = swamps();
+    let specter = put(&mut state, P1, "Hypnotic Specter", Zone::Battlefield);
+    put(&mut state, P0, "Underworld Breach", Zone::Battlefield);
+    let spell = put(&mut state, P0, FEED, Zone::Graveyard);
+    let fuel = ["Island", "Swamp", "Plains", "Forest", "Mountain", "Island"]
+        .into_iter()
+        .take(others)
+        .map(|name| put(&mut state, P0, name, Zone::Graveyard))
+        .collect();
+    let colored: &[ManaColor] = if extra_black {
+        &[ManaColor::B, ManaColor::B]
+    } else {
+        &[ManaColor::B]
+    };
+    pool(&mut state, P0, colored, 1);
+    (state, spell, specter, fuel)
+}
+
+/// Casts `spell` from the graveyard, choosing `mode` if asked, `specter` as
+/// the target, `order` for the payment order if asked, and the first
+/// candidate of each cost pick. Returns the cost kinds picked, in order.
+fn breach_cast(
+    state: &mut GameState,
+    spell: ObjectId,
+    specter: ObjectId,
+    mode: u8,
+    order: u16,
+) -> Vec<CostKind> {
+    assert!(castable(state, spell));
+    act(state, Action::CastSpell(spell));
+    let mut kinds = Vec::new();
+    loop {
+        match next(state) {
+            Decision::ChooseSpellMode { legal_modes, .. } => {
+                assert!(legal_modes.contains(&mode), "{legal_modes:?}");
+                act(state, Action::ChooseSpellMode(mode));
+            }
+            Decision::ChooseTargets { .. } => {
+                act(state, Action::ChooseTarget(Target::Object(specter)))
+            }
+            Decision::ChooseEffectOption {
+                source,
+                option_count,
+                ..
+            } => {
+                assert_eq!((source, option_count), (spell, 2), "the payment order");
+                act(state, Action::ChooseEffectOption(order));
+            }
+            Decision::ChooseCostTargets {
+                cost_kind,
+                candidates,
+                ..
+            } => {
+                kinds.push(cost_kind);
+                act(state, Action::ChooseCostTarget(candidates[0]));
+            }
+            Decision::CastSpellOrPass { .. } => break,
+            other => panic!("unexpected cast decision {other:?}"),
+        }
+    }
+    assert_eq!(zone(state, spell), Zone::Stack, "the escaped spell is cast");
+    assert_eq!(pool_total(state, P0), 0, "{{1}}{{B}}, plus {{B}} in mode 2");
+    kinds
+}
+
+fn exiled(state: &GameState, cards: &[ObjectId]) -> usize {
+    cards
+        .iter()
+        .filter(|&&card| zone(state, card) == Zone::Exile)
+        .count()
+}
+
+#[test]
+fn feed_the_cycle_escaped_through_breach_forages_by_exiling_three_more_cards() {
+    // Escape exiles three other cards and the forage three more: five are
+    // not enough, and the cast is not offered.
+    let (mut state, spell, _, _) = breach_feed(5, false);
+    assert!(!castable(&mut state, spell));
+    for order in [0, 1] {
+        let (mut state, spell, specter, fuel) = breach_feed(6, false);
+        let kinds = breach_cast(&mut state, spell, specter, 0, order);
+        assert_eq!(kinds, [CostKind::ExileFromGraveyard; 6], "order {order}");
+        assert_eq!(exiled(&state, &fuel), 6, "order {order}");
+        assert_eq!(state.stack.last().unwrap().v4.paid_cost_refs.len(), 6);
+        settled(&mut state);
+        assert_eq!(zone(&state, specter), Zone::Graveyard, "order {order}");
+        assert_eq!(zone(&state, spell), Zone::Graveyard, "order {order}");
+    }
+}
+
+#[test]
+fn feed_the_cycle_escaped_through_breach_forages_by_sacrificing_a_food() {
+    for order in [0, 1] {
+        let (mut state, spell, specter, fuel) = breach_feed(3, false);
+        let food = put(&mut state, P0, "Food Token", Zone::Battlefield);
+        let kinds = breach_cast(&mut state, spell, specter, 1, order);
+        // The lone Food may be picked without a prompt.
+        let exiles = kinds
+            .iter()
+            .filter(|&&kind| kind == CostKind::ExileFromGraveyard)
+            .count();
+        assert_eq!(exiles, 3, "{kinds:?}");
+        assert!(kinds.len() <= 4, "{kinds:?}");
+        assert!(!state.players[0].battlefield.contains(&food), "order {order}");
+        assert_eq!(exiled(&state, &fuel), 3, "order {order}");
+        settled(&mut state);
+        assert_eq!(zone(&state, specter), Zone::Graveyard, "order {order}");
+        assert_eq!(zone(&state, spell), Zone::Graveyard, "order {order}");
+    }
+}
+
+#[test]
+fn feed_the_cycle_escaped_through_breach_can_pay_b() {
+    let (mut state, spell, specter, fuel) = breach_feed(3, true);
+    let kinds = breach_cast(&mut state, spell, specter, 2, 0);
+    // Only the escape exile asks; its last pick, with one candidate left,
+    // is automatic.
+    assert_eq!(kinds, [CostKind::ExileFromGraveyard; 2]);
+    assert_eq!(pool_total(&state, P0), 0, "{{1}}{{B}} plus {{B}}");
+    settled(&mut state);
+    assert_eq!(exiled(&state, &fuel), 3);
+    assert_eq!(zone(&state, specter), Zone::Graveyard);
+}
