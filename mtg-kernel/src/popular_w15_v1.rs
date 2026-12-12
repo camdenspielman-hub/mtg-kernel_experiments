@@ -19,24 +19,47 @@
 //!   Plaza of Heroes and Reflecting Pool use. A zone change of either the
 //!   Pit or the card clears the link (607.2a: a new object has no memory of
 //!   the old one's exiled cards).
+//! - Feed the Cycle: "forage or pay {B}" is a choice between three
+//!   additional costs (exile three cards from your graveyard, sacrifice a
+//!   Food, pay {B}), announced with the spell (601.2b). As for Bone Shards
+//!   (`eternal_cost_choice_v1`), the choice is carried as the spell's three
+//!   modes, which share the target and the program; a mode whose cost can't
+//!   be paid is not offered.
+//! - Nowhere to Run: a flash enchantment whose entry trigger gives target
+//!   creature an opponent controls -3/-3 until end of turn. While it is on
+//!   the battlefield, creatures its controller's opponent controls can be
+//!   targeted as though they didn't have hexproof (also "hexproof from",
+//!   702.11e), checked at the engine's one targeting gate and the
+//!   hexproof-from helpers, and their ward abilities don't trigger (the ward
+//!   triggers are dropped as `trigger::triggers_from_events` collects them).
+//! - Georgiou, Terran Emperor: its controller doesn't lose for having 0 or
+//!   less life (704.5a only; an empty-library draw or poison still loses),
+//!   checked by both state-based-action passes. Its end-step trigger loses 3
+//!   life, draws a card, then reads its controller's life as it resolves and
+//!   creates ten 1/1 red Officer tokens if it is 0 or less.
 
-use crate::card_def::{Keywords, TargetSpec};
+use crate::card_def::{
+    CardType, CostComponent, DynamicValueDef, Keywords, PermanentFilter, Subtype, TargetSpec,
+};
 use crate::effect::{
     CreatureSacrificeFilter, EffectContinuation, EffectObjectBinding, EffectOp, ExecCtx, ObjectRef,
-    PlayerRef,
+    PlayerRef, TargetRef,
 };
 use crate::eternal_cards_v1::e3::E3ChoiceV1;
 use crate::eternal_cards_v1::{EternalOpV1, EternalTriggerV1};
 use crate::event::{self, CommittedEvent, ProposedEvent};
 use crate::ids::{ObjectId, PlayerId};
-use crate::mana::ManaColor;
+use crate::mana::{Cost, ManaColor, Pip};
 use crate::standard_cards_v1::{StandardOpV1, StandardTargetV1, StandardTriggerV1};
-use crate::state::{GameState, ObjectLinkV4, Target, Zone};
-use crate::trigger::{TriggerCondition, TriggeredAbilityDef};
+use crate::state::{GameState, ObjectLinkV4, StackTargetContractV4, Target, Zone};
+use crate::trigger::{PendingTrigger, TriggerCondition, TriggeredAbilityDef};
 use serde::{Deserialize, Serialize};
 
 const NIVAR: &str = "Ni'Var Science Academy";
 const PIT: &str = "Pit of Offerings";
+const FEED_THE_CYCLE: &str = "Feed the Cycle";
+const NOWHERE_TO_RUN: &str = "Nowhere to Run";
+const GEORGIOU: &str = "Georgiou, Terran Emperor";
 
 /// Effect leaves owned by this lane, carried as `EternalOpV1::PopularW15V1`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -46,12 +69,16 @@ pub enum OpV1 {
     /// resolving Pit, if it is still the battlefield incarnation that
     /// triggered.
     ExileTargetCardsLinkedToSource,
+    /// Georgiou, Terran Emperor's end-step trigger, after its life loss and
+    /// draw: "Then if your life total is 0 or less, create ten 1/1 red
+    /// Officer creature tokens." The life total is read as this runs.
+    OfficersIfLifeAtMostZero,
 }
 
 impl OpV1 {
     pub(crate) fn contains_player_choice(&self) -> bool {
         match *self {
-            OpV1::ExileTargetCardsLinkedToSource => false,
+            OpV1::ExileTargetCardsLinkedToSource | OpV1::OfficersIfLifeAtMostZero => false,
         }
     }
 }
@@ -73,6 +100,7 @@ pub(crate) fn drive(
 pub(crate) fn execute(leaf: &OpV1, ctx: &ExecCtx, state: &mut GameState) {
     match leaf {
         OpV1::ExileTargetCardsLinkedToSource => exile_targets_linked(ctx, state),
+        OpV1::OfficersIfLifeAtMostZero => officers_if_life_at_most_zero(ctx, state),
     }
 }
 
@@ -93,6 +121,171 @@ pub fn break_under_pressure() -> EffectOp {
             amount: 2,
         },
     ])
+}
+
+// ---- Feed the Cycle ---------------------------------------------------------------
+
+/// Forage, the first way: "exile three cards from your graveyard".
+const FORAGE_EXILE_THREE: &[CostComponent] = &[CostComponent::ExileOtherCardsFromOwnGraveyard(3)];
+/// Forage, the second way: "sacrifice a Food".
+const FORAGE_SACRIFICE_FOOD: &[CostComponent] = &[CostComponent::SacrificeControlled {
+    count: 1,
+    filter: PermanentFilter::WithSubtypeV1(Subtype::Food),
+}];
+/// "Pay {B}."
+const PAY_B: &[CostComponent] = &[CostComponent::Mana(Cost {
+    pips: &[Pip::Colored(ManaColor::B)],
+    generic: 0,
+    x_count: 0,
+})];
+/// Feed the Cycle's additional costs, one per mode in this order.
+const FEED_THE_CYCLE_COSTS: &[&[CostComponent]] =
+    &[FORAGE_EXILE_THREE, FORAGE_SACRIFICE_FOOD, PAY_B];
+
+/// "Destroy target creature or planeswalker." Each of Feed the Cycle's
+/// three modes (one per additional cost) resolves this program.
+pub fn feed_the_cycle() -> EffectOp {
+    EffectOp::DestroyObject {
+        object: ObjectRef::Target(0),
+    }
+}
+
+/// The additional costs `name` chooses between, one per mode, for
+/// `eternal_cost_choice_v1`.
+pub(crate) fn additional_cost_choices(name: &str) -> Option<&'static [&'static [CostComponent]]> {
+    (name == FEED_THE_CYCLE).then_some(FEED_THE_CYCLE_COSTS)
+}
+
+/// The words a human prompt shows for one of this lane's additional costs.
+pub(crate) fn cost_choice_words(cost: &[CostComponent]) -> Option<&'static str> {
+    if cost == FORAGE_EXILE_THREE {
+        Some("exile three cards from your graveyard (forage)")
+    } else if cost == FORAGE_SACRIFICE_FOOD {
+        Some("sacrifice a Food (forage)")
+    } else if cost == PAY_B {
+        Some("pay {B}")
+    } else {
+        None
+    }
+}
+
+// ---- Nowhere to Run ---------------------------------------------------------------
+
+/// "When this enchantment enters, target creature an opponent controls gets
+/// -3/-3 until end of turn."
+fn nowhere_to_run_entry() -> EffectOp {
+    EffectOp::PumpTargetUntilEndOfTurnDynamic {
+        target: TargetRef::Target(0),
+        power: DynamicValueDef::Fixed(-3),
+        toughness: DynamicValueDef::Fixed(-3),
+    }
+}
+
+/// Whether `player` controls a battlefield permanent named `name` whose
+/// printed abilities apply.
+fn controls_active(state: &GameState, player: crate::ids::PlayerId, name: &str) -> bool {
+    state.players[player.index()]
+        .battlefield
+        .iter()
+        .any(|&object| {
+            state.objects.get(object).controller == player
+                && crate::eternal_legacy_e9a_v1::active_named(state, object, name)
+                && !crate::eternal_e5a_v1::phasing::phased_out(state, object)
+        })
+}
+
+/// Whether `object` is one of "creatures your opponents control" for some
+/// Nowhere to Run: a creature on the battlefield whose controller's
+/// opponent controls an active Nowhere to Run.
+fn nowhere_to_run_covers(state: &GameState, object: ObjectId) -> bool {
+    state.objects.try_get(object).is_some_and(|live| {
+        live.zone == Zone::Battlefield
+            && crate::engine::object_has_type(state, object, CardType::Creature)
+            && controls_active(state, live.controller.opponent(), NOWHERE_TO_RUN)
+    })
+}
+
+/// Nowhere to Run: "Creatures your opponents control can be the targets of
+/// spells and abilities as though they didn't have hexproof." This also
+/// covers hexproof from a quality (702.11e). In a two-player game the only
+/// player whose targeting hexproof restricts is that opponent, so the
+/// answer doesn't depend on who targets.
+pub(crate) fn targetable_despite_hexproof(state: &GameState, object: ObjectId) -> bool {
+    nowhere_to_run_covers(state, object)
+}
+
+/// Nowhere to Run: "Ward abilities of those creatures don't trigger." Whether
+/// `trigger` is a ward trigger of such a creature, read as the targeting
+/// event is collected.
+pub(crate) fn ward_suppressed(state: &GameState, trigger: &PendingTrigger) -> bool {
+    let ward_target = match &trigger.effect {
+        EffectOp::CounterUnlessPaysGeneric { ward_target, .. }
+        | EffectOp::CounterUnlessCollectsEvidence { ward_target, .. }
+        | EffectOp::CounterUnlessDiscardsCard { ward_target, .. }
+        | EffectOp::CounterUnlessPaysLife { ward_target, .. }
+        | EffectOp::CounterUnlessPaysLifeWithChoice { ward_target, .. } => ward_target,
+        EffectOp::StandardV1(StandardOpV1::EternalV1(EternalOpV1::PopularW08V1(
+            crate::popular_w08_v1::OpV1::WaterbendWard { ward_target, .. },
+        ))) => ward_target,
+        _ => return false,
+    };
+    let StackTargetContractV4::Object {
+        object,
+        zone_change_count,
+        ..
+    } = *ward_target
+    else {
+        return false;
+    };
+    object == trigger.source
+        && state
+            .objects
+            .try_get(object)
+            .is_some_and(|live| live.zone_change_count == zone_change_count)
+        && nowhere_to_run_covers(state, object)
+}
+
+// ---- Georgiou, Terran Emperor -----------------------------------------------------
+
+/// "At the beginning of your end step, you lose 3 life and draw a card. Then
+/// if your life total is 0 or less, create ten 1/1 red Officer creature
+/// tokens."
+fn georgiou_end_step() -> EffectOp {
+    EffectOp::Sequence(vec![
+        EffectOp::LoseLife {
+            player: PlayerRef::Controller,
+            amount: 3,
+        },
+        EffectOp::DrawCards {
+            player: PlayerRef::Controller,
+            count: 1,
+        },
+        op(OpV1::OfficersIfLifeAtMostZero),
+    ])
+}
+
+fn officers_if_life_at_most_zero(ctx: &ExecCtx, state: &mut GameState) {
+    if state.players[ctx.controller.index()].life > 0 {
+        return;
+    }
+    let token_def = crate::card_def::card_id_by_name("Officer Token")
+        .expect("Officer Token is a registered token");
+    crate::effect::execute(
+        &EffectOp::CreateTokensDynamic {
+            token_def,
+            controller: PlayerRef::Controller,
+            count: DynamicValueDef::Fixed(10),
+            tapped: false,
+        },
+        ctx,
+        state,
+    );
+}
+
+/// Georgiou, Terran Emperor: "You don't lose the game for having 0 or less
+/// life." Only the 704.5a state-based action reads this.
+pub(crate) fn ignores_zero_life_loss(state: &GameState, player: crate::ids::PlayerId) -> bool {
+    controls_active(state, player, GEORGIOU)
 }
 
 // ---- Triggers ---------------------------------------------------------------------
@@ -195,11 +388,19 @@ fn pit_entry() -> EffectOp {
 const NIVAR_TRIGGERS: [TriggeredAbilityDef; 1] =
     [triggered(condition(TriggerV1::EntersUntapped), nivar_entry)];
 const PIT_TRIGGERS: [TriggeredAbilityDef; 1] = [triggered(TriggerCondition::Etb, pit_entry)];
+const NOWHERE_TO_RUN_TRIGGERS: [TriggeredAbilityDef; 1] =
+    [triggered(TriggerCondition::Etb, nowhere_to_run_entry)];
+const GEORGIOU_TRIGGERS: [TriggeredAbilityDef; 1] = [triggered(
+    TriggerCondition::BeginningControllerEndStep,
+    georgiou_end_step,
+)];
 
 pub(crate) fn triggers_for(name: &str) -> &'static [TriggeredAbilityDef] {
     match name {
         NIVAR => &NIVAR_TRIGGERS,
         PIT => &PIT_TRIGGERS,
+        NOWHERE_TO_RUN => &NOWHERE_TO_RUN_TRIGGERS,
+        GEORGIOU => &GEORGIOU_TRIGGERS,
         _ => &[],
     }
 }
@@ -222,6 +423,10 @@ pub(crate) fn trigger_target_spec(name: &str, effect: &EffectOp) -> Option<Targe
             .find(|(_, branch)| branch == effect)
             .map(|(spec, _)| spec),
         PIT if *effect == pit_entry() => Some(TargetV1::UpToThreeCardsInGraveyards.spec()),
+        NOWHERE_TO_RUN if *effect == nowhere_to_run_entry() => {
+            Some(TargetSpec::OpponentControlledCreature)
+        }
+        GEORGIOU if *effect == georgiou_end_step() => Some(TargetSpec::None),
         _ => None,
     }
 }

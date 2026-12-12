@@ -5474,7 +5474,10 @@ fn sba_fixed_point_with_protected_triggers(
             let ps = &state.players[p.index()];
             if !protected_players[p.index()]
                 && !ps.has_lost
-                && (ps.life <= 0 || ps.drew_from_empty || ps.poison_counters.0 >= 10)
+                && ((ps.life <= 0
+                    && !crate::game_outcome_protection_v1::zero_life_loss_waived(state, p))
+                    || ps.drew_from_empty
+                    || ps.poison_counters.0 >= 10)
             {
                 if !crate::step_bound_v1::allow_natural_terminal_v1(state) {
                     return any_changed || changed;
@@ -7005,6 +7008,10 @@ fn triggers_from_events(
             }
         }
     }
+
+    // Nowhere to Run: "Ward abilities of those creatures don't trigger."
+    #[cfg(feature = "popular-202612-fixtures")]
+    new_triggers.retain(|trigger| !crate::popular_w15_v1::ward_suppressed(state, trigger));
 
     uses.sort_by_key(|entry| (entry.source.object, entry.ability_index));
     state.trigger_uses_v1 = (!uses.is_empty()).then_some(uses);

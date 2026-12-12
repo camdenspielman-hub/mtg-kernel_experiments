@@ -207,7 +207,11 @@ fn prepare(state: &GameState, waiting: &[PendingTrigger]) -> PreparedPassV1 {
                 let ps = &state.players[player.index()];
                 !ps.has_lost
                     && !crate::game_outcome_protection_v1::cannot_lose(state, *player)
-                    && (ps.life <= 0 || ps.drew_from_empty)
+                    && ((ps.life <= 0
+                        && !crate::game_outcome_protection_v1::zero_life_loss_waived(
+                            state, *player,
+                        ))
+                        || ps.drew_from_empty)
             })
             .collect(),
         ceasing,

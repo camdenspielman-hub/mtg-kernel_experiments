@@ -495,7 +495,9 @@ pub(crate) fn active_rule(
     }
     let live = state.objects.try_get(target)?;
     let def = CARD_DEFS.get(usize::from(live.card_def))?;
+    // Hexproof from instants is ignored under Nowhere to Run (702.11e).
     active_rule_for_input(state, target, targeter, def.source_type_hexproof_v1)
+        .filter(|_| !crate::standard_legends_v1::hexproof_ignored(state, target))
 }
 
 fn active_rule_for_input(

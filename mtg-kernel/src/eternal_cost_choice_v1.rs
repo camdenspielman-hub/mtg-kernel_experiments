@@ -16,6 +16,12 @@
 //! Every table is keyed by a printed name that occurs only in the eternal
 //! registry, so the Pauper, FDN and Standard catalogs never reach it.
 //!
+//! The December catalog's Feed the Cycle ("forage or pay {B}") chooses
+//! between three costs the same way (`popular_w15_v1`): three modes, whose
+//! first exiles three cards from its caster's graveyard (`graveyard_exile`),
+//! second sacrifices a Food and third pays {B}. It has no printed
+//! `additional_cost`.
+//!
 //! Bitter Triumph ("discard a card or pay 3 life") has the same printed shape
 //! but keeps its earlier registration (the discard is its additional cost and
 //! paying life an alternative cost of the same mana), because the Eternal
@@ -39,19 +45,31 @@ const SACRIFICE_AN_ARTIFACT: &[CostComponent] = &[CostComponent::SacrificeContro
     filter: PermanentFilter::Artifact,
 }];
 
-/// The two additional costs of `name`, in printed order, or `None` for a
-/// card without such a choice.
-fn costs(name: &str) -> Option<[&'static [CostComponent]; 2]> {
+/// The additional costs of `name`, in printed order (one per mode), or
+/// `None` for a card without such a choice.
+fn costs(name: &str) -> Option<&'static [&'static [CostComponent]]> {
     match name {
         // "Sacrifice a creature or discard a card."
-        BONE_SHARDS => Some([SACRIFICE_A_CREATURE, DISCARD_A_CARD]),
+        BONE_SHARDS => Some(&[SACRIFICE_A_CREATURE, DISCARD_A_CARD]),
         // "Sacrifice an artifact or discard a card."
-        DEMAND_ANSWERS => Some([SACRIFICE_AN_ARTIFACT, DISCARD_A_CARD]),
+        DEMAND_ANSWERS => Some(&[SACRIFICE_AN_ARTIFACT, DISCARD_A_CARD]),
+        // December lane w15: Feed the Cycle's "forage or pay {B}" (three
+        // costs: exile three cards from your graveyard, sacrifice a Food,
+        // pay {B}).
+        #[cfg(feature = "popular-202612-fixtures")]
+        _ => crate::popular_w15_v1::additional_cost_choices(name),
+        #[cfg(not(feature = "popular-202612-fixtures"))]
         _ => None,
     }
 }
 
-/// Whether `definition` has a choice between two additional costs.
+/// How many additional costs `definition` chooses between (its mode
+/// count), or 0 for a card without such a choice.
+pub(crate) fn count(definition: &CardDef) -> u8 {
+    costs(definition.name).map_or(0, |all| u8::try_from(all.len()).unwrap_or(u8::MAX))
+}
+
+/// Whether `definition` has a choice between additional costs.
 pub(crate) fn applies(definition: &CardDef) -> bool {
     costs(definition.name).is_some()
 }
@@ -62,9 +80,9 @@ pub(crate) fn components(definition: &CardDef, mode: u8) -> Option<&'static [Cos
     costs(definition.name)?.get(usize::from(mode)).copied()
 }
 
-/// Whether `group` is one of `definition`'s two additional costs.
+/// Whether `group` is one of `definition`'s additional costs.
 pub(crate) fn is_its_cost(definition: &CardDef, group: &[CostComponent]) -> bool {
-    costs(definition.name).is_some_and(|both| both.contains(&group))
+    costs(definition.name).is_some_and(|all| all.contains(&group))
 }
 
 /// The additional cost `mode` of `definition` pays, in the words a human
@@ -79,6 +97,10 @@ pub(crate) fn cost_words(definition: &CardDef, mode: u8) -> Option<&'static str>
     } else if cost == DISCARD_A_CARD {
         Some("discard a card")
     } else {
+        #[cfg(feature = "popular-202612-fixtures")]
+        if let Some(words) = crate::popular_w15_v1::cost_choice_words(cost) {
+            return Some(words);
+        }
         None
     }
 }
@@ -118,6 +140,26 @@ pub(crate) fn sacrifice(definition: &CardDef, mode: Option<u8>) -> Option<(u8, P
             CostComponent::SacrificeControlled { count, filter } => Some((*count, *filter)),
             _ => None,
         })
+}
+
+/// The number of cards the chosen additional cost exiles from its caster's
+/// graveyard: `Some(0)` for an unchosen mode or a cost that exiles none,
+/// `Some(n)` for a chosen "exile n cards from your graveyard" (Feed the
+/// Cycle's forage), and `None` for a card without such a choice.
+pub(crate) fn graveyard_exile(definition: &CardDef, mode: Option<u8>) -> Option<u8> {
+    if !applies(definition) {
+        return None;
+    }
+    Some(
+        mode.and_then(|mode| components(definition, mode))
+            .and_then(|chosen| {
+                chosen.iter().find_map(|component| match component {
+                    CostComponent::ExileOtherCardsFromOwnGraveyard(count) => Some(*count),
+                    _ => None,
+                })
+            })
+            .unwrap_or(0),
+    )
 }
 
 /// The registered card's own program: both modes of a choice card resolve

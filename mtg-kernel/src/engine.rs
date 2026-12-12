@@ -10877,7 +10877,8 @@ fn legal_targets_unrestricted_v1(
             || (!has_effective_keyword(state, object, Keywords::PROTECTION_FROM_EVERYTHING)
                 && !has_effective_keyword(state, object, Keywords::SHROUD)
                 && (live.controller == controller
-                    || !has_effective_keyword(state, object, Keywords::HEXPROOF)))
+                    || !has_effective_keyword(state, object, Keywords::HEXPROOF)
+                    || crate::standard_legends_v1::hexproof_ignored(state, object)))
     });
     if source.is_some_and(|s| {
         if full_text_a2_live {
@@ -15207,6 +15208,13 @@ fn graveyard_exile_cards_needed(
         return u8::try_from(pending.sacrifice_chosen.len()).unwrap_or(u8::MAX);
     }
     if pending.source_contract.cast_method != CastMethodV4::Escape {
+        // A choice between additional costs: the chosen mode's exile, if
+        // that mode exiles (Feed the Cycle's forage).
+        if let Some(count) =
+            crate::eternal_cost_choice_v1::graveyard_exile(def, pending.mode_chosen)
+        {
+            return count;
+        }
         // Abhorrent Oculus: "As an additional cost to cast this spell, exile
         // six cards from your graveyard."
         if !cfg!(feature = "eternal-fixtures") {
@@ -18738,7 +18746,7 @@ fn is_castable_with_cost_grant(
         {
             viable_modes()
         } else if crate::eternal_cost_choice_v1::applies(def) {
-            vec![0, 1]
+            (0..crate::eternal_cost_choice_v1::count(def)).collect()
         } else {
             vec![0]
         };

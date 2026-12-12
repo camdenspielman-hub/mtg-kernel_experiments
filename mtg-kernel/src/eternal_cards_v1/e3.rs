@@ -3159,8 +3159,11 @@ pub(crate) fn object_targetable(
         object,
         zone_change_count: live.zone_change_count,
     };
+    // Veil of Summer's grant is hexproof from blue and from black, which
+    // Nowhere to Run lets its controller ignore (702.11e).
     !(active_veils(state, live.controller).any(|veil| veil.permanents.contains(&entry))
-        && source_blue_or_black(state, source))
+        && source_blue_or_black(state, source)
+        && !crate::standard_legends_v1::hexproof_ignored(state, object))
 }
 
 // ---- Veil of Summer ---------------------------------------------------------------

@@ -16,12 +16,21 @@ pub(super) fn special_for(name: &str) -> Option<Special> {
             target_spec: "TargetSpec::TargetOpponent",
             program: "crate::popular_w15_v1::break_under_pressure",
         }),
+        // Mode 0 of three: one mode per additional cost
+        // (`eternal_cost_choice_v1`); every mode has this target and program.
+        "Feed the Cycle" => Some(Special::StandardProgram {
+            target_spec: "TargetSpec::CreatureOrPlaneswalker",
+            program: "crate::popular_w15_v1::feed_the_cycle",
+        }),
         _ => None,
     }
 }
 
-pub(super) fn keywords_for(_name: &str) -> &'static [&'static str] {
-    &[]
+pub(super) fn keywords_for(name: &str) -> &'static [&'static str] {
+    match name {
+        "Nowhere to Run" => &["Keywords::FLASH"],
+        _ => &[],
+    }
 }
 
 pub(super) fn activated_ability_recipes_for(_name: &str) -> &'static [ActivatedAbilityRecipe] {
@@ -44,6 +53,20 @@ pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
             "etb:exile_up_to_3_target_graveyard_cards_linked;",
             "mana:c;mana:one_of_linked_exiled_card_colors"
         ),
+        "Feed the Cycle" => concat!(
+            "additional_cost_choice:forage_exile_3_from_graveyard|forage_sacrifice_food|pay_b;",
+            "spell:destroy_target_creature_or_planeswalker"
+        ),
+        "Nowhere to Run" => concat!(
+            "flash;",
+            "etb:target_opponent_creature_minus_3_minus_3_eot;",
+            "static:opponents_creatures_targetable_as_though_no_hexproof;",
+            "static:opponents_creatures_ward_doesnt_trigger"
+        ),
+        "Georgiou, Terran Emperor" => concat!(
+            "static:controller_doesnt_lose_for_0_or_less_life;",
+            "controller_end_step:lose_3_draw_1_then_if_life_at_most_0_create_10_officer_tokens"
+        ),
         _ => "",
     }
 }
@@ -52,12 +75,26 @@ pub(super) fn alt_cost_for(_name: &str) -> &'static str {
     "None"
 }
 
-pub(super) fn mode2_for(_name: &str) -> &'static str {
-    "None"
+pub(super) fn mode2_for(name: &str) -> &'static str {
+    match name {
+        // Feed the Cycle's second additional cost (sacrifice a Food).
+        "Feed the Cycle" => concat!(
+            "Some(ModeDef { target_spec: TargetSpec::CreatureOrPlaneswalker, ",
+            "effect: crate::popular_w15_v1::feed_the_cycle })"
+        ),
+        _ => "None",
+    }
 }
 
-pub(super) fn mode3_for(_name: &str) -> &'static str {
-    "None"
+pub(super) fn mode3_for(name: &str) -> &'static str {
+    match name {
+        // Feed the Cycle's third additional cost (pay {B}).
+        "Feed the Cycle" => concat!(
+            "Some(ModeDef { target_spec: TargetSpec::CreatureOrPlaneswalker, ",
+            "effect: crate::popular_w15_v1::feed_the_cycle })"
+        ),
+        _ => "None",
+    }
 }
 
 pub(super) fn additional_modes_for(_name: &str) -> &'static str {

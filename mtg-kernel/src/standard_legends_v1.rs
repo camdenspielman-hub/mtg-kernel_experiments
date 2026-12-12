@@ -466,6 +466,20 @@ pub(crate) fn katilda_protected_from_historical(
 ) -> bool {
     werewolf && has_printed_ability(state, target, "Katilda, Dawnhart Prime")
 }
+/// Whether `target` can be targeted as though it didn't have hexproof or
+/// hexproof from a quality (702.11e): Nowhere to Run, for creatures its
+/// controller's opponent controls (December lane w15).
+pub(crate) fn hexproof_ignored(state: &GameState, target: ObjectId) -> bool {
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        crate::popular_w15_v1::targetable_despite_hexproof(state, target)
+    }
+    #[cfg(not(feature = "popular-202612-fixtures"))]
+    {
+        let _ = (state, target);
+        false
+    }
+}
 pub(crate) fn hexproof_from_historical_color(
     state: &GameState,
     target: ObjectId,
@@ -475,6 +489,7 @@ pub(crate) fn hexproof_from_historical_color(
     state.objects.get(target).controller != targeter
         && characteristics(state, target)
             .is_some_and(|facts| facts.hexproof_color_mask & color_mask != 0)
+        && !hexproof_ignored(state, target)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -563,7 +578,7 @@ pub(crate) fn hexproof_from_color(
             || crate::card_def::mana_colors_mask(CARD_DEFS[source_card_def as usize].colors),
             |_| crate::engine::object_color_mask(state, source),
         );
-    characteristics.hexproof_color_mask & source_colors != 0
+    characteristics.hexproof_color_mask & source_colors != 0 && !hexproof_ignored(state, target)
 }
 pub(crate) fn hexproof_from_color_mask(
     state: &GameState,
@@ -574,6 +589,7 @@ pub(crate) fn hexproof_from_color_mask(
     state.objects.get(target).controller != targeter
         && characteristics(state, target)
             .is_some_and(|current| current.hexproof_color_mask & source_colors != 0)
+        && !hexproof_ignored(state, target)
 }
 
 pub(crate) fn skrelv_blocks(state: &GameState, attacker: ObjectId, blocker: ObjectId) -> bool {
