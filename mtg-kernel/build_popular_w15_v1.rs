@@ -10,8 +10,14 @@ use super::standard_lands::StandardLandFields;
 #[allow(unused_imports)]
 use super::{AbilityCostRecipe, AbilityEffectRecipe, ActivatedAbilityRecipe, Special};
 
-pub(super) fn special_for(_name: &str) -> Option<Special> {
-    None
+pub(super) fn special_for(name: &str) -> Option<Special> {
+    match name {
+        "Break Under Pressure" => Some(Special::StandardProgram {
+            target_spec: "TargetSpec::TargetOpponent",
+            program: "crate::popular_w15_v1::break_under_pressure",
+        }),
+        _ => None,
+    }
 }
 
 pub(super) fn keywords_for(_name: &str) -> &'static [&'static str] {
@@ -22,8 +28,24 @@ pub(super) fn activated_ability_recipes_for(_name: &str) -> &'static [ActivatedA
     &[]
 }
 
-pub(super) fn trigger_recipe_for(_name: &str) -> &'static str {
-    ""
+pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
+    match name {
+        "Break Under Pressure" => concat!(
+            "spell:target_opponent_sacrifices_greatest_mv_creature_or_planeswalker;",
+            "spell:gain_2"
+        ),
+        "Ni'Var Science Academy" => concat!(
+            "enters_tapped_unless_two_other_lands;",
+            "enters_untapped:choose_one:target_creature_flying_eot|surveil_1;",
+            "mana:u"
+        ),
+        "Pit of Offerings" => concat!(
+            "enters_tapped;",
+            "etb:exile_up_to_3_target_graveyard_cards_linked;",
+            "mana:c;mana:one_of_linked_exiled_card_colors"
+        ),
+        _ => "",
+    }
 }
 
 pub(super) fn alt_cost_for(_name: &str) -> &'static str {
@@ -114,12 +136,50 @@ pub(super) fn standard_static_recipe_for(_name: &str) -> &'static str {
     ""
 }
 
-pub(super) fn primary_mana_ability_colors(_name: &str) -> Option<Vec<&'static str>> {
-    None
+const PIT_COLORS: [&str; 5] = ["W", "U", "B", "R", "G"];
+
+pub(super) fn primary_mana_ability_colors(name: &str) -> Option<Vec<&'static str>> {
+    match name {
+        // "{T}: Add {C}." The colored ability is gated per color below.
+        "Pit of Offerings" => Some(vec!["C"]),
+        _ => None,
+    }
 }
 
-pub(super) fn additional_mana_abilities(_name: &str) -> Option<String> {
-    None
+pub(super) fn additional_mana_abilities(name: &str) -> Option<String> {
+    match name {
+        // "{T}: Add one mana of any of the exiled cards' colors." One
+        // ability per color, each gated by a linked exiled card of it.
+        "Pit of Offerings" => Some(format!(
+            "&[{}]",
+            PIT_COLORS
+                .map(|color| format!(
+                    "AdditionalManaAbilityDef {{ colors: &[ManaColor::{color}], mana_cost: Cost {{ pips: &[], generic: 0, x_count: 0 }}, ability: ManaAbilityDef {{ cost: ManaAbilityCostDef::TapSelf, amount: ManaAbilityAmountDef::Fixed(1), controller_damage: 0, max_activations_per_turn: None }} }}"
+                ))
+                .join(", ")
+        )),
+        _ => None,
+    }
 }
 
-pub(super) fn land_fields(_name: &str, _fields: &mut StandardLandFields) {}
+pub(super) fn land_fields(name: &str, fields: &mut StandardLandFields) {
+    match name {
+        // "This land enters tapped unless you control two or more other
+        // lands."
+        "Ni'Var Science Academy" => {
+            fields.enters_tapped_unless_controller =
+                "Some(EntersTappedUnlessControllerDef::ControlsAtLeastOtherLands(2))".into();
+        }
+        "Pit of Offerings" => {
+            fields.additional_mana_ability_conditions = format!(
+                "&[{}]",
+                PIT_COLORS
+                    .map(|color| format!(
+                        "Some(ManaAbilityConditionDef::ExiledWithSourceHasColorV1(ManaColor::{color}))"
+                    ))
+                    .join(", ")
+            );
+        }
+        _ => {}
+    }
+}

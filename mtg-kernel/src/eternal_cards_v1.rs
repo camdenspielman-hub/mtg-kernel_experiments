@@ -616,6 +616,8 @@ pub enum EternalTriggerV1 {
     PopularW03V1(crate::popular_w03_v1::TriggerV1),
     #[cfg(feature = "popular-202612-fixtures")]
     PopularW08V1(crate::popular_w08_v1::TriggerV1),
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW15V1(crate::popular_w15_v1::TriggerV1),
 }
 
 /// Effect leaves owned by this module, carried as
@@ -1010,6 +1012,10 @@ pub(crate) fn arrival_condition(condition: crate::trigger::TriggerCondition) -> 
                 }
                 EternalTriggerV1::C8bV1(condition) => {
                     crate::eternal_cube_c8b_v1::arrival_condition(condition)
+                }
+                #[cfg(feature = "popular-202612-fixtures")]
+                EternalTriggerV1::PopularW15V1(condition) => {
+                    crate::popular_w15_v1::arrival_condition(condition)
                 }
                 _ => false,
             },
@@ -3111,6 +3117,10 @@ pub(crate) fn delayed_effect_matches(name: &str, effect: &EffectOp) -> bool {
     if crate::popular_w01_v1::delayed_effect_matches(name, effect) {
         return true;
     }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if crate::popular_w15_v1::delayed_effect_matches(name, effect) {
+        return true;
+    }
     // Abilities other permanents grant any creature (The Tabernacle at
     // Pendrell Vale), or that a Curie keeps as a copy of any creature.
     if crate::eternal_legacy_e7a_v1::granted_trigger_effect(effect)
@@ -3440,6 +3450,10 @@ pub(crate) fn trigger_matches(
         #[cfg(feature = "popular-202612-fixtures")]
         EternalTriggerV1::PopularW08V1(condition) => {
             crate::popular_w08_v1::trigger_matches(condition, events, index, source, state)
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalTriggerV1::PopularW15V1(condition) => {
+            crate::popular_w15_v1::trigger_matches(condition, events, index, source, state)
         }
         EternalTriggerV1::Pf2aV1(condition) => {
             crate::eternal_pauper_pf2a_v1::trigger_matches(condition, events, index, source, state)

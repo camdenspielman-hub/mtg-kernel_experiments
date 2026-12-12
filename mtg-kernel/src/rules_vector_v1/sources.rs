@@ -423,6 +423,13 @@ fn mana_ability_condition_facts(
         crate::card_def::ManaAbilityConditionDef::SourceEnteredThisTurnOrControlsBasicLandV1 => {
             out.atoms.push(Atom::Opaque)
         }
+        // Pit of Offerings: a card its entry trigger exiled has the color.
+        #[cfg(feature = "popular-202612-fixtures")]
+        crate::card_def::ManaAbilityConditionDef::ExiledWithSourceHasColorV1(_) => {
+            out.read(RelF::EachPlayer, Some(ZoneF::Exile), Some(ObjF::AnyCard), AggF::Any);
+            // The link to this source's own exiled cards has no facet.
+            out.atoms.push(Atom::Opaque);
+        }
         crate::card_def::ManaAbilityConditionDef::SourceEnteredThisTurn => out.read(
             RelF::You,
             Some(ZoneF::Battlefield),

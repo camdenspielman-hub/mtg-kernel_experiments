@@ -3,7 +3,7 @@
  "cards": [
   {
    "name": "Break Under Pressure",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{B}",
    "mana_value": 3,
    "colors": [
@@ -22,8 +22,12 @@
     "standard-top10-dimir-control"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "simple",
+   "mechanics": [
+    "target_opponent",
+    "opponent_sacrifice",
+    "gain_life"
+   ]
   },
   {
    "name": "Feed the Cycle",
@@ -81,7 +85,7 @@
   },
   {
    "name": "Ni'Var Science Academy",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "",
    "mana_value": 0,
    "colors": [],
@@ -100,8 +104,14 @@
     "standard-top10-dimir-control"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "mana_ability",
+    "enters_tapped_unless",
+    "enters_untapped_trigger",
+    "modal_trigger",
+    "surveil"
+   ]
   },
   {
    "name": "Nowhere to Run",
@@ -129,7 +139,7 @@
   },
   {
    "name": "Pit of Offerings",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "",
    "mana_value": 0,
    "colors": [],
@@ -155,8 +165,14 @@
     "standard-top10-4c-control"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "mana_ability",
+    "enters_tapped",
+    "etb_trigger",
+    "graveyard_exile",
+    "linked_exile_mana"
+   ]
   },
   {
    "name": "Terminal Criticism",

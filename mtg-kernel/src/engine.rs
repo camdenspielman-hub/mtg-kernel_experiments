@@ -19758,6 +19758,10 @@ pub(crate) fn mana_ability_condition_holds(
         card_def::ManaAbilityConditionDef::SourceEnteredThisTurnOrControlsBasicLandV1 => {
             crate::popular_w05_v1::entered_this_turn_or_controls_basic_land(state, player, source)
         }
+        #[cfg(feature = "popular-202612-fixtures")]
+        card_def::ManaAbilityConditionDef::ExiledWithSourceHasColorV1(color) => {
+            crate::popular_w15_v1::exiled_with_source_has_color(state, source, color)
+        }
         card_def::ManaAbilityConditionDef::SourceEnteredThisTurn => {
             state.objects.get(source).v4.entered_battlefield_this_turn
         }
