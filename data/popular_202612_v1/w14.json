@@ -3,7 +3,7 @@
  "cards": [
   {
    "name": "Biotech Specialist",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{R}{G}",
    "mana_value": 2,
    "colors": [
@@ -26,12 +26,18 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "etb_trigger",
+    "token_creation",
+    "lander",
+    "sacrifice_trigger",
+    "damage"
+   ]
   },
   {
    "name": "Greedy Freebooter",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{B}",
    "mana_value": 1,
    "colors": [
@@ -53,12 +59,16 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "simple",
+   "mechanics": [
+    "dies_trigger",
+    "scry",
+    "treasure"
+   ]
   },
   {
    "name": "Lively Dirge",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}{B}",
    "mana_value": 2,
    "colors": [
@@ -77,12 +87,16 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "spree",
+    "library_search",
+    "graveyard_return"
+   ]
   },
   {
    "name": "Obsessive Pursuit",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}{B}",
    "mana_value": 2,
    "colors": [
@@ -101,12 +115,21 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "etb_trigger",
+    "upkeep_trigger",
+    "life_loss",
+    "clue",
+    "attack_trigger",
+    "plus_one_counters",
+    "sacrificed_this_turn",
+    "lifelink"
+   ]
   },
   {
    "name": "Q, Stacking the Deck",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{R}{R}",
    "mana_value": 4,
    "colors": [
@@ -129,12 +152,19 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "complex",
+   "mechanics": [
+    "etb_trigger",
+    "shuffle",
+    "exile_until_nonland",
+    "granted_activated_ability",
+    "card_copy",
+    "cast_during_resolution"
+   ]
   },
   {
    "name": "Smaug the Magnificent",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{R}{R}",
    "mana_value": 4,
    "colors": [
@@ -157,12 +187,19 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "flying",
+    "haste",
+    "attack_trigger",
+    "upkeep_trigger",
+    "treasure",
+    "dynamic_damage"
+   ]
   },
   {
    "name": "The Sackville-Bagginses",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}{B}",
    "mana_value": 2,
    "colors": [
@@ -186,12 +223,19 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "etb_trigger",
+    "optional_sacrifice",
+    "draw",
+    "treasure",
+    "sacrifice_trigger",
+    "life_loss"
+   ]
   },
   {
    "name": "Umbral Collar Zealot",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}{B}",
    "mana_value": 2,
    "colors": [
@@ -213,12 +257,16 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "simple",
+   "mechanics": [
+    "activated_ability",
+    "sacrifice_cost",
+    "surveil"
+   ]
   },
   {
    "name": "Witherbloom Charm",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{B}{G}",
    "mana_value": 2,
    "colors": [
@@ -238,8 +286,14 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "modal",
+    "sacrifice",
+    "draw",
+    "lifegain",
+    "destroy"
+   ]
   },
   {
    "name": "Chandra, Spark Hunter",

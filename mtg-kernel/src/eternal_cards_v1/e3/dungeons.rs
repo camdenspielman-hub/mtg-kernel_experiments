@@ -895,6 +895,11 @@ pub(crate) fn resolution_cast_card(
         E3ChoiceKindV1::C9aV1(_) => {
             return crate::eternal_cube_c9a_v1::resolution_cast_card(choice, selected);
         }
+        // Q, Stacking the Deck's paid cast of a card copy (lane w14).
+        #[cfg(feature = "popular-202612-fixtures")]
+        E3ChoiceKindV1::PopularW14V1(_) => {
+            return crate::popular_w14_v1::resolution_cast_card(choice, selected);
+        }
         _ => return None,
     }
     selected
@@ -927,6 +932,12 @@ pub(crate) fn validate_resolution_cast(
     }
     if let E3ChoiceKindV1::C9aV1(_) = choice.kind {
         return crate::eternal_cube_c9a_v1::validate_resolution_cast(
+            suspended, choice, selected, permission,
+        );
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let E3ChoiceKindV1::PopularW14V1(_) = choice.kind {
+        return crate::popular_w14_v1::validate_resolution_cast(
             suspended, choice, selected, permission,
         );
     }

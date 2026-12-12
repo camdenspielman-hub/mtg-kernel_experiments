@@ -12705,7 +12705,7 @@ fn component_payment_shape_supported(components: &[CostComponent]) -> bool {
                 }
                 energy_count += 1;
             }
-            CostComponent::ExileCardFromHandWithColorV1(_) => {
+            CostComponent::ExileCardFromHandWithColorV1(_) | CostComponent::ExileCardFromHandV1 => {
                 hand_exile_count += 1;
                 saw_source_changing_component = true;
             }
@@ -13002,6 +13002,22 @@ fn activation_graveyard_exile_candidates(
         .collect()
 }
 
+/// The hand cards an activation may exile for "exile a card from your hand",
+/// bound to their hand incarnations.
+fn activation_hand_exile_candidates(
+    pending: &PendingActivation,
+    state: &GameState,
+) -> Vec<EffectObjectBinding> {
+    hand_exile_any_cost_candidates(pending.controller, pending.source, state)
+        .into_iter()
+        .map(|object| EffectObjectBinding {
+            object,
+            expected_zone: Zone::Hand,
+            expected_zone_change_count: state.objects.get(object).zone_change_count,
+        })
+        .collect()
+}
+
 fn return_permanent_filter_in(components: &[CostComponent]) -> Option<PermanentFilterDef> {
     components.iter().find_map(|component| match component {
         CostComponent::ReturnControlledPermanentToOwnersHand(filter) => Some(*filter),
@@ -13290,6 +13306,9 @@ fn can_pay_components(
             }
             CostComponent::ExileCardFromHandWithColorV1(color) => {
                 !hand_exile_cost_candidates(player, source, *color, state).is_empty()
+            }
+            CostComponent::ExileCardFromHandV1 => {
+                !hand_exile_any_cost_candidates(player, source, state).is_empty()
             }
             CostComponent::ExileCardsFromHandWithColorV1 { count, color } => {
                 hand_exile_cost_candidates(player, source, *color, state).len()
@@ -13616,6 +13635,14 @@ fn validate_cost_component_choices_v1(
             return None;
         }
     }
+    let hand_exile_any = components.contains(&CostComponent::ExileCardFromHandV1);
+    if hand_exile_any
+        && (object_cost_chosen.len() != 1
+            || !hand_exile_any_cost_candidates(player, source, state)
+                .contains(&object_cost_chosen[0]))
+    {
+        return None;
+    }
     let hand_exiles = components.iter().find_map(|component| match component {
         CostComponent::ExileCardsFromHandWithColorV1 { count, color } => {
             Some((usize::from(*count), *color))
@@ -13759,6 +13786,7 @@ fn validate_cost_component_choices_v1(
         && return_filter.is_none()
         && returns_permanents.is_none()
         && hand_exile_color.is_none()
+        && !hand_exile_any
         && hand_exiles.is_none()
         && land_discards.is_none()
         && graveyard_types_needed.is_none()
@@ -14190,7 +14218,7 @@ fn try_commit_cost_components_from_plan_v1(
                     return Ok(None);
                 }
             }
-            CostComponent::ExileCardFromHandWithColorV1(_) => {
+            CostComponent::ExileCardFromHandWithColorV1(_) | CostComponent::ExileCardFromHandV1 => {
                 #[cfg(feature = "eternal-fixtures")]
                 let history_before = state.engine.event_history.len();
                 event::try_propose_and_commit(
@@ -15740,6 +15768,27 @@ pub(crate) fn hand_exile_cost_candidates(
                         && object.owner == player
                         && object_color_mask(state, id) & card_def::mana_color_mask(color) != 0
                 })
+        })
+        .collect()
+}
+
+/// Every card in `player`'s hand other than `source`: the candidates for
+/// "exile a card from your hand" (`CostComponent::ExileCardFromHandV1`).
+pub(crate) fn hand_exile_any_cost_candidates(
+    player: PlayerId,
+    source: ObjectId,
+    state: &GameState,
+) -> Vec<ObjectId> {
+    state.players[player.index()]
+        .hand
+        .iter()
+        .copied()
+        .filter(|&id| {
+            id != source
+                && state
+                    .objects
+                    .try_get(id)
+                    .is_some_and(|object| object.zone == Zone::Hand && object.owner == player)
         })
         .collect()
 }
@@ -21411,6 +21460,17 @@ fn available_activatable_abilities(player: PlayerId, state: &GameState) -> Vec<(
             }
         }
     }
+    // Q, Stacking the Deck (lane w14): an exiled card it granted "Exile a
+    // card from your hand: ..." has it at dedicated index `Q_GRANTED_INDEX`.
+    #[cfg(feature = "popular-202612-fixtures")]
+    for (id, granted) in crate::popular_w14_v1::granted_exile_abilities(state, player) {
+        if !crate::standard_cards_v1::activations_locked(state, id)
+            && can_pay_activation_components(granted.cost, player, id, state)
+            && activation_target_prefix_can_complete(id, &granted, &[], state)
+        {
+            out.push((id, crate::popular_w14_v1::Q_GRANTED_INDEX));
+        }
+    }
     // A companion's special action, offered as its card's ability 0.
     #[cfg(feature = "eternal-fixtures")]
     if let Some(companion) = crate::eternal_lurrus_v1::companion_action(state, player) {
@@ -26845,6 +26905,43 @@ fn drain_pending_activation_or_decide(state: &mut GameState) -> Option<Decision>
         }
     }
 
+    // "Exile a card from your hand" (the ability Q, Stacking the Deck grants).
+    if ability.cost.contains(&CostComponent::ExileCardFromHandV1)
+        && pending.object_cost_chosen.is_empty()
+    {
+        let candidates = activation_hand_exile_candidates(&pending, state);
+        if candidates.is_empty() {
+            state.engine.halted = Some((
+                UnsupportedMechanic::InvalidEffectContinuation,
+                pending.source,
+            ));
+            return Some(Decision::Halted {
+                mechanic: UnsupportedMechanic::InvalidEffectContinuation,
+                source: pending.source,
+            });
+        }
+        if candidates.len() == 1 && !state.engine.spellbench_neutral_v1.choices {
+            state
+                .engine
+                .pending_activation
+                .as_mut()
+                .expect("validated activation remains staged")
+                .object_cost_chosen
+                .push(candidates[0]);
+            return drain_pending_activation_or_decide(state);
+        }
+        return Some(Decision::ChooseCostTargets {
+            player: pending.controller,
+            source: pending.source,
+            cost_kind: CostKind::ExileFromHandV1,
+            remaining: 1,
+            candidates: candidates
+                .into_iter()
+                .map(|binding| binding.object)
+                .collect(),
+        });
+    }
+
     if has_craft_material_cost(ability.cost) && pending.object_cost_chosen.is_empty() {
         let candidates = craft_material_candidates(
             pending.controller,
@@ -27106,7 +27203,9 @@ pub(crate) fn validate_pending_activation(
     let craft_material = has_craft_material_cost(ability.cost);
     let graveyard_exile = activation_graveyard_exile_needed(ability.cost);
     let martyr_reveal = crate::eternal_sideboard_s1d_v1::martyr::ability(ability);
+    let hand_exile = ability.cost.contains(&CostComponent::ExileCardFromHandV1);
     let interactive_families = usize::from(return_filter.is_some())
+        + usize::from(hand_exile)
         + usize::from(graveyard_exile.is_some())
         + usize::from(tap_cost_subtype.is_some())
         + usize::from(sacrifice_cost.is_some())
@@ -27321,6 +27420,16 @@ pub(crate) fn validate_pending_activation(
         {
             return Err("pending activation carries an illegal craft material".to_string());
         }
+    } else if hand_exile {
+        let candidates = activation_hand_exile_candidates(pending, state);
+        if pending.object_cost_chosen.len() > 1
+            || pending
+                .object_cost_chosen
+                .iter()
+                .any(|binding| !candidates.contains(binding))
+        {
+            return Err("pending activation carries an illegal hand exile".to_string());
+        }
     }
 
     let in_activation_zone = match ability.activation_zone {
@@ -27345,6 +27454,15 @@ pub(crate) fn validate_pending_activation(
                     .graveyard
                     .contains(&pending.source)
         }
+        // An exiled card Q, Stacking the Deck granted its ability (lane
+        // w14): its owner activates it, only during their turn.
+        #[cfg(feature = "popular-202612-fixtures")]
+        Zone::Exile => crate::popular_w14_v1::granted_activation_allowed(
+            state,
+            pending.source,
+            pending.controller,
+            pending.ability_index,
+        ),
         _ => false,
     };
     if !in_activation_zone {
@@ -35991,6 +36109,12 @@ pub(crate) fn resolved_activated_ability(
             return Some(granted);
         }
     }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if ability_index == crate::popular_w14_v1::Q_GRANTED_INDEX {
+        if let Some(granted) = crate::popular_w14_v1::granted_ability(state, source) {
+            return Some(granted);
+        }
+    }
     #[cfg(feature = "eternal-fixtures")]
     if usize::from(ability_index) == def.activated_abilities.len() {
         if let Some(retained) = crate::eternal_legacy_e7a_v1::retained_stage_ability(state, source)
@@ -36128,6 +36252,17 @@ fn resolved_stack_activated_ability(
         && ability_index == crate::eternal_cube_c9b_v1::SWIFT_RECONFIGURATION_CREW_INDEX
     {
         return Ok(crate::eternal_cube_c9b_v1::swift_reconfiguration_crew_ability());
+    }
+    // Q, Stacking the Deck's granted ability on an exiled card (lane w14).
+    #[cfg(feature = "popular-202612-fixtures")]
+    if granted_by.is_none() {
+        if let Some(granted) = crate::popular_w14_v1::granted_ability_on_stack(
+            state,
+            host_contract,
+            ability_index,
+        ) {
+            return Ok(granted);
+        }
     }
     let fishing_grant = granted_by
         .is_some_and(|grant| crate::fishing_pole_v39::selected_definition(grant.card_def));
@@ -37244,10 +37379,13 @@ fn pending_activation_action_stage(
         has_craft_material_cost(ability.cost) && pending.object_cost_chosen.is_empty();
     let graveyard_exile_incomplete = activation_graveyard_exile_needed(ability.cost)
         .is_some_and(|needed| pending.object_cost_chosen.len() < usize::from(needed));
+    let hand_exile_incomplete = ability.cost.contains(&CostComponent::ExileCardFromHandV1)
+        && pending.object_cost_chosen.is_empty();
     if counter_removal_cost(ability.cost)
         .is_some_and(|n| pending.object_cost_chosen.len() < usize::from(n))
         || craft_material_incomplete
         || graveyard_exile_incomplete
+        || hand_exile_incomplete
         || return_cost_incomplete
         || sacrifice_cost_incomplete
         || tap_cost_incomplete
@@ -39275,6 +39413,23 @@ fn apply_choose_cost_target(state: &mut GameState, id: ObjectId) -> Result<(), S
                 return Err("pending activation changed before object-cost commit".to_string());
             }
             live.object_cost_chosen.push(binding);
+            return Ok(());
+        }
+        if ability.cost.contains(&CostComponent::ExileCardFromHandV1) {
+            if !pending.object_cost_chosen.is_empty() {
+                return Err("activation hand exile has already been selected".to_string());
+            }
+            let binding = activation_hand_exile_candidates(&pending, state)
+                .into_iter()
+                .find(|binding| binding.object == id)
+                .ok_or_else(|| format!("{id} is not a legal hand card to exile"))?;
+            state
+                .engine
+                .pending_activation
+                .as_mut()
+                .expect("validated activation remains staged")
+                .object_cost_chosen
+                .push(binding);
             return Ok(());
         }
         return Err("pending activation has no interactive object cost".to_string());

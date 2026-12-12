@@ -5507,6 +5507,10 @@ fn sba_fixed_point_with_protected_triggers(
             })
             .map(|(id, _)| id)
             .collect();
+        // 704.5e: a copy of a card (lane w14, Q, Stacking the Deck) outside
+        // the stack and the battlefield ceases to exist too.
+        #[cfg(feature = "popular-202612-fixtures")]
+        let leaving = crate::popular_w14_v1::with_ceasing_card_copies(state, leaving);
         for id in leaving {
             if crate::step_bound_v1::work_exceeded_v1(state) {
                 return true;

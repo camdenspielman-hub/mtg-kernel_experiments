@@ -2604,6 +2604,12 @@ pub enum CostComponent {
     /// owner's hand as the ability is put on the stack. Activations only.
     /// Appended for the eternal catalog (Vintage Cube wave C5c).
     ReturnSelfToOwnersHandV1,
+    /// "Exile a card from your hand": any one card in the payer's hand
+    /// other than the source, chosen privately through
+    /// `Decision::ChooseCostTargets`. Activations only (the ability Q,
+    /// Stacking the Deck grants). Appended for the December 2026 popular
+    /// catalog (lane w14).
+    ExileCardFromHandV1,
 }
 
 impl CostComponent {
