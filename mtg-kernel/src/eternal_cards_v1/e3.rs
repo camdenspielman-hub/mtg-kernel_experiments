@@ -769,6 +769,8 @@ impl E3ChoiceV1 {
             E3ChoiceKindV1::C8cV1(kind) => out.extend(kind.referenced_bindings()),
             E3ChoiceKindV1::C9aV1(kind) => out.extend(kind.referenced_bindings()),
             E3ChoiceKindV1::C9cV1(kind) => out.extend(kind.referenced_bindings()),
+            #[cfg(feature = "popular-202612-fixtures")]
+            E3ChoiceKindV1::PopularW14V1(kind) => out.extend(kind.referenced_bindings()),
             _ => {}
         }
         if let E3ChoiceKindV1::ImprintV1 { mox } = self.kind {

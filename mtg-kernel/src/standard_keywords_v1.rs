@@ -543,6 +543,10 @@ pub(crate) fn spree_extra_generic(card_name: &str, mode: u8) -> Option<u8> {
     if let Some(extra) = crate::popular_w06_v1::mode_generic(card_name, mode) {
         return Some(extra);
     }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(extra) = crate::popular_w14_v1::spree_generic(card_name, mode) {
+        return Some(extra);
+    }
     match (card_name, mode) {
         // Spirit only, counter only, both.
         ("Phantom Interference", 0) => Some(3),

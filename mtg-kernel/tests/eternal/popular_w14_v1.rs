@@ -1492,3 +1492,310 @@ fn obsessive_pursuit_does_nothing_once_its_target_is_gone() {
         Keywords::LIFELINK
     ));
 }
+
+// ---- Batch three: Lively Dirge ------------------------------------------------------
+
+const DIRGE: &str = "Lively Dirge";
+/// Creature cards by mana value: 0, 2, 3, 4 and 7 (Llanowar Elves is 1).
+const ARBOR: &str = "Dryad Arbor";
+const MONGREL: &str = "Wild Mongrel";
+const TIMBERWATCH: &str = "Timberwatch Elf";
+const GUARDIAN: &str = "Guardian of the Guildpact";
+const ANGLER: &str = "Gurmag Angler";
+const BOLT: &str = "Lightning Bolt";
+
+fn swamps() -> GameState {
+    game(&["Swamp"; 20])
+}
+
+/// The Spree surcharge of each Lively Dirge mode set: search only, return
+/// only, both.
+const DIRGE_EXTRA: [u8; 3] = [1, 2, 3];
+
+/// Casts Lively Dirge from P0's hand with exactly {1}{B} plus the mode
+/// set's surcharge in the pool, choosing `mode` when more than one set is
+/// affordable.
+fn cast_dirge(state: &mut GameState, mode: u8) -> ObjectId {
+    let dirge = put(state, P0, DIRGE, Zone::Hand);
+    pool(
+        state,
+        P0,
+        &[ManaColor::B],
+        1 + DIRGE_EXTRA[usize::from(mode)],
+    );
+    cast(state, dirge);
+    if let Decision::ChooseSpellMode { legal_modes, .. } = next(state) {
+        assert!(legal_modes.contains(&mode), "{mode} not in {legal_modes:?}");
+        act(state, Action::ChooseSpellMode(mode));
+    }
+    dirge
+}
+
+/// Answers Lively Dirge's search: a nonempty library must give up a card,
+/// and any card can be chosen.
+fn answer_dirge_search(state: &mut GameState, card: ObjectId) {
+    let Some(Decision::ChooseEffectTargets {
+        player: P0,
+        min_targets: 1,
+        max_targets: 1,
+        can_finish: false,
+        legal_targets,
+        ..
+    }) = settle(state)
+    else {
+        panic!("Lively Dirge's search");
+    };
+    assert_eq!(legal_targets.len(), state.players[0].library.len());
+    assert!(legal_targets.contains(&Target::Object(card)));
+    act(state, Action::ChooseEffectTarget(Target::Object(card)));
+}
+
+/// Answers one of Lively Dirge's "up to" return choices, which must offer
+/// exactly `offered`: returns `pick`, or declines.
+fn answer_dirge_return(state: &mut GameState, offered: &[ObjectId], pick: Option<ObjectId>) {
+    let Some(Decision::ChooseEffectTargets {
+        player: P0,
+        min_targets: 0,
+        max_targets: 1,
+        can_finish: true,
+        legal_targets,
+        ..
+    }) = settle(state)
+    else {
+        panic!("Lively Dirge's return choice");
+    };
+    assert_eq!(
+        legal_targets,
+        offered
+            .iter()
+            .map(|&card| Target::Object(card))
+            .collect::<Vec<_>>()
+    );
+    act(
+        state,
+        match pick {
+            Some(card) => Action::ChooseEffectTarget(Target::Object(card)),
+            None => Action::FinishEffectSelection,
+        },
+    );
+}
+
+fn shuffles(state: &GameState) -> usize {
+    state
+        .observation_journal
+        .notes()
+        .iter()
+        .filter(|note| {
+            note.kind == mtg_kernel::state::ObservationNoteKindV1::LibraryRandomized { owner: P0 }
+        })
+        .count()
+}
+
+fn assert_returned(state: &GameState, cards: &[ObjectId]) {
+    for &card in cards {
+        let live = state.objects.get(card);
+        assert_eq!(live.zone, Zone::Battlefield, "{}", live.name);
+        assert_eq!(live.controller, P0, "{}", live.name);
+    }
+}
+
+#[test]
+fn w14_batch_three_lively_dirge_is_full_with_three_spree_mode_sets() {
+    let def = &CARD_DEFS[usize::from(id(DIRGE))];
+    assert_eq!(def.capability, CardCapability::Full);
+    assert!(def.is_executable());
+    assert!(def.has_full_support());
+    assert_eq!(def.types, &[CardType::Sorcery]);
+    assert_eq!(def.mana_value, 2);
+    assert!(def.mode2.is_some() && def.mode3.is_some());
+    assert!(def.additional_modes.is_empty());
+    // {1}{B} alone pays for no mode set; each `+` cost adds to it.
+    for (extra, legal) in [
+        (0, None),
+        (1, Some(vec![0])),
+        (2, Some(vec![0, 1])),
+        (3, Some(vec![0, 1, 2])),
+    ] {
+        let mut state = swamps();
+        put(&mut state, P0, ELVES, Zone::Graveyard);
+        let dirge = put(&mut state, P0, DIRGE, Zone::Hand);
+        pool(&mut state, P0, &[ManaColor::B], 1 + extra);
+        let castable = priority(&mut state).0.contains(&dirge);
+        assert_eq!(castable, legal.is_some(), "extra {extra}");
+        let Some(legal) = legal else { continue };
+        act(&mut state, Action::CastSpell(dirge));
+        match next(&mut state) {
+            Decision::ChooseSpellMode { legal_modes, .. } => assert_eq!(legal_modes, legal),
+            // A single affordable mode set is chosen without a decision.
+            _ => assert_eq!(legal, vec![0]),
+        }
+    }
+}
+
+#[test]
+fn lively_dirge_search_mode_puts_any_card_into_the_graveyard_then_shuffles() {
+    let mut state = swamps();
+    let bolt = put(&mut state, P0, BOLT, Zone::Library);
+    put(&mut state, P0, GUARDIAN, Zone::Library);
+    let elves = put(&mut state, P0, ELVES, Zone::Graveyard);
+    let shuffled = shuffles(&state);
+    let dirge = cast_dirge(&mut state, 0);
+    answer_dirge_search(&mut state, bolt);
+    // The search alone returns nothing.
+    settled(&mut state);
+    assert_eq!(state.players[0].mana_pool, [0; 6], "{{1}}{{B}} plus {{1}}");
+    assert_eq!(zone(&state, bolt), Zone::Graveyard);
+    assert_eq!(state.players[0].library.len(), 21);
+    assert_eq!(shuffles(&state), shuffled + 1);
+    assert_eq!(zone(&state, elves), Zone::Graveyard);
+    assert_eq!(zone(&state, dirge), Zone::Graveyard);
+}
+
+#[test]
+fn lively_dirge_return_mode_returns_two_creature_cards_with_total_mana_value_four_or_less() {
+    let mut state = swamps();
+    let elves = put(&mut state, P0, ELVES, Zone::Graveyard);
+    let mongrel = put(&mut state, P0, MONGREL, Zone::Graveyard);
+    let bolt = put(&mut state, P0, BOLT, Zone::Graveyard);
+    let timberwatch = put(&mut state, P0, TIMBERWATCH, Zone::Graveyard);
+    let angler = put(&mut state, P0, ANGLER, Zone::Graveyard);
+    let guardian = put(&mut state, P0, GUARDIAN, Zone::Graveyard);
+    let theirs = put(&mut state, P1, ELVES, Zone::Graveyard);
+    let dirge = cast_dirge(&mut state, 1);
+    // Only P0's creature cards, and none over 4: not the Angler, the Bolt or
+    // the opponent's Elves.
+    answer_dirge_return(
+        &mut state,
+        &[elves, mongrel, timberwatch, guardian],
+        Some(timberwatch),
+    );
+    // 3 + 2 would be 5: only the Elves still fit.
+    answer_dirge_return(&mut state, &[elves], Some(elves));
+    settled(&mut state);
+    assert_eq!(state.players[0].mana_pool, [0; 6], "{{1}}{{B}} plus {{2}}");
+    assert_returned(&state, &[timberwatch, elves]);
+    for card in [mongrel, bolt, angler, guardian] {
+        assert_eq!(zone(&state, card), Zone::Graveyard);
+    }
+    assert_eq!(zone(&state, theirs), Zone::Graveyard);
+    assert_eq!(state.players[0].library.len(), 20, "no search");
+    assert_eq!(zone(&state, dirge), Zone::Graveyard);
+}
+
+#[test]
+fn lively_dirge_second_card_must_fit_what_the_first_left_of_four() {
+    // (first card, second offer, second pick) over a graveyard of mana
+    // values 4, 2, 1 and 0.
+    for case in 0..3 {
+        let mut state = swamps();
+        let guardian = put(&mut state, P0, GUARDIAN, Zone::Graveyard);
+        let mongrel = put(&mut state, P0, MONGREL, Zone::Graveyard);
+        let elves = put(&mut state, P0, ELVES, Zone::Graveyard);
+        let arbor = put(&mut state, P0, ARBOR, Zone::Graveyard);
+        let (first, offered, second) = match case {
+            0 => (guardian, vec![arbor], arbor),
+            1 => (mongrel, vec![elves, arbor], elves),
+            _ => (arbor, vec![guardian, mongrel, elves], guardian),
+        };
+        cast_dirge(&mut state, 1);
+        answer_dirge_return(&mut state, &[guardian, mongrel, elves, arbor], Some(first));
+        answer_dirge_return(&mut state, &offered, Some(second));
+        settled(&mut state);
+        assert_returned(&state, &[first, second]);
+        assert_eq!(
+            state.players[0].graveyard.len(),
+            3,
+            "the other two and the Dirge"
+        );
+    }
+}
+
+#[test]
+fn lively_dirge_returns_a_four_alone_without_a_second_offer() {
+    let mut state = swamps();
+    let guardian = put(&mut state, P0, GUARDIAN, Zone::Graveyard);
+    let elves = put(&mut state, P0, ELVES, Zone::Graveyard);
+    cast_dirge(&mut state, 1);
+    answer_dirge_return(&mut state, &[guardian, elves], Some(guardian));
+    // Nothing fits in what is left, so there is no second choice.
+    settled(&mut state);
+    assert_returned(&state, &[guardian]);
+    assert_eq!(zone(&state, elves), Zone::Graveyard);
+}
+
+#[test]
+fn lively_dirge_may_return_one_card_or_none() {
+    for return_one in [false, true] {
+        let mut state = swamps();
+        let elves = put(&mut state, P0, ELVES, Zone::Graveyard);
+        let mongrel = put(&mut state, P0, MONGREL, Zone::Graveyard);
+        cast_dirge(&mut state, 1);
+        if return_one {
+            answer_dirge_return(&mut state, &[elves, mongrel], Some(elves));
+            answer_dirge_return(&mut state, &[mongrel], None);
+        } else {
+            answer_dirge_return(&mut state, &[elves, mongrel], None);
+        }
+        settled(&mut state);
+        assert_eq!(
+            zone(&state, elves),
+            if return_one {
+                Zone::Battlefield
+            } else {
+                Zone::Graveyard
+            }
+        );
+        assert_eq!(zone(&state, mongrel), Zone::Graveyard);
+    }
+}
+
+#[test]
+fn lively_dirge_return_mode_with_no_eligible_creature_card_does_nothing() {
+    let mut state = swamps();
+    let angler = put(&mut state, P0, ANGLER, Zone::Graveyard);
+    let bolt = put(&mut state, P0, BOLT, Zone::Graveyard);
+    put(&mut state, P1, ELVES, Zone::Graveyard);
+    let dirge = cast_dirge(&mut state, 1);
+    settled(&mut state);
+    assert_eq!(zone(&state, angler), Zone::Graveyard);
+    assert_eq!(zone(&state, bolt), Zone::Graveyard);
+    assert_eq!(zone(&state, dirge), Zone::Graveyard);
+    assert!(state.players[0].battlefield.is_empty());
+    assert!(state.players[1].battlefield.is_empty());
+}
+
+#[test]
+fn lively_dirge_with_both_modes_can_return_the_card_it_searched_for() {
+    let mut state = swamps();
+    let elves = put(&mut state, P0, ELVES, Zone::Graveyard);
+    let timberwatch = put(&mut state, P0, TIMBERWATCH, Zone::Library);
+    let shuffled = shuffles(&state);
+    cast_dirge(&mut state, 2);
+    // The search resolves first, then the return.
+    answer_dirge_search(&mut state, timberwatch);
+    answer_dirge_return(&mut state, &[elves, timberwatch], Some(timberwatch));
+    answer_dirge_return(&mut state, &[elves], Some(elves));
+    settled(&mut state);
+    assert_eq!(state.players[0].mana_pool, [0; 6], "{{1}}{{B}} plus {{3}}");
+    assert_returned(&state, &[timberwatch, elves]);
+    assert_eq!(state.players[0].library.len(), 20);
+    assert_eq!(shuffles(&state), shuffled + 1);
+}
+
+#[test]
+fn lively_dirge_returned_creatures_enter_together_and_their_entry_triggers_fire() {
+    let mut state = swamps();
+    let biotech = put(&mut state, P0, BIOTECH, Zone::Graveyard);
+    let guide = put(&mut state, P0, "Guide of Souls", Zone::Graveyard);
+    cast_dirge(&mut state, 1);
+    // Biotech Specialist is chosen first, Guide of Souls second.
+    answer_dirge_return(&mut state, &[biotech, guide], Some(biotech));
+    answer_dirge_return(&mut state, &[guide], Some(guide));
+    settled(&mut state);
+    assert_returned(&state, &[biotech, guide]);
+    // They enter at once, so Guide of Souls sees Biotech Specialist enter
+    // ("whenever another creature you control enters, you gain 1 life").
+    assert_eq!(life(&state, P0), 21);
+    // Biotech Specialist's "When this creature enters" trigger resolved.
+    assert_eq!(named(&state, P0, LANDER).len(), 1);
+}

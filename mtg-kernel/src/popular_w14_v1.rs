@@ -15,11 +15,17 @@
 //! `note_sacrifice` while each sacrificed permanent is still on the
 //! battlefield: its controller, whether it was an artifact and whether it
 //! was a token (last-known information).
+//!
+//! Lively Dirge (Spree) is one printed mode per legal mode set, as Three
+//! Steps Ahead is in lane w06: the search alone (`+{1}`), the return alone
+//! (`+{2}`) and both (`+{3}`), with the surcharges in `spree_generic`. The
+//! return chooses its cards as the spell resolves, one at a time, so the
+//! second card offered always fits the total mana value left.
 
 use crate::card_def::{CardType, DynamicValueDef, Keywords, Subtype, TargetSpec, CARD_DEFS};
 use crate::effect::{
-    EffectContinuation, EffectFrame, EffectObjectBinding, EffectOp, ExecCtx, ObjectRef, PlayerRef,
-    TargetRef,
+    EffectContinuation, EffectFrame, EffectObjectBinding, EffectOp, ExecCtx, LibraryCardFilter,
+    LibrarySearchDestinationV1, ObjectRef, PlayerRef, TargetRef,
 };
 use crate::eternal_cards_v1::e3::{self, E3ChoiceKindV1, E3ChoiceV1};
 use crate::eternal_cards_v1::{EternalOpV1, EternalTriggerV1};
@@ -39,6 +45,9 @@ const PURSUIT: &str = "Obsessive Pursuit";
 const TREASURE_TOKEN: &str = "Treasure Token";
 const LANDER_TOKEN: &str = "Lander Token";
 const CLUE_TOKEN: &str = "Clue Token";
+const LIVELY_DIRGE: &str = "Lively Dirge";
+/// Lively Dirge: "total mana value 4 or less".
+const DIRGE_TOTAL_MANA_VALUE: u16 = 4;
 
 /// Effect leaves owned by this lane, carried as `EternalOpV1::PopularW14V1`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -57,12 +66,15 @@ pub enum OpV1 {
     /// sacrificed this turn. If X is three or more, that creature gains
     /// lifelink until end of turn."
     PursuitCounters,
+    /// Lively Dirge's second mode: "Return up to two creature cards with
+    /// total mana value 4 or less from your graveyard to the battlefield."
+    DirgeReturn,
 }
 
 impl OpV1 {
     pub(crate) fn contains_player_choice(&self) -> bool {
         match self {
-            Self::WitherbloomSacrifice | Self::SackvilleSacrifice => true,
+            Self::WitherbloomSacrifice | Self::SackvilleSacrifice | Self::DirgeReturn => true,
             Self::DestroyTarget | Self::PursuitCounters => false,
         }
     }
@@ -81,6 +93,7 @@ pub(crate) fn drive(
     match leaf {
         OpV1::WitherbloomSacrifice => Ok(offer_witherbloom_sacrifice(state, continuation, path)),
         OpV1::SackvilleSacrifice => Ok(offer_sackville_sacrifice(state, continuation, path)),
+        OpV1::DirgeReturn => Ok(offer_dirge_first(state, continuation, path)),
         other => {
             execute(other, &continuation.ctx, state);
             Ok(false)
@@ -110,7 +123,7 @@ pub(crate) fn execute(leaf: &OpV1, ctx: &ExecCtx, state: &mut GameState) {
         }
         OpV1::PursuitCounters => pursuit_counters(ctx, state),
         // The choices run in `drive`.
-        OpV1::WitherbloomSacrifice | OpV1::SackvilleSacrifice => {
+        OpV1::WitherbloomSacrifice | OpV1::SackvilleSacrifice | OpV1::DirgeReturn => {
             state.engine.halted = Some((
                 crate::engine::UnsupportedMechanic::InvalidEffectContinuation,
                 ctx.source,
@@ -168,12 +181,13 @@ fn offer_witherbloom_sacrifice(
 ) -> bool {
     let player = continuation.ctx.controller;
     let bindings = controlled_permanents(state, player, |_| true);
-    offer_sacrifice(continuation, ChoiceV1::WitherbloomSacrifice, bindings, path)
+    offer_up_to_one(continuation, ChoiceV1::WitherbloomSacrifice, bindings, path)
 }
 
-/// Offers `bindings` to the controller as an optional sacrifice of up to
-/// one. `false` when there is nothing to offer.
-fn offer_sacrifice(
+/// Offers `bindings` to the controller as an optional choice of up to one
+/// (a sacrifice, or a card to return). `false` when there is nothing to
+/// offer.
+fn offer_up_to_one(
     continuation: &mut EffectContinuation,
     kind: ChoiceV1,
     bindings: Vec<EffectObjectBinding>,
@@ -257,7 +271,7 @@ fn offer_sackville_sacrifice(
     let bindings = controlled_permanents(state, player, |object| {
         object != source && creature_or_artifact(state, object)
     });
-    offer_sacrifice(continuation, ChoiceV1::SackvilleSacrifice, bindings, path)
+    offer_up_to_one(continuation, ChoiceV1::SackvilleSacrifice, bindings, path)
 }
 
 /// "Whenever you sacrifice a token, target opponent loses 1 life."
@@ -346,6 +360,123 @@ fn pursuit_counters(ctx: &ExecCtx, state: &mut GameState) {
             ctx,
             state,
         );
+    }
+}
+
+// ---- Lively Dirge ------------------------------------------------------------------
+
+/// "+ {1} — Search your library for a card, put it into your graveyard,
+/// then shuffle." (Entomb's search: a nonempty library must give up a card.)
+pub fn dirge_search() -> EffectOp {
+    EffectOp::SearchLibraryCardsToDestination {
+        player: PlayerRef::Controller,
+        filter: LibraryCardFilter::AnyCard,
+        max_targets: 1,
+        destination: LibrarySearchDestinationV1::GraveyardV1,
+    }
+}
+
+/// "+ {2} — Return up to two creature cards with total mana value 4 or
+/// less from your graveyard to the battlefield."
+pub fn dirge_return() -> EffectOp {
+    op(OpV1::DirgeReturn)
+}
+
+/// Both modes, in printed order: the card the search puts into the
+/// graveyard can be returned.
+pub fn dirge_both() -> EffectOp {
+    EffectOp::Sequence(vec![dirge_search(), dirge_return()])
+}
+
+/// Spree (702.172): the `+{N}` generic surcharge of each mode set of this
+/// lane's Spree cards. Read by `standard_keywords_v1::spree_extra_generic`.
+pub(crate) fn spree_generic(name: &str, mode: u8) -> Option<u8> {
+    match name {
+        // Search only, return only, both.
+        LIVELY_DIRGE => [1, 2, 3].get(usize::from(mode)).copied(),
+        _ => None,
+    }
+}
+
+/// Whether `card` is a creature card in `player`'s graveyard, as
+/// `TargetSpec::CreatureCardInOwnGraveyard` reads it (Grist is a creature
+/// card there).
+fn graveyard_creature_card(state: &GameState, player: PlayerId, card: ObjectId) -> bool {
+    let Some(live) = state.objects.try_get(card) else {
+        return false;
+    };
+    let Some(def) = CARD_DEFS.get(usize::from(live.card_def)) else {
+        return false;
+    };
+    live.zone == Zone::Graveyard
+        && live.owner == player
+        && !live.v4.is_token
+        && (def.has_type(CardType::Creature) || crate::eternal_cube_c9c_v1::is_grist_card(def.name))
+}
+
+/// The creature cards in `player`'s graveyard other than `except`, in
+/// graveyard order, whose mana value is `budget` or less.
+fn dirge_candidates(
+    state: &GameState,
+    player: PlayerId,
+    except: Option<ObjectId>,
+    budget: u16,
+) -> Vec<EffectObjectBinding> {
+    state.players[player.index()]
+        .graveyard
+        .iter()
+        .copied()
+        .filter(|&card| {
+            Some(card) != except
+                && graveyard_creature_card(state, player, card)
+                && crate::engine::object_mana_value(state, card) <= budget
+        })
+        .map(|card| EffectObjectBinding {
+            object: card,
+            expected_zone: Zone::Graveyard,
+            expected_zone_change_count: state.objects.get(card).zone_change_count,
+        })
+        .collect()
+}
+
+/// The mana value of `card` if it is still that creature card in
+/// `player`'s graveyard and fits in `budget`.
+fn dirge_card_value(
+    state: &GameState,
+    player: PlayerId,
+    card: EffectObjectBinding,
+    budget: u16,
+) -> Option<u16> {
+    let live = state.objects.try_get(card.object)?;
+    (live.zone == Zone::Graveyard
+        && live.zone_change_count == card.expected_zone_change_count
+        && graveyard_creature_card(state, player, card.object))
+    .then(|| crate::engine::object_mana_value(state, card.object))
+    .filter(|&value| value <= budget)
+}
+
+/// Offers the first card: any creature card in the controller's graveyard
+/// with mana value 4 or less. `false` when there is none, so nothing
+/// returns.
+fn offer_dirge_first(
+    state: &GameState,
+    continuation: &mut EffectContinuation,
+    path: Vec<u16>,
+) -> bool {
+    let player = continuation.ctx.controller;
+    let bindings = dirge_candidates(state, player, None, DIRGE_TOTAL_MANA_VALUE);
+    offer_up_to_one(continuation, ChoiceV1::DirgeFirst, bindings, path)
+}
+
+/// Puts the chosen cards onto the battlefield at once, under the control of
+/// the spell's controller (their owner).
+fn dirge_return_cards(state: &mut GameState, player: PlayerId, cards: &[EffectObjectBinding]) {
+    let events = cards
+        .iter()
+        .map(|card| ProposedEvent::zone_change_to_battlefield_under_controller(card.object, player))
+        .collect::<Vec<_>>();
+    if !events.is_empty() {
+        event::propose_and_commit_batch(state, events);
     }
 }
 
@@ -666,12 +797,22 @@ pub enum ChoiceV1 {
     /// The Sackville-Bagginses: up to one other creature or artifact its
     /// controller controls, to sacrifice.
     SackvilleSacrifice,
+    /// Lively Dirge: up to one creature card with mana value 4 or less in
+    /// its controller's graveyard, the first card to return.
+    DirgeFirst,
+    /// Lively Dirge: up to one more creature card, other than `first`, whose
+    /// mana value fits in what `first` left of the total of 4.
+    DirgeSecond { first: EffectObjectBinding },
 }
 
 impl ChoiceV1 {
     pub(crate) fn chooser_private(&self) -> bool {
         match self {
-            Self::WitherbloomSacrifice | Self::SackvilleSacrifice => false,
+            // Battlefields and graveyards are public.
+            Self::WitherbloomSacrifice
+            | Self::SackvilleSacrifice
+            | Self::DirgeFirst
+            | Self::DirgeSecond { .. } => false,
         }
     }
 
@@ -680,6 +821,17 @@ impl ChoiceV1 {
             Self::WitherbloomSacrifice | Self::SackvilleSacrifice => {
                 crate::rl::TargetSelectionPurposeV4::PermanentSelection
             }
+            Self::DirgeFirst | Self::DirgeSecond { .. } => {
+                crate::rl::TargetSelectionPurposeV4::CardSelection
+            }
+        }
+    }
+
+    /// Object incarnations this choice refers to beyond its candidates.
+    pub(crate) fn referenced_bindings(&self) -> Vec<EffectObjectBinding> {
+        match self {
+            Self::DirgeSecond { first } => vec![*first],
+            Self::WitherbloomSacrifice | Self::SackvilleSacrifice | Self::DirgeFirst => Vec::new(),
         }
     }
 }
@@ -748,6 +900,64 @@ pub(crate) fn finish_selection(
                     path: choice.path.clone(),
                 });
             }
+            Ok(false)
+        }
+        ChoiceV1::DirgeFirst => {
+            let player = continuation.ctx.controller;
+            if choice.player != player || bindings.len() > 1 {
+                return Err("Lively Dirge's return choice changed".into());
+            }
+            let Some(first) = bindings.first().copied() else {
+                // Declined: nothing returns.
+                return Ok(false);
+            };
+            let Some(spent) = dirge_card_value(state, player, first, DIRGE_TOTAL_MANA_VALUE) else {
+                return Err(
+                    "Lively Dirge returns only creature cards with mana value 4 or less from your graveyard"
+                        .into(),
+                );
+            };
+            let second = dirge_candidates(
+                state,
+                player,
+                Some(first.object),
+                DIRGE_TOTAL_MANA_VALUE - spent,
+            );
+            if offer_up_to_one(
+                continuation,
+                ChoiceV1::DirgeSecond { first },
+                second,
+                choice.path.clone(),
+            ) {
+                return Ok(true);
+            }
+            // No other card fits what is left of the total.
+            dirge_return_cards(state, player, &[first]);
+            Ok(false)
+        }
+        ChoiceV1::DirgeSecond { first } => {
+            let player = continuation.ctx.controller;
+            if choice.player != player || bindings.len() > 1 {
+                return Err("Lively Dirge's return choice changed".into());
+            }
+            let Some(spent) = dirge_card_value(state, player, *first, DIRGE_TOTAL_MANA_VALUE)
+            else {
+                return Err("Lively Dirge's first card left the graveyard".into());
+            };
+            let Some(second) = bindings.first().copied() else {
+                // Only the first card returns.
+                dirge_return_cards(state, player, &[*first]);
+                return Ok(false);
+            };
+            if second.object == first.object
+                || dirge_card_value(state, player, second, DIRGE_TOTAL_MANA_VALUE - spent).is_none()
+            {
+                return Err(
+                    "Lively Dirge's two creature cards must total mana value 4 or less".into(),
+                );
+            }
+            // Both enter at once.
+            dirge_return_cards(state, player, &[*first, second]);
             Ok(false)
         }
     }

@@ -14,12 +14,19 @@ use super::{
 };
 
 /// Witherbloom Charm's first mode is its printed spell program; the other
-/// two are `mode2_for` and `mode3_for`.
+/// two are `mode2_for` and `mode3_for`. Lively Dirge (Spree) is modeled as
+/// one printed mode per legal mode set: the search alone here, the return
+/// alone in `mode2_for`, both in `mode3_for`. Each set's `+{N}` surcharge is
+/// `popular_w14_v1::spree_generic`.
 pub(super) fn special_for(name: &str) -> Option<Special> {
     match name {
         "Witherbloom Charm" => Some(Special::StandardProgram {
             target_spec: "TargetSpec::None",
             program: "crate::popular_w14_v1::witherbloom_sacrifice",
+        }),
+        "Lively Dirge" => Some(Special::StandardProgram {
+            target_spec: "TargetSpec::None",
+            program: "crate::popular_w14_v1::dirge_search",
         }),
         _ => None,
     }
@@ -102,6 +109,7 @@ pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
         "Biotech Specialist" => "etb:create_lander_token;you_sacrifice_artifact_lki:damage_2_target_opponent",
         "The Sackville-Bagginses" => "etb:may_sacrifice_another_creature_or_artifact_if_you_do_draw_1_create_treasure;you_sacrifice_token_lki:target_opponent_loses_1",
         "Obsessive Pursuit" => "etb_and_your_upkeep:lose_1_create_clue;you_attack:x_plus_one_counters_target_attacking_x_permanents_you_sacrificed_this_turn_lifelink_if_x_ge_3",
+        "Lively Dirge" => "spell:spree:plus_1_search_card_to_graveyard_shuffle|plus_2_return_up_to_two_creature_cards_total_mv_le_4_own_graveyard_to_battlefield|plus_3_both",
         _ => "",
     }
 }
@@ -116,6 +124,10 @@ pub(super) fn mode2_for(name: &str) -> &'static str {
             "Some(ModeDef { target_spec: TargetSpec::None, ",
             "effect: crate::popular_w14_v1::witherbloom_gain })"
         ),
+        "Lively Dirge" => concat!(
+            "Some(ModeDef { target_spec: TargetSpec::None, ",
+            "effect: crate::popular_w14_v1::dirge_return })"
+        ),
         _ => "None",
     }
 }
@@ -126,6 +138,10 @@ pub(super) fn mode3_for(name: &str) -> &'static str {
             "Some(ModeDef { target_spec: TargetSpec::StandardV1(",
             "crate::standard_cards_v1::StandardTargetV1::NonlandPermanentManaValueAtMostV1(2)), ",
             "effect: crate::popular_w14_v1::witherbloom_destroy })"
+        ),
+        "Lively Dirge" => concat!(
+            "Some(ModeDef { target_spec: TargetSpec::None, ",
+            "effect: crate::popular_w14_v1::dirge_both })"
         ),
         _ => "None",
     }

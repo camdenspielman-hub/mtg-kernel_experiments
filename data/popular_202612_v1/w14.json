@@ -68,7 +68,7 @@
   },
   {
    "name": "Lively Dirge",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}{B}",
    "mana_value": 2,
    "colors": [
@@ -87,8 +87,12 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "spree",
+    "library_search",
+    "graveyard_return"
+   ]
   },
   {
    "name": "Obsessive Pursuit",
