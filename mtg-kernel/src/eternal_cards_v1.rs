@@ -951,6 +951,18 @@ pub enum EternalOpV1 {
     PopularW04V1(crate::popular_w04_v1::OpV1),
     #[cfg(feature = "popular-202612-fixtures")]
     PopularW07V1(crate::popular_w07_v1::OpV1),
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW11V1(crate::popular_w11_v1::OpV1),
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW12V1(crate::popular_w12_v1::OpV1),
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW13V1(crate::popular_w13_v1::OpV1),
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW14V1(crate::popular_w14_v1::OpV1),
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW15V1(crate::popular_w15_v1::OpV1),
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW16V1(crate::popular_w16_v1::OpV1),
 }
 
 /// Whether `condition` triggers on its source's own arrival in the zone it
@@ -1089,6 +1101,18 @@ impl EternalOpV1 {
             EternalOpV1::PopularW09V1(op) => op.contains_player_choice(),
             #[cfg(feature = "popular-202612-fixtures")]
             EternalOpV1::PopularW02V1(op) => op.contains_player_choice(),
+            #[cfg(feature = "popular-202612-fixtures")]
+            EternalOpV1::PopularW11V1(op) => op.contains_player_choice(),
+            #[cfg(feature = "popular-202612-fixtures")]
+            EternalOpV1::PopularW12V1(op) => op.contains_player_choice(),
+            #[cfg(feature = "popular-202612-fixtures")]
+            EternalOpV1::PopularW13V1(op) => op.contains_player_choice(),
+            #[cfg(feature = "popular-202612-fixtures")]
+            EternalOpV1::PopularW14V1(op) => op.contains_player_choice(),
+            #[cfg(feature = "popular-202612-fixtures")]
+            EternalOpV1::PopularW15V1(op) => op.contains_player_choice(),
+            #[cfg(feature = "popular-202612-fixtures")]
+            EternalOpV1::PopularW16V1(op) => op.contains_player_choice(),
             _ => e3::contains_player_choice(self),
         }
     }
@@ -1452,6 +1476,48 @@ pub(crate) fn triggers_for(name: &str) -> &'static [TriggeredAbilityDef] {
             return triggers;
         }
     }
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let triggers = crate::popular_w11_v1::triggers_for(name);
+        if !triggers.is_empty() {
+            return triggers;
+        }
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let triggers = crate::popular_w12_v1::triggers_for(name);
+        if !triggers.is_empty() {
+            return triggers;
+        }
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let triggers = crate::popular_w13_v1::triggers_for(name);
+        if !triggers.is_empty() {
+            return triggers;
+        }
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let triggers = crate::popular_w14_v1::triggers_for(name);
+        if !triggers.is_empty() {
+            return triggers;
+        }
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let triggers = crate::popular_w15_v1::triggers_for(name);
+        if !triggers.is_empty() {
+            return triggers;
+        }
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let triggers = crate::popular_w16_v1::triggers_for(name);
+        if !triggers.is_empty() {
+            return triggers;
+        }
+    }
     // Premodern wave P2c's cards head the chain.
     let p2c = crate::eternal_premodern_p2c_v1::triggers_for(name);
     if !p2c.is_empty() {
@@ -1510,6 +1576,30 @@ pub(crate) fn trigger_target_spec(name: &str, effect: &EffectOp) -> Option<Targe
     }
     #[cfg(feature = "popular-202612-fixtures")]
     if let Some(spec) = crate::popular_w09_v1::trigger_target_spec(name, effect) {
+        return Some(spec);
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(spec) = crate::popular_w11_v1::trigger_target_spec(name, effect) {
+        return Some(spec);
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(spec) = crate::popular_w12_v1::trigger_target_spec(name, effect) {
+        return Some(spec);
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(spec) = crate::popular_w13_v1::trigger_target_spec(name, effect) {
+        return Some(spec);
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(spec) = crate::popular_w14_v1::trigger_target_spec(name, effect) {
+        return Some(spec);
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(spec) = crate::popular_w15_v1::trigger_target_spec(name, effect) {
+        return Some(spec);
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(spec) = crate::popular_w16_v1::trigger_target_spec(name, effect) {
         return Some(spec);
     }
     // Sideboard wave S1a's cards fall through the other waves' trigger
@@ -1998,6 +2088,18 @@ pub(crate) fn execute(op: &EternalOpV1, ctx: &ExecCtx, state: &mut GameState) ->
         EternalOpV1::PopularW05V1(op) => crate::popular_w05_v1::execute(op, ctx, state),
         #[cfg(feature = "popular-202612-fixtures")]
         EternalOpV1::PopularW01V1(op) => crate::popular_w01_v1::execute(op, ctx, state),
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalOpV1::PopularW11V1(op) => crate::popular_w11_v1::execute(op, ctx, state),
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalOpV1::PopularW12V1(op) => crate::popular_w12_v1::execute(op, ctx, state),
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalOpV1::PopularW13V1(op) => crate::popular_w13_v1::execute(op, ctx, state),
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalOpV1::PopularW14V1(op) => crate::popular_w14_v1::execute(op, ctx, state),
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalOpV1::PopularW15V1(op) => crate::popular_w15_v1::execute(op, ctx, state),
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalOpV1::PopularW16V1(op) => crate::popular_w16_v1::execute(op, ctx, state),
         #[cfg(feature = "popular-202612-fixtures")]
         EternalOpV1::PopularW02V1(op) => crate::popular_w02_v1::execute(op, ctx, state),
         EternalOpV1::GainEnergy { amount } => {

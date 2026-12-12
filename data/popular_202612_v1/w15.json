@@ -1,0 +1,216 @@
+{
+ "version": 2,
+ "cards": [
+  {
+   "name": "Break Under Pressure",
+   "engine_capability": "no_effect",
+   "mana_cost": "{2}{B}",
+   "mana_value": 3,
+   "colors": [
+    "B"
+   ],
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-dimir-control"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Feed the Cycle",
+   "engine_capability": "no_effect",
+   "mana_cost": "{1}{B}",
+   "mana_value": 2,
+   "colors": [
+    "B"
+   ],
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-dimir-control"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Georgiou, Terran Emperor",
+   "engine_capability": "no_effect",
+   "mana_cost": "{4}{B}{B}",
+   "mana_value": 6,
+   "colors": [
+    "B"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Human",
+    "Rogue",
+    "Noble"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": 4,
+   "toughness": 6,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-dimir-control"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Ni'Var Science Academy",
+   "engine_capability": "no_effect",
+   "mana_cost": "",
+   "mana_value": 0,
+   "colors": [],
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": true,
+   "produces_mana": [
+    "U"
+   ],
+   "decks": [
+    "standard-top10-dimir-control"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Nowhere to Run",
+   "engine_capability": "no_effect",
+   "mana_cost": "{1}{B}",
+   "mana_value": 2,
+   "colors": [
+    "B"
+   ],
+   "types": [
+    "Enchantment"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-dimir-control"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Pit of Offerings",
+   "engine_capability": "no_effect",
+   "mana_cost": "",
+   "mana_value": 0,
+   "colors": [],
+   "types": [
+    "Land"
+   ],
+   "subtypes": [
+    "Cave"
+   ],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": true,
+   "produces_mana": [
+    "W",
+    "U",
+    "B",
+    "R",
+    "G",
+    "C"
+   ],
+   "decks": [
+    "standard-top10-4c-control"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Terminal Criticism",
+   "engine_capability": "no_effect",
+   "mana_cost": "{1}{B}",
+   "mana_value": 2,
+   "colors": [
+    "B"
+   ],
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-dimir-control"
+   ],
+   "sideboard_only": true,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "M.O.D.O.K.",
+   "engine_capability": "no_effect",
+   "mana_cost": "{3}{B}{B}",
+   "mana_value": 5,
+   "colors": [
+    "B"
+   ],
+   "types": [
+    "Artifact",
+    "Creature"
+   ],
+   "subtypes": [
+    "Villain"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": 2,
+   "toughness": 2,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-dimir-midrange",
+    "standard-top10-dimir-reanimator"
+   ],
+   "sideboard_only": true,
+   "complexity": "pending",
+   "mechanics": []
+  }
+ ]
+}

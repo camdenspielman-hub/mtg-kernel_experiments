@@ -241,3 +241,17 @@ mod popular_w07_v1;
 mod popular_w08_v1;
 #[path = "eternal/popular_w09_v1.rs"]
 mod popular_w09_v1;
+#[path = "eternal/popular_w11_v1.rs"]
+mod popular_w11_v1;
+#[path = "eternal/popular_w12_v1.rs"]
+mod popular_w12_v1;
+#[path = "eternal/popular_w13_v1.rs"]
+mod popular_w13_v1;
+#[path = "eternal/popular_w14_v1.rs"]
+mod popular_w14_v1;
+#[path = "eternal/popular_w15_v1.rs"]
+mod popular_w15_v1;
+#[path = "eternal/popular_w16_v1.rs"]
+mod popular_w16_v1;
+#[path = "eternal/standard_top10_v1.rs"]
+mod standard_top10_v1;

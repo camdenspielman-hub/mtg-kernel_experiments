@@ -1,0 +1,323 @@
+{
+ "version": 2,
+ "cards": [
+  {
+   "name": "Daydream",
+   "engine_capability": "no_effect",
+   "mana_cost": "{W}",
+   "mana_value": 1,
+   "colors": [
+    "W"
+   ],
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-azorius-momo"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Gleaming Bastion",
+   "engine_capability": "no_effect",
+   "mana_cost": "",
+   "mana_value": 0,
+   "colors": [],
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": true,
+   "produces_mana": [
+    "W",
+    "U",
+    "C"
+   ],
+   "decks": [
+    "standard-top10-azorius-momo"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Momo, Friendly Flier",
+   "engine_capability": "no_effect",
+   "mana_cost": "{W}",
+   "mana_value": 1,
+   "colors": [
+    "W"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Lemur",
+    "Bat",
+    "Ally"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": 1,
+   "toughness": 1,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-azorius-momo",
+    "standard-top10-boros-momo"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Nurturing Pixie",
+   "engine_capability": "no_effect",
+   "mana_cost": "{W}",
+   "mana_value": 1,
+   "colors": [
+    "W"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Faerie",
+    "Rogue"
+   ],
+   "supertypes": [],
+   "power": 1,
+   "toughness": 1,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-azorius-momo",
+    "standard-top10-boros-momo"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Springleaf Drum",
+   "engine_capability": "no_effect",
+   "mana_cost": "{1}",
+   "mana_value": 1,
+   "colors": [],
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [
+    "W",
+    "U",
+    "B",
+    "R",
+    "G"
+   ],
+   "decks": [
+    "standard-top10-azorius-momo",
+    "standard-top10-boros-momo"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Starfield Shepherd",
+   "engine_capability": "no_effect",
+   "mana_cost": "{3}{W}{W}",
+   "mana_value": 5,
+   "colors": [
+    "W"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Angel"
+   ],
+   "supertypes": [],
+   "power": 3,
+   "toughness": 2,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-azorius-momo",
+    "standard-top10-boros-momo"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Steamcore Scholar",
+   "engine_capability": "no_effect",
+   "mana_cost": "{2}{U}",
+   "mana_value": 3,
+   "colors": [
+    "U"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Weird",
+    "Detective"
+   ],
+   "supertypes": [],
+   "power": 2,
+   "toughness": 2,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-azorius-momo"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "The Naked Time",
+   "engine_capability": "no_effect",
+   "mana_cost": "{1}{R}",
+   "mana_value": 2,
+   "colors": [
+    "R"
+   ],
+   "types": [
+    "Enchantment"
+   ],
+   "subtypes": [
+    "Saga"
+   ],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-boros-momo"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Torch the Tower",
+   "engine_capability": "no_effect",
+   "mana_cost": "{R}",
+   "mana_value": 1,
+   "colors": [
+    "R"
+   ],
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-jund-sacrifice",
+    "standard-top10-boros-momo"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Authority of the Consuls",
+   "engine_capability": "no_effect",
+   "mana_cost": "{W}",
+   "mana_value": 1,
+   "colors": [
+    "W"
+   ],
+   "types": [
+    "Enchantment"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-boros-momo"
+   ],
+   "sideboard_only": true,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Sunspine Lynx",
+   "engine_capability": "no_effect",
+   "mana_cost": "{2}{R}{R}",
+   "mana_value": 4,
+   "colors": [
+    "R"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Elemental",
+    "Cat"
+   ],
+   "supertypes": [],
+   "power": 5,
+   "toughness": 4,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-boros-momo"
+   ],
+   "sideboard_only": true,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Pyrrhic Strike",
+   "engine_capability": "no_effect",
+   "mana_cost": "{2}{W}",
+   "mana_value": 3,
+   "colors": [
+    "W"
+   ],
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-azorius-momo"
+   ],
+   "sideboard_only": true,
+   "complexity": "pending",
+   "mechanics": []
+  }
+ ]
+}

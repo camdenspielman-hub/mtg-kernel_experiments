@@ -1,0 +1,138 @@
+{
+ "version": 2,
+ "cards": [
+  {
+   "name": "Deceit",
+   "engine_capability": "no_effect",
+   "mana_cost": "{4}{U/B}{U/B}",
+   "mana_value": 6,
+   "colors": [
+    "U",
+    "B"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Elemental",
+    "Incarnation"
+   ],
+   "supertypes": [],
+   "power": 5,
+   "toughness": 5,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-dimir-reanimator"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Theorix Charm",
+   "engine_capability": "no_effect",
+   "mana_cost": "{U}{B}",
+   "mana_value": 2,
+   "colors": [
+    "U",
+    "B"
+   ],
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-dimir-reanimator"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Uldaros Theorix",
+   "engine_capability": "no_effect",
+   "mana_cost": "{3}{U}{B}{B}",
+   "mana_value": 6,
+   "colors": [
+    "U",
+    "B"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Elder",
+    "Sphinx"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": 5,
+   "toughness": 5,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-dimir-reanimator"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Winternight Stories",
+   "engine_capability": "no_effect",
+   "mana_cost": "{2}{U}",
+   "mana_value": 3,
+   "colors": [
+    "U"
+   ],
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-dimir-reanimator"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Doomsday Excruciator",
+   "engine_capability": "no_effect",
+   "mana_cost": "{B}{B}{B}{B}{B}{B}",
+   "mana_value": 6,
+   "colors": [
+    "B"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Demon"
+   ],
+   "supertypes": [],
+   "power": 6,
+   "toughness": 6,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-dimir-reanimator"
+   ],
+   "sideboard_only": true,
+   "complexity": "pending",
+   "mechanics": []
+  }
+ ]
+}

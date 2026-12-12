@@ -571,6 +571,21 @@ pub enum Subtype {
     Ashiok = 791,
     #[cfg(feature = "popular-202612-fixtures")]
     Officer = 790,
+    /// Appended for the December 2026 Standard top-10 lanes (w11 to w16),
+    /// stable ids 796 to 801. Lemur, Weird, Crocodile and Q are creature
+    /// types; Lander and Mutagen are artifact types.
+    #[cfg(feature = "popular-202612-fixtures")]
+    Lemur = 796,
+    #[cfg(feature = "popular-202612-fixtures")]
+    Weird = 797,
+    #[cfg(feature = "popular-202612-fixtures")]
+    Crocodile = 798,
+    #[cfg(feature = "popular-202612-fixtures")]
+    Q = 799,
+    #[cfg(feature = "popular-202612-fixtures")]
+    Lander = 800,
+    #[cfg(feature = "popular-202612-fixtures")]
+    Mutagen = 801,
 }
 
 impl Subtype {
@@ -1008,6 +1023,14 @@ impl Subtype {
         Subtype::Kree,
         #[cfg(feature = "popular-202612-fixtures")]
         Subtype::Officer,
+        #[cfg(feature = "popular-202612-fixtures")]
+        Subtype::Lemur,
+        #[cfg(feature = "popular-202612-fixtures")]
+        Subtype::Weird,
+        #[cfg(feature = "popular-202612-fixtures")]
+        Subtype::Crocodile,
+        #[cfg(feature = "popular-202612-fixtures")]
+        Subtype::Q,
     ];
 
     /// Outlaw creature types (Assassin, Mercenary, Pirate, Rogue, Warlock)
@@ -1295,6 +1318,18 @@ impl Subtype {
             791 => Subtype::Ashiok,
             #[cfg(feature = "popular-202612-fixtures")]
             790 => Subtype::Officer,
+            #[cfg(feature = "popular-202612-fixtures")]
+            796 => Subtype::Lemur,
+            #[cfg(feature = "popular-202612-fixtures")]
+            797 => Subtype::Weird,
+            #[cfg(feature = "popular-202612-fixtures")]
+            798 => Subtype::Crocodile,
+            #[cfg(feature = "popular-202612-fixtures")]
+            799 => Subtype::Q,
+            #[cfg(feature = "popular-202612-fixtures")]
+            800 => Subtype::Lander,
+            #[cfg(feature = "popular-202612-fixtures")]
+            801 => Subtype::Mutagen,
             _ => return None,
         })
     }
@@ -1561,6 +1596,18 @@ impl Subtype {
             Subtype::Ashiok => false,
             #[cfg(feature = "popular-202612-fixtures")]
             Subtype::Officer => true,
+            #[cfg(feature = "popular-202612-fixtures")]
+            Subtype::Lemur => true,
+            #[cfg(feature = "popular-202612-fixtures")]
+            Subtype::Weird => true,
+            #[cfg(feature = "popular-202612-fixtures")]
+            Subtype::Crocodile => true,
+            #[cfg(feature = "popular-202612-fixtures")]
+            Subtype::Q => true,
+            #[cfg(feature = "popular-202612-fixtures")]
+            Subtype::Lander => false,
+            #[cfg(feature = "popular-202612-fixtures")]
+            Subtype::Mutagen => false,
         }
     }
 
@@ -1617,6 +1664,10 @@ impl Subtype {
         }
         #[cfg(feature = "popular-202612-fixtures")]
         if matches!(self, Subtype::Officer) {
+            return true;
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        if matches!(self, Subtype::Lemur | Subtype::Weird | Subtype::Crocodile | Subtype::Q) {
             return true;
         }
         // Extend the Standard choice surface without changing the frozen

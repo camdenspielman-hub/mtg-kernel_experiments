@@ -117,6 +117,20 @@ mod build_popular_w07_v1;
 mod build_popular_w08_v1;
 #[cfg(feature = "popular-202612-fixtures")]
 mod build_popular_w09_v1;
+#[cfg(feature = "popular-202612-fixtures")]
+mod build_standard_top10_v1;
+#[cfg(feature = "popular-202612-fixtures")]
+mod build_popular_w11_v1;
+#[cfg(feature = "popular-202612-fixtures")]
+mod build_popular_w12_v1;
+#[cfg(feature = "popular-202612-fixtures")]
+mod build_popular_w13_v1;
+#[cfg(feature = "popular-202612-fixtures")]
+mod build_popular_w14_v1;
+#[cfg(feature = "popular-202612-fixtures")]
+mod build_popular_w15_v1;
+#[cfg(feature = "popular-202612-fixtures")]
+mod build_popular_w16_v1;
 mod build_standard_v1;
 #[allow(dead_code)]
 #[path = "../build_support/native_store_build_capture_v1.rs"]
@@ -124,7 +138,7 @@ mod native_store_build_capture_v1;
 #[path = "../build_support/standard_lands_v1.rs"]
 mod standard_lands;
 #[cfg(feature = "popular-202612-fixtures")]
-use build_popular_w05_v1::land_fields;
+use build_standard_top10_v1::land_fields;
 #[cfg(not(feature = "popular-202612-fixtures"))]
 use standard_lands::fields as land_fields;
 #[allow(dead_code)]
@@ -3511,6 +3525,10 @@ fn standard_program_function(name: &str) -> String {
 
 fn special_for(name: &str) -> Special {
     #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(value) = build_standard_top10_v1::special_for(name) {
+        return value;
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
     if let Some(value) = build_popular_w07_v1::special_for(name) {
         return value;
     }
@@ -4701,6 +4719,8 @@ fn keywords_for(card: &CardJson) -> String {
     keywords.extend(build_popular_w08_v1::keywords_for(&card.name));
     #[cfg(feature = "popular-202612-fixtures")]
     keywords.extend(build_popular_w01_v1::keywords_for(&card.name));
+    #[cfg(feature = "popular-202612-fixtures")]
+    keywords.extend(build_standard_top10_v1::keywords_for(&card.name));
     if keywords.is_empty() {
         "Keywords::NONE".to_string()
     } else if keywords.len() == 1 {
@@ -4765,6 +4785,10 @@ fn has_activated_mana_ability(card: &CardJson) -> bool {
 /// materialized from object state. Heap Gate's paid any-color ability is an
 /// additional rich definition, leaving its free colorless ability primary.
 fn primary_mana_ability_colors(card: &CardJson) -> Vec<&str> {
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(colors) = build_standard_top10_v1::primary_mana_ability_colors(&card.name) {
+        return colors;
+    }
     #[cfg(feature = "popular-202612-fixtures")]
     if let Some(colors) = build_popular_w05_v1::primary_mana_ability_colors(&card.name) {
         return colors;
@@ -4878,6 +4902,10 @@ fn as_enters_choose_color_other_than(name: &str) -> &'static str {
 
 fn additional_mana_abilities_for(name: &str) -> String {
     #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(abilities) = build_standard_top10_v1::additional_mana_abilities(name) {
+        return abilities;
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
     {
         if let Some(abilities) = build_popular_w05_v1::additional_mana_abilities(name) {
             return abilities;
@@ -4909,6 +4937,10 @@ fn additional_mana_abilities_for(name: &str) -> String {
 }
 
 fn object_name_for(name: &str) -> &str {
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(value) = build_standard_top10_v1::object_name_for(name) {
+        return value;
+    }
     #[cfg(feature = "popular-202612-fixtures")]
     if let Some(value) = build_popular_w04_v1::object_name_for(name) {
         return value;
@@ -4958,6 +4990,13 @@ fn object_name_for(name: &str) -> &str {
 fn transform_face_for(name: &str) -> &'static str {
     #[cfg(feature = "popular-202612-fixtures")]
     {
+        let value = build_standard_top10_v1::transform_face_for(name);
+        if value != "None" {
+            return value;
+        }
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
         let value = build_popular_w03_v1::transform_face_for(name);
         if value != "None" {
             return value;
@@ -4990,6 +5029,10 @@ fn transform_face_for(name: &str) -> &'static str {
 /// simpler than parsing the generated struct-literal string back apart).
 fn transform_face_name_for(name: &str) -> Option<&'static str> {
     #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(value) = build_standard_top10_v1::transform_face_name_for(name) {
+        return Some(value);
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
     if let Some(value) = build_popular_w03_v1::transform_face_name_for(name) {
         return Some(value);
     }
@@ -5009,6 +5052,13 @@ fn transform_face_name_for(name: &str) -> Option<&'static str> {
 }
 
 fn saga_for(name: &str) -> &'static str {
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let value = build_standard_top10_v1::saga_for(name);
+        if value != "None" {
+            return value;
+        }
+    }
     #[cfg(feature = "popular-202612-fixtures")]
     {
         let value = build_popular_w03_v1::saga_for(name);
@@ -5059,6 +5109,13 @@ fn conditional_tap_yield_program_for(name: &str) -> Option<&'static str> {
 /// one. The runtime interprets these definitions generically and the same
 /// source fragment is included in the card-database identity below.
 fn mana_ability_def_for(name: &str) -> &'static str {
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let value = build_standard_top10_v1::mana_ability_def_for(name);
+        if value != "None" {
+            return value;
+        }
+    }
     match name {
         "Bloom Tender" => "Some(ManaAbilityDef { cost: ManaAbilityCostDef::TapSelf, amount: ManaAbilityAmountDef::EachControlledPermanentColor, controller_damage: 0, max_activations_per_turn: None })",
         "Elves of Deep Shadow" => "Some(ManaAbilityDef { cost: ManaAbilityCostDef::TapSelf, amount: ManaAbilityAmountDef::Fixed(1), controller_damage: 1, max_activations_per_turn: None })",
@@ -5098,6 +5155,10 @@ fn enters_battlefield_tapped_unless_for(name: &str) -> &'static str {
 /// ("Kicker {R}").
 fn kicker_cost_for(name: &str) -> String {
     #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(cost) = build_standard_top10_v1::kicker_cost_for(name) {
+        return cost_src(cost);
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
     if let Some(cost) = build_popular_w06_v1::kicker_cost_for(name) {
         return cost_src(cost);
     }
@@ -5121,6 +5182,13 @@ fn kicker_cost_for(name: &str) -> String {
 }
 
 fn enters_with_plus_one_counters_for(name: &str) -> &'static str {
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let value = build_standard_top10_v1::enters_with_plus_one_counters_for(name);
+        if value != "None" {
+            return value;
+        }
+    }
     #[cfg(feature = "popular-202612-fixtures")]
     {
         let value = build_popular_w03_v1::enters_with_plus_one_counters_for(name);
@@ -5155,6 +5223,13 @@ fn controlled_counter_keyword_for(name: &str) -> &'static str {
 }
 
 fn game_outcome_protection_for(name: &str) -> &'static str {
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let value = build_standard_top10_v1::game_outcome_protection_for(name);
+        if value != "None" {
+            return value;
+        }
+    }
     if env::var_os("CARGO_FEATURE_LIMITED_FDN_FIXTURES").is_some()
         && !standard_magezero_fixtures()
         && name == "Herald of Eternal Dawn"
@@ -5172,6 +5247,13 @@ fn game_outcome_protection_for(name: &str) -> &'static str {
 /// ("If you control a Swamp, you may pay 4 life rather than pay Snuff
 /// Out's mana cost.").
 fn alt_cost_for(name: &str) -> &'static str {
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let value = build_standard_top10_v1::alt_cost_for(name);
+        if value != "None" {
+            return value;
+        }
+    }
     #[cfg(feature = "popular-202612-fixtures")]
     {
         let value = build_popular_w07_v1::alt_cost_for(name);
@@ -5230,6 +5312,13 @@ fn alt_cost_for(name: &str) -> &'static str {
 /// Only Grab the Prize has one this increment ("As an additional cost to
 /// cast this spell, discard a card.").
 fn additional_cost_for(name: &str) -> &'static str {
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let value = build_standard_top10_v1::additional_cost_for(name);
+        if value != "None" {
+            return value;
+        }
+    }
     match name {
         "Eaten Alive" if cfg!(all(feature="limited-fdn-fixtures",not(feature="standard-magezero-fixtures"))) => "Some(crate::eaten_alive_v1::ADDITIONAL)",
         "Grab the Prize" | "Thrill of Possibility" | "Big Score" => "Some(&[CostComponent::DiscardCards(1)])",
@@ -5269,6 +5358,10 @@ fn bestow_for(name: &str) -> String {
 /// followed by 3 life. All three use the same composable `CostComponent`
 /// substrate as alternative, additional, and activated-ability costs.
 fn flashback_for(name: &str) -> String {
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(value) = build_standard_top10_v1::flashback_for(name) {
+        return value;
+    }
     match name {
         "Electroduplicate" => {
             let (pips,generic,x_count)=parse_cost("{2}{R}{R}");
@@ -5428,6 +5521,7 @@ fn activated_ability_recipes_for(name: &str) -> &'static [ActivatedAbilityRecipe
         build_popular_w05_v1::activated_ability_recipes_for,
         build_popular_w01_v1::activated_ability_recipes_for,
         build_popular_w09_v1::activated_ability_recipes_for,
+        build_standard_top10_v1::activated_ability_recipes_for,
     ] {
         let recipe = lookup(name);
         if !recipe.is_empty() {
@@ -7317,6 +7411,10 @@ fn signed_fn_token(value: i8) -> String {
 
 fn activated_ability_face_for(name: &str, index: usize) -> Option<u8> {
     #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(value) = build_standard_top10_v1::activated_ability_face_for(name, index) {
+        return Some(value);
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
     if let Some(value) = build_popular_w03_v1::activated_ability_face_for(name, index) {
         return Some(value);
     }
@@ -7447,6 +7545,13 @@ fn madness_cost_for(name: &str) -> String {
 fn mode2_for(name: &str) -> String {
     #[cfg(feature = "popular-202612-fixtures")]
     {
+        let value = build_standard_top10_v1::mode2_for(name);
+        if value != "None" {
+            return value.to_string();
+        }
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
         let value = build_popular_w04_v1::mode2_for(name);
         if value != "None" {
             return value.to_string();
@@ -7508,6 +7613,13 @@ fn mode2_for(name: &str) -> String {
 /// half runs first from `standard_keywords_v1::spree_mode_prelude`, since a
 /// counter-unless-pays program must stay rooted.
 fn mode3_for(name: &str) -> String {
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let value = build_standard_top10_v1::mode3_for(name);
+        if value != "None" {
+            return value.to_string();
+        }
+    }
     #[cfg(feature = "popular-202612-fixtures")]
     {
         let value = build_popular_w04_v1::mode3_for(name);
@@ -7660,6 +7772,10 @@ fn cant_be_blocked_by_monarchs_creatures_for(name: &str) -> bool {
 /// treats zero/one as ordinary blocking and enforces larger values against
 /// the complete declaration, with Troll of Khazad-dum requiring three.
 fn minimum_blockers_for(name: &str) -> u8 {
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(value) = build_standard_top10_v1::minimum_blockers_for(name) {
+        return value;
+    }
     match name {
         "Troll of Khazad-dum" => 3,
         _ => 1,
@@ -7678,6 +7794,13 @@ fn cost_src(mana_cost: &str) -> String {
 }
 
 fn generic_cost_reduction_for(name: &str) -> &'static str {
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let value = build_standard_top10_v1::generic_cost_reduction_for(name);
+        if value != "None" {
+            return value;
+        }
+    }
     match name {
         "Embercleave" => "Some(GenericCostReductionDef { generic_per_count: 1, count: DynamicCountDef::ControllerAttackingCreatures })",
         "Witchstalker Frenzy" => "Some(GenericCostReductionDef { generic_per_count: 1, count: DynamicCountDef::CreaturesAttackedThisTurn })",
@@ -7729,6 +7852,13 @@ fn spell_cannot_be_countered_for(card: &CardJson) -> bool {
 }
 
 fn ward_cost_for(name: &str) -> &'static str {
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let value = build_standard_top10_v1::ward_cost_for(name);
+        if value != "None" {
+            return value;
+        }
+    }
     #[cfg(feature = "popular-202612-fixtures")]
     {
         let value = build_popular_w08_v1::ward_cost_for(name);
@@ -7788,6 +7918,13 @@ fn equipment_for(name: &str) -> &'static str {
 }
 
 fn attachment_for(name: &str) -> &'static str {
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let value = build_standard_top10_v1::attachment_for(name);
+        if value != "None" {
+            return value;
+        }
+    }
     match name {
         "Bind the Monster" => "Some(AttachmentDef::AuraCreature { prevents_untap: true })",
         "Witness Protection" => "Some(AttachmentDef::AuraCreatureOverride(CreatureCharacteristicsOverrideDef { name: \"Legitimate Businessperson\", subtype: Subtype::Citizen, colors: &[ManaColor::G, ManaColor::W], power: 1, toughness: 1, loses_abilities: true }))",
@@ -7804,6 +7941,13 @@ fn attachment_for(name: &str) -> &'static str {
 }
 
 fn optional_additional_cost_for(name: &str) -> &'static str {
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let value = build_standard_top10_v1::optional_additional_cost_for(name);
+        if value != "None" {
+            return value;
+        }
+    }
     #[cfg(feature = "popular-202612-fixtures")]
     {
         let value = build_popular_w07_v1::optional_additional_cost_for(name);
@@ -7862,6 +8006,7 @@ fn trigger_recipe_for(name: &str) -> &'static str {
         build_popular_w01_v1::trigger_recipe_for,
         build_popular_w06_v1::trigger_recipe_for,
         build_popular_w09_v1::trigger_recipe_for,
+        build_standard_top10_v1::trigger_recipe_for,
     ] {
         let recipe = lookup(name);
         if !recipe.is_empty() {
@@ -8159,6 +8304,13 @@ fn trigger_recipe_for(name: &str) -> &'static str {
 /// ward tables they feed), named here so the Standard catalog identity covers
 /// them. Pauper and FDN canon never include this field.
 fn standard_static_recipe_for(name: &str) -> &'static str {
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let value = build_standard_top10_v1::standard_static_recipe_for(name);
+        if value != "" {
+            return value;
+        }
+    }
     match name {
         "Razorkin Needlehead" => "self_keyword:first_strike:controller_turn",
         "Ascendant Packleader" => {
@@ -8180,6 +8332,13 @@ fn standard_static_recipe_for(name: &str) -> &'static str {
 }
 
 fn combat_static_rules_for(name: &str) -> &'static str {
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        let value = build_standard_top10_v1::combat_static_rules_for(name);
+        if value != "CombatStaticRulesDef::NONE" {
+            return value;
+        }
+    }
     #[cfg(feature = "popular-202612-fixtures")]
     {
         let value = build_popular_w01_v1::combat_static_rules_for(name);
@@ -11040,6 +11199,11 @@ fn codegen(cards: &[CardJson]) -> String {
             "&[]" => extra_modes,
             modes => modes,
         };
+        #[cfg(feature = "popular-202612-fixtures")]
+        let extra_modes = match build_standard_top10_v1::additional_modes_for(&c.name) {
+            "&[]" => extra_modes,
+            modes => modes,
+        };
         writeln!(out, "        additional_modes: {extra_modes},").unwrap();
         let kicked_target = if c.name == "Tear Asunder" {
             "Some(TargetSpec::NonlandPermanent)"
@@ -11720,6 +11884,11 @@ fn codegen(cards: &[CardJson]) -> String {
                 canon.push_str("|additional_modes=");
                 canon.push_str(modes);
             }
+            let modes = build_standard_top10_v1::additional_modes_for(&c.name);
+            if modes != "&[]" {
+                canon.push_str("|additional_modes=");
+                canon.push_str(modes);
+            }
         }
         canon.push('|');
         canon.push_str("minimum_blockers=");
@@ -12095,6 +12264,18 @@ fn subtype_variant(t: &str) -> &'static str {
         "Ashiok" => "Subtype::Ashiok",
         #[cfg(feature = "popular-202612-fixtures")]
         "Officer" => "Subtype::Officer",
+        #[cfg(feature = "popular-202612-fixtures")]
+        "Lemur" => "Subtype::Lemur",
+        #[cfg(feature = "popular-202612-fixtures")]
+        "Weird" => "Subtype::Weird",
+        #[cfg(feature = "popular-202612-fixtures")]
+        "Crocodile" => "Subtype::Crocodile",
+        #[cfg(feature = "popular-202612-fixtures")]
+        "Q" => "Subtype::Q",
+        #[cfg(feature = "popular-202612-fixtures")]
+        "Lander" => "Subtype::Lander",
+        #[cfg(feature = "popular-202612-fixtures")]
+        "Mutagen" => "Subtype::Mutagen",
         other => panic!("cards_v1.json: unknown subtype {other:?}"),
     }
 }

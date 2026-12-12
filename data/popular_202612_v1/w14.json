@@ -1,0 +1,383 @@
+{
+ "version": 2,
+ "cards": [
+  {
+   "name": "Biotech Specialist",
+   "engine_capability": "no_effect",
+   "mana_cost": "{R}{G}",
+   "mana_value": 2,
+   "colors": [
+    "R",
+    "G"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Insect",
+    "Scientist"
+   ],
+   "supertypes": [],
+   "power": 1,
+   "toughness": 3,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-jund-sacrifice"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Greedy Freebooter",
+   "engine_capability": "no_effect",
+   "mana_cost": "{B}",
+   "mana_value": 1,
+   "colors": [
+    "B"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Human",
+    "Pirate"
+   ],
+   "supertypes": [],
+   "power": 1,
+   "toughness": 1,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-jund-sacrifice"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Lively Dirge",
+   "engine_capability": "no_effect",
+   "mana_cost": "{1}{B}",
+   "mana_value": 2,
+   "colors": [
+    "B"
+   ],
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-jund-sacrifice"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Obsessive Pursuit",
+   "engine_capability": "no_effect",
+   "mana_cost": "{1}{B}",
+   "mana_value": 2,
+   "colors": [
+    "B"
+   ],
+   "types": [
+    "Enchantment"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-jund-sacrifice"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Q, Stacking the Deck",
+   "engine_capability": "no_effect",
+   "mana_cost": "{2}{R}{R}",
+   "mana_value": 4,
+   "colors": [
+    "R"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Q"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": 4,
+   "toughness": 4,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-jund-sacrifice"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Smaug the Magnificent",
+   "engine_capability": "no_effect",
+   "mana_cost": "{2}{R}{R}",
+   "mana_value": 4,
+   "colors": [
+    "R"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Dragon"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": 4,
+   "toughness": 3,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-jund-sacrifice"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "The Sackville-Bagginses",
+   "engine_capability": "no_effect",
+   "mana_cost": "{1}{B}",
+   "mana_value": 2,
+   "colors": [
+    "B"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Halfling",
+    "Citizen"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": 2,
+   "toughness": 2,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-jund-sacrifice"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Umbral Collar Zealot",
+   "engine_capability": "no_effect",
+   "mana_cost": "{1}{B}",
+   "mana_value": 2,
+   "colors": [
+    "B"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Human",
+    "Cleric"
+   ],
+   "supertypes": [],
+   "power": 3,
+   "toughness": 2,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-jund-sacrifice"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Witherbloom Charm",
+   "engine_capability": "no_effect",
+   "mana_cost": "{B}{G}",
+   "mana_value": 2,
+   "colors": [
+    "B",
+    "G"
+   ],
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-jund-sacrifice"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Chandra, Spark Hunter",
+   "engine_capability": "no_effect",
+   "mana_cost": "{3}{R}",
+   "mana_value": 4,
+   "colors": [
+    "R"
+   ],
+   "types": [
+    "Planeswalker"
+   ],
+   "subtypes": [
+    "Chandra"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-jund-sacrifice"
+   ],
+   "sideboard_only": true,
+   "complexity": "pending",
+   "mechanics": [],
+   "starting_loyalty": 4
+  },
+  {
+   "name": "Wolverine, Fierce Fighter",
+   "engine_capability": "no_effect",
+   "mana_cost": "{2}{R}{G}",
+   "mana_value": 4,
+   "colors": [
+    "R",
+    "G"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Mutant",
+    "Berserker",
+    "Hero"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": 3,
+   "toughness": 5,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-jund-sacrifice"
+   ],
+   "sideboard_only": true,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Test of Courage",
+   "engine_capability": "no_effect",
+   "mana_cost": "{G}",
+   "mana_value": 1,
+   "colors": [
+    "G"
+   ],
+   "types": [
+    "Instant"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-jund-sacrifice"
+   ],
+   "sideboard_only": true,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Lander Token",
+   "engine_capability": "full",
+   "mana_cost": "",
+   "mana_value": 0,
+   "colors": [],
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [
+    "Lander"
+   ],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [],
+   "sideboard_only": false,
+   "complexity": "simple",
+   "mechanics": [
+    "activated_ability",
+    "sacrifice_cost",
+    "land_search",
+    "token_creation"
+   ],
+   "is_token": true
+  },
+  {
+   "name": "Vehicle Token",
+   "engine_capability": "full",
+   "mana_cost": "",
+   "mana_value": 0,
+   "colors": [],
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [
+    "Vehicle"
+   ],
+   "supertypes": [],
+   "power": 3,
+   "toughness": 2,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [],
+   "sideboard_only": false,
+   "complexity": "simple",
+   "mechanics": [
+    "crew",
+    "token_creation"
+   ],
+   "is_token": true
+  }
+ ]
+}

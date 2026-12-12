@@ -688,6 +688,17 @@ pub const fn canonical_native_type(subtype: Subtype) -> Option<CreatureTypeV60> 
         Subtype::Ashiok => None,
         #[cfg(feature = "popular-202612-fixtures")]
         Subtype::Officer => Some(CreatureTypeV60::Officer),
+        #[cfg(feature = "popular-202612-fixtures")]
+        Subtype::Lemur => Some(CreatureTypeV60::Lemur),
+        #[cfg(feature = "popular-202612-fixtures")]
+        Subtype::Weird => Some(CreatureTypeV60::Weird),
+        #[cfg(feature = "popular-202612-fixtures")]
+        Subtype::Crocodile => Some(CreatureTypeV60::Crocodile),
+        // Newer than the pinned 2026-09-25 domain, so no V60 choice index.
+        #[cfg(feature = "popular-202612-fixtures")]
+        Subtype::Q => None,
+        #[cfg(feature = "popular-202612-fixtures")]
+        Subtype::Lander | Subtype::Mutagen => None,
     }
 }
 

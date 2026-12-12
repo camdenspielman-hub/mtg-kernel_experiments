@@ -1,0 +1,291 @@
+{
+ "version": 2,
+ "cards": [
+  {
+   "name": "Bejeweled Warg",
+   "engine_capability": "no_effect",
+   "mana_cost": "{1}{G}",
+   "mana_value": 2,
+   "colors": [
+    "G"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Wolf"
+   ],
+   "supertypes": [],
+   "power": 3,
+   "toughness": 2,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-selesnya-aggro"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Gene Pollinator",
+   "engine_capability": "no_effect",
+   "mana_cost": "{G}",
+   "mana_value": 1,
+   "colors": [
+    "G"
+   ],
+   "types": [
+    "Artifact",
+    "Creature"
+   ],
+   "subtypes": [
+    "Robot",
+    "Insect"
+   ],
+   "supertypes": [],
+   "power": 1,
+   "toughness": 2,
+   "is_land": false,
+   "produces_mana": [
+    "W",
+    "U",
+    "B",
+    "R",
+    "G"
+   ],
+   "decks": [
+    "standard-top10-jund-sacrifice",
+    "standard-top10-selesnya-aggro"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Guiding Hydra",
+   "engine_capability": "no_effect",
+   "mana_cost": "{X}{W}",
+   "mana_value": 1,
+   "colors": [
+    "W"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Hydra",
+    "Horror"
+   ],
+   "supertypes": [],
+   "power": 1,
+   "toughness": 0,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-azorius-momo",
+    "standard-top10-selesnya-aggro",
+    "standard-top10-boros-momo"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Michelangelo, Weirdness to 11",
+   "engine_capability": "no_effect",
+   "mana_cost": "{1}{G}",
+   "mana_value": 2,
+   "colors": [
+    "G"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Mutant",
+    "Ninja",
+    "Turtle"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": 1,
+   "toughness": 1,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-selesnya-aggro"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Practiced Offense",
+   "engine_capability": "no_effect",
+   "mana_cost": "{2}{W}",
+   "mana_value": 3,
+   "colors": [
+    "W"
+   ],
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-azorius-momo",
+    "standard-top10-selesnya-aggro",
+    "standard-top10-boros-momo"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "The Ooze",
+   "engine_capability": "no_effect",
+   "mana_cost": "{2}",
+   "mana_value": 2,
+   "colors": [],
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-jund-sacrifice"
+   ],
+   "sideboard_only": false,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Arachne, Psionic Weaver",
+   "engine_capability": "no_effect",
+   "mana_cost": "{2}{W}",
+   "mana_value": 3,
+   "colors": [
+    "W"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Spider",
+    "Human",
+    "Hero"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": 3,
+   "toughness": 3,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-selesnya-aggro"
+   ],
+   "sideboard_only": true,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Leatherhead, Swamp Stalker",
+   "engine_capability": "no_effect",
+   "mana_cost": "{2}{G}{G}",
+   "mana_value": 4,
+   "colors": [
+    "G"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Crocodile",
+    "Mutant",
+    "Rogue"
+   ],
+   "supertypes": [
+    "Legendary"
+   ],
+   "power": 5,
+   "toughness": 4,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-selesnya-aggro"
+   ],
+   "sideboard_only": true,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Guerrilla Gorilla",
+   "engine_capability": "no_effect",
+   "mana_cost": "{1}{G}",
+   "mana_value": 2,
+   "colors": [
+    "G"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Ape",
+    "Soldier",
+    "Hero"
+   ],
+   "supertypes": [],
+   "power": 2,
+   "toughness": 2,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [
+    "standard-top10-jund-sacrifice"
+   ],
+   "sideboard_only": true,
+   "complexity": "pending",
+   "mechanics": []
+  },
+  {
+   "name": "Mutagen Token",
+   "engine_capability": "full",
+   "mana_cost": "",
+   "mana_value": 0,
+   "colors": [],
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [
+    "Mutagen"
+   ],
+   "supertypes": [],
+   "power": null,
+   "toughness": null,
+   "is_land": false,
+   "produces_mana": [],
+   "decks": [],
+   "sideboard_only": false,
+   "complexity": "simple",
+   "mechanics": [
+    "activated_ability",
+    "sacrifice_cost",
+    "plus_one_counter",
+    "token_creation"
+   ],
+   "is_token": true
+  }
+ ]
+}

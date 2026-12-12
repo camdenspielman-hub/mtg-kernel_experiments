@@ -387,6 +387,18 @@ pub enum E3ChoiceKindV1 {
     #[cfg(feature = "popular-202612-fixtures")]
     PopularW10V1(crate::popular_w10_v1::ChoiceV1),
     #[cfg(feature = "popular-202612-fixtures")]
+    PopularW11V1(crate::popular_w11_v1::ChoiceV1),
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW12V1(crate::popular_w12_v1::ChoiceV1),
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW13V1(crate::popular_w13_v1::ChoiceV1),
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW14V1(crate::popular_w14_v1::ChoiceV1),
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW15V1(crate::popular_w15_v1::ChoiceV1),
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW16V1(crate::popular_w16_v1::ChoiceV1),
+    #[cfg(feature = "popular-202612-fixtures")]
     PopularW08V1(crate::popular_w08_v1::ChoiceV1),
     #[cfg(feature = "popular-202612-fixtures")]
     PopularW04V1(crate::popular_w04_v1::ChoiceV1),
@@ -533,6 +545,30 @@ impl E3ChoiceV1 {
             return kind.chooser_private();
         }
         #[cfg(feature = "popular-202612-fixtures")]
+        if let E3ChoiceKindV1::PopularW11V1(kind) = &self.kind {
+            return kind.chooser_private();
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        if let E3ChoiceKindV1::PopularW12V1(kind) = &self.kind {
+            return kind.chooser_private();
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        if let E3ChoiceKindV1::PopularW13V1(kind) = &self.kind {
+            return kind.chooser_private();
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        if let E3ChoiceKindV1::PopularW14V1(kind) = &self.kind {
+            return kind.chooser_private();
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        if let E3ChoiceKindV1::PopularW15V1(kind) = &self.kind {
+            return kind.chooser_private();
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        if let E3ChoiceKindV1::PopularW16V1(kind) = &self.kind {
+            return kind.chooser_private();
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
         if let E3ChoiceKindV1::PopularW08V1(kind) = &self.kind {
             return kind.chooser_private();
         }
@@ -664,6 +700,18 @@ impl E3ChoiceV1 {
             E3ChoiceKindV1::PopularW09V1(kind) => kind.public_purpose(),
             #[cfg(feature = "popular-202612-fixtures")]
             E3ChoiceKindV1::PopularW10V1(kind) => kind.public_purpose(),
+            #[cfg(feature = "popular-202612-fixtures")]
+            E3ChoiceKindV1::PopularW11V1(kind) => kind.public_purpose(),
+            #[cfg(feature = "popular-202612-fixtures")]
+            E3ChoiceKindV1::PopularW12V1(kind) => kind.public_purpose(),
+            #[cfg(feature = "popular-202612-fixtures")]
+            E3ChoiceKindV1::PopularW13V1(kind) => kind.public_purpose(),
+            #[cfg(feature = "popular-202612-fixtures")]
+            E3ChoiceKindV1::PopularW14V1(kind) => kind.public_purpose(),
+            #[cfg(feature = "popular-202612-fixtures")]
+            E3ChoiceKindV1::PopularW15V1(kind) => kind.public_purpose(),
+            #[cfg(feature = "popular-202612-fixtures")]
+            E3ChoiceKindV1::PopularW16V1(kind) => kind.public_purpose(),
             #[cfg(feature = "popular-202612-fixtures")]
             E3ChoiceKindV1::PopularW08V1(kind) => kind.public_purpose(),
             #[cfg(feature = "popular-202612-fixtures")]
@@ -1241,6 +1289,30 @@ fn try_finish_selection(
             crate::popular_w10_v1::finish_selection(state, continuation, choice, kind, bindings)
         }
         #[cfg(feature = "popular-202612-fixtures")]
+        E3ChoiceKindV1::PopularW11V1(kind) => {
+            crate::popular_w11_v1::finish_selection(state, continuation, choice, kind, bindings)
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        E3ChoiceKindV1::PopularW12V1(kind) => {
+            crate::popular_w12_v1::finish_selection(state, continuation, choice, kind, bindings)
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        E3ChoiceKindV1::PopularW13V1(kind) => {
+            crate::popular_w13_v1::finish_selection(state, continuation, choice, kind, bindings)
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        E3ChoiceKindV1::PopularW14V1(kind) => {
+            crate::popular_w14_v1::finish_selection(state, continuation, choice, kind, bindings)
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        E3ChoiceKindV1::PopularW15V1(kind) => {
+            crate::popular_w15_v1::finish_selection(state, continuation, choice, kind, bindings)
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        E3ChoiceKindV1::PopularW16V1(kind) => {
+            crate::popular_w16_v1::finish_selection(state, continuation, choice, kind, bindings)
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
         E3ChoiceKindV1::PopularW08V1(kind) => {
             crate::popular_w08_v1::finish_selection(state, continuation, choice, kind, bindings)
         }
@@ -1711,6 +1783,30 @@ fn try_drive(
         #[cfg(feature = "popular-202612-fixtures")]
         EternalOpV1::PopularW10V1(op) => {
             crate::popular_w10_v1::drive(state, continuation, op, path)
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalOpV1::PopularW11V1(op) => {
+            crate::popular_w11_v1::drive(state, continuation, op, path)
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalOpV1::PopularW12V1(op) => {
+            crate::popular_w12_v1::drive(state, continuation, op, path)
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalOpV1::PopularW13V1(op) => {
+            crate::popular_w13_v1::drive(state, continuation, op, path)
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalOpV1::PopularW14V1(op) => {
+            crate::popular_w14_v1::drive(state, continuation, op, path)
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalOpV1::PopularW15V1(op) => {
+            crate::popular_w15_v1::drive(state, continuation, op, path)
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalOpV1::PopularW16V1(op) => {
+            crate::popular_w16_v1::drive(state, continuation, op, path)
         }
         #[cfg(feature = "popular-202612-fixtures")]
         EternalOpV1::PopularW06V1(op) => {
