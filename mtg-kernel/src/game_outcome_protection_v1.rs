@@ -84,6 +84,21 @@ pub fn cannot_lose(state: &GameState, player: PlayerId) -> bool {
         .any(|(source, object)| object.controller == player && active(state, source))
 }
 
+/// Whether `player` doesn't lose the game for having 0 or less life (the
+/// 704.5a state-based action only): Georgiou, Terran Emperor (December lane
+/// w15).
+pub(crate) fn zero_life_loss_waived(state: &GameState, player: PlayerId) -> bool {
+    #[cfg(feature = "popular-202612-fixtures")]
+    {
+        crate::popular_w15_v1::ignores_zero_life_loss(state, player)
+    }
+    #[cfg(not(feature = "popular-202612-fixtures"))]
+    {
+        let _ = (state, player);
+        false
+    }
+}
+
 pub fn cannot_win(state: &GameState, player: PlayerId) -> bool {
     cannot_lose(state, player.opponent())
 }

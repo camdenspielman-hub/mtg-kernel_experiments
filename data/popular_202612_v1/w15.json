@@ -3,7 +3,7 @@
  "cards": [
   {
    "name": "Break Under Pressure",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{B}",
    "mana_value": 3,
    "colors": [
@@ -22,12 +22,16 @@
     "standard-top10-dimir-control"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "simple",
+   "mechanics": [
+    "target_opponent",
+    "opponent_sacrifice",
+    "gain_life"
+   ]
   },
   {
    "name": "Feed the Cycle",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}{B}",
    "mana_value": 2,
    "colors": [
@@ -46,12 +50,17 @@
     "standard-top10-dimir-control"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "additional_cost_choice",
+    "forage",
+    "destroy",
+    "target_creature_or_planeswalker"
+   ]
   },
   {
    "name": "Georgiou, Terran Emperor",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{4}{B}{B}",
    "mana_value": 6,
    "colors": [
@@ -76,12 +85,18 @@
     "standard-top10-dimir-control"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "complex",
+   "mechanics": [
+    "static_cant_lose_for_life",
+    "end_step_trigger",
+    "lose_life",
+    "draw",
+    "token_creation"
+   ]
   },
   {
    "name": "Ni'Var Science Academy",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "",
    "mana_value": 0,
    "colors": [],
@@ -100,12 +115,18 @@
     "standard-top10-dimir-control"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "mana_ability",
+    "enters_tapped_unless",
+    "enters_untapped_trigger",
+    "modal_trigger",
+    "surveil"
+   ]
   },
   {
    "name": "Nowhere to Run",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}{B}",
    "mana_value": 2,
    "colors": [
@@ -124,12 +145,18 @@
     "standard-top10-dimir-control"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "complex",
+   "mechanics": [
+    "flash",
+    "etb_trigger",
+    "minus_power_toughness",
+    "hexproof_suppression",
+    "ward_suppression"
+   ]
   },
   {
    "name": "Pit of Offerings",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "",
    "mana_value": 0,
    "colors": [],
@@ -155,8 +182,14 @@
     "standard-top10-4c-control"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "mana_ability",
+    "enters_tapped",
+    "etb_trigger",
+    "graveyard_exile",
+    "linked_exile_mana"
+   ]
   },
   {
    "name": "Terminal Criticism",

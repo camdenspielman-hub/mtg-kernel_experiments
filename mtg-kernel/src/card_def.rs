@@ -3098,6 +3098,10 @@ pub enum ManaAbilityConditionDef {
     ControllerControlsCreatureWithPowerAtLeastV1(u8),
     #[cfg(feature = "popular-202612-fixtures")]
     SourceEnteredThisTurnOrControlsBasicLandV1,
+    /// Pit of Offerings: "Add one mana of any of the exiled cards' colors"
+    /// for this color: a card in exile linked to this source has it.
+    #[cfg(feature = "popular-202612-fixtures")]
+    ExiledWithSourceHasColorV1(ManaColor),
 }
 
 /// What a restricted mana ability's mana may pay for.

@@ -516,6 +516,9 @@ pub enum StandardTargetV1 {
     ArtifactCreatureV1,
     #[cfg(feature = "popular-202612-fixtures")]
     PopularW07V1(crate::popular_w07_v1::TargetV1),
+    /// A filter of December lane w15 (`popular_w15_v1::TargetV1`).
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW15V1(crate::popular_w15_v1::TargetV1),
 }
 
 impl StandardTargetV1 {
@@ -605,6 +608,8 @@ impl StandardTargetV1 {
                 let count = filter.slots().len() as u8;
                 (count, count)
             }
+            #[cfg(feature = "popular-202612-fixtures")]
+            Self::PopularW15V1(filter) => filter.counts(),
             Self::UpToTwoAnyTargets
             | Self::UpToTwoControlledCreatures
             | Self::UpToTwoControlledArtifactsOrCreatures => (2, 0),
@@ -812,6 +817,10 @@ impl StandardTargetV1 {
 pub(crate) fn target_zone(target: StandardTargetV1) -> Zone {
     #[cfg(feature = "popular-202612-fixtures")]
     if let StandardTargetV1::PopularW07V1(filter) = target {
+        return filter.zone();
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let StandardTargetV1::PopularW15V1(filter) = target {
         return filter.zone();
     }
     if target.in_graveyard() {
@@ -1057,6 +1066,10 @@ pub(crate) fn legal_targets(
     #[cfg(feature = "popular-202612-fixtures")]
     if let StandardTargetV1::PopularW07V1(filter) = target {
         return filter.legal(controller, source, prefix, state);
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let StandardTargetV1::PopularW15V1(filter) = target {
+        return filter.legal(controller, prefix, state);
     }
     if let Some(targets) =
         crate::eternal_sideboard_s1d_v1::targets::legal_targets(target, controller, prefix, state)
@@ -1433,6 +1446,10 @@ pub(crate) fn target_matches(
     };
     #[cfg(feature = "popular-202612-fixtures")]
     if let StandardTargetV1::PopularW07V1(filter) = target {
+        return filter.matches(controller, object, state);
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let StandardTargetV1::PopularW15V1(filter) = target {
         return filter.matches(controller, object, state);
     }
     if let Some(matches) =
@@ -1867,6 +1884,8 @@ pub(crate) fn target_matches(
         StandardTargetV1::C4aV1(_) => false,
         #[cfg(feature = "popular-202612-fixtures")]
         StandardTargetV1::PopularW07V1(_) => false,
+        #[cfg(feature = "popular-202612-fixtures")]
+        StandardTargetV1::PopularW15V1(_) => false,
         // Answered by `eternal_sideboard_s1o_v1::targets` above.
         StandardTargetV1::S1oV1(_) => false,
         // Answered by `eternal_sideboard_s1q_v1::targets` above.
