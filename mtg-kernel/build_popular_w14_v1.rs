@@ -110,6 +110,7 @@ pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
         "The Sackville-Bagginses" => "etb:may_sacrifice_another_creature_or_artifact_if_you_do_draw_1_create_treasure;you_sacrifice_token_lki:target_opponent_loses_1",
         "Obsessive Pursuit" => "etb_and_your_upkeep:lose_1_create_clue;you_attack:x_plus_one_counters_target_attacking_x_permanents_you_sacrificed_this_turn_lifelink_if_x_ge_3",
         "Lively Dirge" => "spell:spree:plus_1_search_card_to_graveyard_shuffle|plus_2_return_up_to_two_creature_cards_total_mv_le_4_own_graveyard_to_battlefield|plus_3_both",
+        "Q, Stacking the Deck" => "etb:shuffle_exile_until_nonland_grants_exile_hand_card_copy_may_cast_paid_your_turn_while_exiled",
         _ => "",
     }
 }

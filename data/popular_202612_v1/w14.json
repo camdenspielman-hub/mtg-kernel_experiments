@@ -129,7 +129,7 @@
   },
   {
    "name": "Q, Stacking the Deck",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{R}{R}",
    "mana_value": 4,
    "colors": [
@@ -152,8 +152,15 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "complex",
+   "mechanics": [
+    "etb_trigger",
+    "shuffle",
+    "exile_until_nonland",
+    "granted_activated_ability",
+    "card_copy",
+    "cast_during_resolution"
+   ]
   },
   {
    "name": "Smaug the Magnificent",

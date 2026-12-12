@@ -21,8 +21,25 @@
 //! (`+{2}`) and both (`+{3}`), with the surcharges in `spree_generic`. The
 //! return chooses its cards as the spell resolves, one at a time, so the
 //! second card offered always fits the total mana value left.
+//!
+//! Q, Stacking the Deck's entry exiles cards until a nonland card and
+//! records that exact exile incarnation in `StateV1::q_grants`. The card then
+//! has the granted ability at `Q_GRANTED_INDEX` (`granted_ability`), offered
+//! by `engine::available_activatable_abilities` to its owner during their
+//! turn while it stays in exile. The ability's cost is
+//! `CostComponent::ExileCardFromHandV1`. As it resolves it creates a copy
+//! of the card in exile (`StateV1::card_copies`) and offers to cast it
+//! through the resolution-cast path, paying its costs
+//! (`eternal_cube_c7a_v1::is_chandra_paid_cast` asks `is_paid_copy_cast`).
+//! A copy that is not cast ceases to exist at once. A cast permanent copy
+//! becomes a token as it resolves (`event.rs`), and a copy in any other zone
+//! than the stack and the battlefield ceases to exist as a state-based
+//! action (`trigger.rs`, 704.5e).
 
-use crate::card_def::{CardType, DynamicValueDef, Keywords, Subtype, TargetSpec, CARD_DEFS};
+use crate::card_def::{
+    ActivatedAbilityDef, ActivationTargetFilter, CardType, CostComponent, DynamicValueDef,
+    Keywords, Subtype, TargetSpec, CARD_DEFS,
+};
 use crate::effect::{
     EffectContinuation, EffectFrame, EffectObjectBinding, EffectOp, ExecCtx, LibraryCardFilter,
     LibrarySearchDestinationV1, ObjectRef, PlayerRef, TargetRef,
@@ -33,7 +50,10 @@ use crate::eternal_legacy_e9a_v1::TurnV1;
 use crate::event::{self, CommittedEvent, ProposedEvent};
 use crate::ids::{ObjectId, PlayerId};
 use crate::standard_cards_v1::{StandardOpV1, StandardTriggerV1};
-use crate::state::{GameState, Target, Zone};
+use crate::state::{
+    AbilitySourceContractV4, GameObject, GameState, ObjectLinkV4, ObjectStateV4, SpellCastRouteV4,
+    Target, Zone,
+};
 use crate::trigger::{TriggerCondition, TriggeredAbilityDef};
 use serde::{Deserialize, Serialize};
 
@@ -69,13 +89,23 @@ pub enum OpV1 {
     /// Lively Dirge's second mode: "Return up to two creature cards with
     /// total mana value 4 or less from your graveyard to the battlefield."
     DirgeReturn,
+    /// Q, Stacking the Deck's entry: "shuffle your library, then exile
+    /// cards from the top of your library until you exile a nonland card.
+    /// That nonland card gains ..."
+    QEnters,
+    /// The ability Q grants: "Create a copy of this card. You may cast the
+    /// copy."
+    QCopy,
 }
 
 impl OpV1 {
     pub(crate) fn contains_player_choice(&self) -> bool {
         match self {
-            Self::WitherbloomSacrifice | Self::SackvilleSacrifice | Self::DirgeReturn => true,
-            Self::DestroyTarget | Self::PursuitCounters => false,
+            Self::WitherbloomSacrifice
+            | Self::SackvilleSacrifice
+            | Self::DirgeReturn
+            | Self::QCopy => true,
+            Self::DestroyTarget | Self::PursuitCounters | Self::QEnters => false,
         }
     }
 }
@@ -94,6 +124,7 @@ pub(crate) fn drive(
         OpV1::WitherbloomSacrifice => Ok(offer_witherbloom_sacrifice(state, continuation, path)),
         OpV1::SackvilleSacrifice => Ok(offer_sackville_sacrifice(state, continuation, path)),
         OpV1::DirgeReturn => Ok(offer_dirge_first(state, continuation, path)),
+        OpV1::QCopy => q_copy(state, continuation, path),
         other => {
             execute(other, &continuation.ctx, state);
             Ok(false)
@@ -122,8 +153,9 @@ pub(crate) fn execute(leaf: &OpV1, ctx: &ExecCtx, state: &mut GameState) {
             }
         }
         OpV1::PursuitCounters => pursuit_counters(ctx, state),
+        OpV1::QEnters => q_enters(ctx, state),
         // The choices run in `drive`.
-        OpV1::WitherbloomSacrifice | OpV1::SackvilleSacrifice | OpV1::DirgeReturn => {
+        OpV1::WitherbloomSacrifice | OpV1::SackvilleSacrifice | OpV1::DirgeReturn | OpV1::QCopy => {
             state.engine.halted = Some((
                 crate::engine::UnsupportedMechanic::InvalidEffectContinuation,
                 ctx.source,
@@ -480,6 +512,328 @@ fn dirge_return_cards(state: &mut GameState, player: PlayerId, cards: &[EffectOb
     }
 }
 
+// ---- Q, Stacking the Deck -----------------------------------------------------------
+
+const Q: &str = "Q, Stacking the Deck";
+
+/// The dedicated ability index of the ability Q grants an exiled card. The
+/// other granted indices in use are 255 (turn face up), 254
+/// (`eternal_cube_c7c_v1::LURKER_GRANTED_INDEX`) and 253
+/// (`eternal_cube_c9b_v1::SWIFT_RECONFIGURATION_CREW_INDEX`).
+pub(crate) const Q_GRANTED_INDEX: u8 = 252;
+
+/// "Exile a card from your hand: Create a copy of this card. You may cast
+/// the copy. Activate only during your turn and only if this card is
+/// exiled." The turn restriction is checked by `granted_activation_allowed`.
+const Q_GRANTED_ABILITY: ActivatedAbilityDef = ActivatedAbilityDef {
+    cost: &[CostComponent::ExileCardFromHandV1],
+    target_spec: TargetSpec::None,
+    effect: q_copy_effect,
+    activation_zone: Zone::Exile,
+    sorcery_speed_only: false,
+    activation_target_filter: ActivationTargetFilter::TargetSpecOnly,
+    max_activations_per_turn: None,
+    face: None,
+};
+
+/// "When Q enters, shuffle your library, then exile cards from the top of
+/// your library until you exile a nonland card. That nonland card gains
+/// ..."
+fn q_enters_effect() -> EffectOp {
+    op(OpV1::QEnters)
+}
+
+fn q_copy_effect() -> EffectOp {
+    op(OpV1::QCopy)
+}
+
+const Q_TRIGGERS: [TriggeredAbilityDef; 1] = [trigger(TriggerCondition::Etb, q_enters_effect)];
+
+/// Shuffles, then exiles one card at a time until a nonland card is exiled
+/// and records the grant on that card's exile incarnation. With no nonland
+/// card in the library, every card is exiled and nothing gains the ability.
+fn q_enters(ctx: &ExecCtx, state: &mut GameState) {
+    let player = ctx.controller;
+    if state.shuffle_library(player).is_err() {
+        state.engine.halted = Some((
+            crate::engine::UnsupportedMechanic::InvalidEffectContinuation,
+            ctx.source,
+        ));
+        return;
+    }
+    while let Some(&top) = state.players[player.index()].library.first() {
+        if event::try_propose_and_commit(state, ProposedEvent::zone_change(top, Zone::Exile))
+            .is_err()
+            || state.engine.halted.is_some()
+        {
+            return;
+        }
+        let live = state.objects.get(top);
+        if live.zone == Zone::Exile && state.exile.contains(&top) {
+            if !CARD_DEFS[usize::from(live.card_def)].has_type(CardType::Land) {
+                let link = ObjectLinkV4 {
+                    object: top,
+                    zone_change_count: live.zone_change_count,
+                };
+                state_mut(state).q_grants.push(link);
+                return;
+            }
+        } else if state.players[player.index()].library.first() == Some(&top) {
+            // A card that cannot leave the library would be exiled forever.
+            return;
+        }
+    }
+}
+
+/// Whether `source` is an exiled card Q granted its ability, still that
+/// exact exile incarnation.
+fn has_q_grant(state: &GameState, source: ObjectId) -> bool {
+    let Some(live) = state.objects.try_get(source) else {
+        return false;
+    };
+    live.zone == Zone::Exile
+        && state.exile.contains(&source)
+        && read_state(state).is_some_and(|w14| {
+            w14.q_grants.contains(&ObjectLinkV4 {
+                object: source,
+                zone_change_count: live.zone_change_count,
+            })
+        })
+}
+
+/// The ability Q granted `source`, while `source` is that exiled card.
+pub(crate) fn granted_ability(state: &GameState, source: ObjectId) -> Option<ActivatedAbilityDef> {
+    has_q_grant(state, source).then_some(Q_GRANTED_ABILITY)
+}
+
+/// Whether `controller` may activate (or keep staging) ability
+/// `ability_index` of the exiled card `source`: it is Q's granted ability,
+/// `source` still has it, `controller` owns it (an exiled card has no
+/// controller, 108.4a) and it is `controller`'s turn.
+pub(crate) fn granted_activation_allowed(
+    state: &GameState,
+    source: ObjectId,
+    controller: PlayerId,
+    ability_index: u8,
+) -> bool {
+    ability_index == Q_GRANTED_INDEX
+        && state.active_player == controller
+        && has_q_grant(state, source)
+        && state.objects.get(source).owner == controller
+        && CARD_DEFS
+            .get(usize::from(state.objects.get(source).card_def))
+            .is_some_and(|def| def.is_executable())
+}
+
+/// The exiled cards whose granted ability `player` may activate now, in
+/// exile order, with that ability. Payability and timing beyond "during
+/// your turn" are checked by the caller.
+pub(crate) fn granted_exile_abilities(
+    state: &GameState,
+    player: PlayerId,
+) -> Vec<(ObjectId, ActivatedAbilityDef)> {
+    if state.active_player != player || read_state(state).is_none_or(|w14| w14.q_grants.is_empty())
+    {
+        return Vec::new();
+    }
+    state
+        .exile
+        .iter()
+        .copied()
+        .filter(|&card| granted_activation_allowed(state, card, player, Q_GRANTED_INDEX))
+        .map(|card| (card, Q_GRANTED_ABILITY))
+        .collect()
+}
+
+/// The granted ability of an activation on the stack, from its frozen
+/// source: it resolves even if the card has left exile since (113.7a).
+pub(crate) fn granted_ability_on_stack(
+    state: &GameState,
+    host: AbilitySourceContractV4,
+    ability_index: u8,
+) -> Option<ActivatedAbilityDef> {
+    (ability_index == Q_GRANTED_INDEX
+        && host.zone == Zone::Exile
+        && read_state(state).is_some_and(|w14| {
+            w14.q_grants.contains(&ObjectLinkV4 {
+                object: host.source,
+                zone_change_count: host.zone_change_count,
+            })
+        }))
+    .then_some(Q_GRANTED_ABILITY)
+}
+
+/// "Create a copy of this card. You may cast the copy." The copy is created
+/// in exile, where the card is (707.12), owned and controlled by the
+/// activating player, with the card's copiable values as the ability was
+/// activated (last-known information if the card has left exile since). It
+/// is offered for casting during this resolution, paying its costs; a copy
+/// that cannot be cast ceases to exist at once (704.5e).
+fn q_copy(
+    state: &mut GameState,
+    continuation: &mut EffectContinuation,
+    path: Vec<u16>,
+) -> Result<bool, String> {
+    let controller = continuation.ctx.controller;
+    let card_def = continuation.ctx.ability_source_contract.map_or_else(
+        || state.objects.get(continuation.ctx.source).card_def,
+        |contract| contract.card_def,
+    );
+    let copy = state.objects.push(GameObject {
+        card_def,
+        name: CARD_DEFS[usize::from(card_def)].object_name.into(),
+        owner: controller,
+        controller,
+        zone: Zone::Exile,
+        tapped: false,
+        summoning_sick: false,
+        damage: 0,
+        counters: Default::default(),
+        attachments: Vec::new(),
+        v4: ObjectStateV4::from_card_def(card_def),
+        spell_copy_origin: None,
+        plotted_turn: None,
+        zone_change_count: 0,
+    });
+    state.exile.push(copy);
+    state_mut(state).card_copies.push(copy);
+    let binding = EffectObjectBinding {
+        object: copy,
+        expected_zone: Zone::Exile,
+        expected_zone_change_count: 0,
+    };
+    if crate::engine::resolution_cast_v1::can_cast_exiled_without_mana(
+        state, controller, binding, None,
+    ) {
+        return Ok(offer_up_to_one(
+            continuation,
+            ChoiceV1::QCastCopy,
+            vec![binding],
+            path,
+        ));
+    }
+    cease_copy(state, copy, continuation.ctx.source)?;
+    Ok(false)
+}
+
+/// The copy that was not cast ceases to exist.
+fn cease_copy(state: &mut GameState, copy: ObjectId, source: ObjectId) -> Result<(), String> {
+    if let Err(crossed) = event::try_cease_to_exist(state, copy) {
+        crossed.settle_at(state, source);
+        return Err(crate::step_bound_v1::RECONSTRUCTION_CROSSED_V1.to_string());
+    }
+    Ok(())
+}
+
+/// Whether `object` is a copy Q's granted ability created. Such a copy is
+/// not a card.
+pub(crate) fn is_card_copy(state: &GameState, object: ObjectId) -> bool {
+    read_state(state).is_some_and(|w14| w14.card_copies.contains(&object))
+}
+
+/// Whether `source` is a copy cast (or offered to be cast) by Q's granted
+/// ability: it is cast paying its costs, like Chandra, Torch of Defiance's
+/// exile cast.
+pub(crate) fn is_paid_copy_cast(state: &GameState, source: ObjectId) -> bool {
+    if !is_card_copy(state, source) {
+        return false;
+    }
+    let Some(live) = state.objects.try_get(source) else {
+        return false;
+    };
+    match live.zone {
+        Zone::Exile => live.zone_change_count == 0 && state.exile.contains(&source),
+        Zone::Stack => live.v4.spell_cast_origin.is_some_and(|origin| {
+            origin.origin_zone == Zone::Exile
+                && origin.origin_zone_change_count == 0
+                && matches!(origin.route, SpellCastRouteV4::ResolvingEffectV1 { .. })
+        }),
+        _ => false,
+    }
+}
+
+/// Whether the copy `object` is listed in a zone other than the stack and
+/// the battlefield, where it ceases to exist (704.5e). The copy offered for
+/// casting during the resolution in progress waits for the answer.
+fn card_copy_ceases(state: &GameState, object: ObjectId) -> bool {
+    let Some(live) = state.objects.try_get(object) else {
+        return false;
+    };
+    let seat = &state.players[live.owner.index()];
+    let listed = match live.zone {
+        Zone::Exile => state.exile.contains(&object),
+        Zone::Graveyard => seat.graveyard.contains(&object),
+        Zone::Hand => seat.hand.contains(&object),
+        Zone::Library => seat.library.contains(&object),
+        _ => false,
+    };
+    listed
+        && !(live.zone == Zone::Exile
+            && live.zone_change_count == 0
+            && state.engine.pending_effect.is_some())
+}
+
+/// Adds the copies that cease to exist to the state-based action's tokens
+/// that cease to exist (`trigger::sba_fixed_point`).
+pub(crate) fn with_ceasing_card_copies(
+    state: &GameState,
+    mut leaving: Vec<ObjectId>,
+) -> Vec<ObjectId> {
+    let Some(w14) = read_state(state) else {
+        return leaving;
+    };
+    for &copy in &w14.card_copies {
+        if !leaving.contains(&copy) && card_copy_ceases(state, copy) {
+            leaving.push(copy);
+        }
+    }
+    leaving
+}
+
+/// The copy an affirmative answer to `ChoiceV1::QCastCopy` casts; the cast
+/// itself is staged by `resolution_cast_v1::stage`.
+pub(crate) fn resolution_cast_card(
+    choice: &E3ChoiceV1,
+    selected: &[Target],
+) -> Option<EffectObjectBinding> {
+    if !matches!(
+        choice.kind,
+        E3ChoiceKindV1::PopularW14V1(ChoiceV1::QCastCopy)
+    ) {
+        return None;
+    }
+    let &Target::Object(object) = selected.first()? else {
+        return None;
+    };
+    choice
+        .bindings
+        .iter()
+        .copied()
+        .find(|binding| binding.object == object)
+}
+
+/// Authenticates the cast an answer to `ChoiceV1::QCastCopy` authorized.
+pub(crate) fn validate_resolution_cast(
+    suspended: &EffectContinuation,
+    choice: &E3ChoiceV1,
+    selected: &[Target],
+    permission: crate::engine::resolution_cast_v1::ResolutionPermissionV1,
+) -> Result<(), String> {
+    if resolution_cast_card(choice, selected) != Some(permission.card)
+        || selected.len() != 1
+        || permission.card.expected_zone != Zone::Exile
+        || permission.card.expected_zone_change_count != 0
+        || permission.land
+        || permission.maximum_mana_value.is_some()
+        || permission.controller != choice.player
+        || suspended.ctx.controller != choice.player
+        || suspended.frames != choice.remaining
+    {
+        return Err("Q's copy cast answer does not authorize this cast".into());
+    }
+    Ok(())
+}
+
 // ---- Sacrifice records ------------------------------------------------------------
 
 /// One sacrifice, recorded while the permanent was still on the battlefield.
@@ -501,12 +855,35 @@ pub struct StateV1 {
     /// in a later turn replaces the list.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sacrifices: Option<(TurnV1, Vec<SacrificeV1>)>,
+    /// Q, Stacking the Deck: every exile incarnation of a card that gained
+    /// its ability. A link stays after the card leaves exile; it never
+    /// matches a later incarnation.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    q_grants: Vec<ObjectLinkV4>,
+    /// Every copy the ability Q grants has created. Arena ids are never
+    /// reused.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    card_copies: Vec<ObjectId>,
 }
 
 impl StateV1 {
     pub(crate) fn is_empty(&self) -> bool {
-        self.sacrifices.is_none()
+        self.sacrifices.is_none() && self.q_grants.is_empty() && self.card_copies.is_empty()
     }
+}
+
+fn read_state(state: &GameState) -> Option<&StateV1> {
+    state
+        .eternal_v1
+        .as_ref()
+        .map(|eternal| &eternal.popular_w14)
+}
+
+fn state_mut(state: &mut GameState) -> &mut StateV1 {
+    &mut state
+        .eternal_v1
+        .get_or_insert_with(Default::default)
+        .popular_w14
 }
 
 /// This turn's recorded sacrifices.
@@ -678,6 +1055,7 @@ pub(crate) fn triggers_for(name: &str) -> &'static [TriggeredAbilityDef] {
         BIOTECH => &BIOTECH_TRIGGERS,
         SACKVILLE => &SACKVILLE_TRIGGERS,
         PURSUIT => &PURSUIT_TRIGGERS,
+        Q => &Q_TRIGGERS,
         _ => &[],
     }
 }
@@ -803,6 +1181,10 @@ pub enum ChoiceV1 {
     /// Lively Dirge: up to one more creature card, other than `first`, whose
     /// mana value fits in what `first` left of the total of 4.
     DirgeSecond { first: EffectObjectBinding },
+    /// Q, Stacking the Deck's granted ability: whether to cast the copy it
+    /// created (the only candidate). Choosing it is intercepted by
+    /// `resolution_cast_card`; declining reaches `finish_selection`.
+    QCastCopy,
 }
 
 impl ChoiceV1 {
@@ -812,7 +1194,8 @@ impl ChoiceV1 {
             Self::WitherbloomSacrifice
             | Self::SackvilleSacrifice
             | Self::DirgeFirst
-            | Self::DirgeSecond { .. } => false,
+            | Self::DirgeSecond { .. }
+            | Self::QCastCopy => false,
         }
     }
 
@@ -821,7 +1204,7 @@ impl ChoiceV1 {
             Self::WitherbloomSacrifice | Self::SackvilleSacrifice => {
                 crate::rl::TargetSelectionPurposeV4::PermanentSelection
             }
-            Self::DirgeFirst | Self::DirgeSecond { .. } => {
+            Self::DirgeFirst | Self::DirgeSecond { .. } | Self::QCastCopy => {
                 crate::rl::TargetSelectionPurposeV4::CardSelection
             }
         }
@@ -831,7 +1214,10 @@ impl ChoiceV1 {
     pub(crate) fn referenced_bindings(&self) -> Vec<EffectObjectBinding> {
         match self {
             Self::DirgeSecond { first } => vec![*first],
-            Self::WitherbloomSacrifice | Self::SackvilleSacrifice | Self::DirgeFirst => Vec::new(),
+            Self::WitherbloomSacrifice
+            | Self::SackvilleSacrifice
+            | Self::DirgeFirst
+            | Self::QCastCopy => Vec::new(),
         }
     }
 }
@@ -958,6 +1344,17 @@ pub(crate) fn finish_selection(
             }
             // Both enter at once.
             dirge_return_cards(state, player, &[*first, second]);
+            Ok(false)
+        }
+        ChoiceV1::QCastCopy => {
+            // Only reached when the player declined to cast the copy, which
+            // then ceases to exist.
+            if choice.player != continuation.ctx.controller || !bindings.is_empty() {
+                return Err("Q's copy cast choice changed".into());
+            }
+            for copy in &choice.bindings {
+                cease_copy(state, copy.object, continuation.ctx.source)?;
+            }
             Ok(false)
         }
     }

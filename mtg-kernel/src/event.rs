@@ -10174,6 +10174,12 @@ fn materialize_zone_change_v1(
     crate::eternal_sideboard_s1b_v1::meddling_mage_entry::note_departing_animate_uses(
         state, id, from_zone,
     );
+    // Lane w14: a cast copy of a card (Q, Stacking the Deck) becomes a
+    // token as it resolves, like a permanent spell copy (608.3f).
+    #[cfg(feature = "popular-202612-fixtures")]
+    let card_copy_token = from_zone == Zone::Stack
+        && to_zone == Zone::Battlefield
+        && crate::popular_w14_v1::is_card_copy(state, id);
     {
         let obj = state.objects.get_mut(id);
         obj.zone = to_zone;
@@ -10229,6 +10235,10 @@ fn materialize_zone_change_v1(
             && to_zone == Zone::Battlefield
             && obj.spell_copy_origin.is_some()
         {
+            obj.v4.is_token = true;
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        if card_copy_token {
             obj.v4.is_token = true;
         }
         if to_zone == Zone::Battlefield {

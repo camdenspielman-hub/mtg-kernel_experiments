@@ -1799,3 +1799,437 @@ fn lively_dirge_returned_creatures_enter_together_and_their_entry_triggers_fire(
     // Biotech Specialist's "When this creature enters" trigger resolved.
     assert_eq!(named(&state, P0, LANDER).len(), 1);
 }
+
+// ---- Q, Stacking the Deck ---------------------------------------------------------
+
+const Q: &str = "Q, Stacking the Deck";
+/// The dedicated index of the ability Q grants an exiled card.
+const Q_GRANTED: u8 = 252;
+
+fn mana(state: &GameState, player: PlayerId, color: ManaColor) -> u8 {
+    state.players[player.index()].mana_pool[color.pool_index()]
+}
+
+/// Casts Q from P0's hand with exactly {2}{R}{R} and resolves it and its
+/// entry trigger.
+fn cast_q(state: &mut GameState) -> ObjectId {
+    let q = put(state, P0, Q, Zone::Hand);
+    pool(state, P0, &[ManaColor::R, ManaColor::R], 2);
+    cast(state, q);
+    settled(state);
+    assert_eq!(zone(state, q), Zone::Battlefield);
+    assert_eq!(state.players[0].mana_pool, [0; 6]);
+    q
+}
+
+/// P0's library is 20 Plains and `nonland`; Q enters and exiles `nonland`,
+/// which gains the ability. P0 holds a Plains to pay its cost.
+fn q_grants(nonland: &str) -> (GameState, ObjectId, ObjectId, ObjectId) {
+    let mut state = plains();
+    let card = put(&mut state, P0, nonland, Zone::Library);
+    let q = cast_q(&mut state);
+    assert_eq!(zone(&state, card), Zone::Exile);
+    let paid = put(&mut state, P0, "Plains", Zone::Hand);
+    (state, q, card, paid)
+}
+
+/// Activates the ability `card` was granted, exiling `paid` from P0's hand:
+/// chosen when the hand offers more than one card.
+fn activate_granted(state: &mut GameState, card: ObjectId, paid: ObjectId) {
+    assert!(activatable(state, card, Q_GRANTED));
+    let hand = state.players[0].hand.clone();
+    act(state, Action::ActivateAbility(card, Q_GRANTED));
+    match next(state) {
+        Decision::ChooseCostTargets {
+            player: P0,
+            cost_kind: engine::CostKind::ExileFromHandV1,
+            remaining: 1,
+            candidates,
+            ..
+        } => {
+            // Any card in the hand can pay.
+            assert_eq!(candidates, hand);
+            act(state, Action::ChooseCostTarget(paid));
+            assert!(matches!(
+                next(state),
+                Decision::CastSpellOrPass { player: P0, .. }
+            ));
+        }
+        // A single card in hand is exiled without a choice.
+        Decision::CastSpellOrPass { player: P0, .. } => assert_eq!(hand, vec![paid]),
+        other => panic!("exile a card from your hand: {other:?}"),
+    }
+    assert_eq!(zone(state, paid), Zone::Exile);
+    assert!(!state.players[0].hand.contains(&paid));
+    assert_eq!(state.stack.len(), 1, "the ability is on the stack");
+}
+
+/// Resolves the granted ability to its offer to cast the copy, which is
+/// the only candidate. Returns the copy.
+fn copy_offer(state: &mut GameState, card: ObjectId) -> ObjectId {
+    let Some(Decision::ChooseEffectTargets {
+        player: P0,
+        min_targets: 0,
+        max_targets: 1,
+        can_finish: true,
+        legal_targets,
+        ..
+    }) = settle(state)
+    else {
+        panic!("Q's copy offer");
+    };
+    let [Target::Object(copy)] = legal_targets[..] else {
+        panic!("one copy offered: {legal_targets:?}");
+    };
+    assert_ne!(copy, card);
+    let live = state.objects.get(copy);
+    assert_eq!(live.zone, Zone::Exile);
+    assert!(state.exile.contains(&copy));
+    assert_eq!(live.card_def, state.objects.get(card).card_def);
+    assert_eq!((live.owner, live.controller), (P0, P0));
+    assert!(!live.v4.is_token);
+    copy
+}
+
+/// Whether `object` is listed in any zone or on the stack.
+fn exists(state: &GameState, object: ObjectId) -> bool {
+    state.exile.contains(&object)
+        || state.stack.iter().any(|item| item.source == object)
+        || [P0, P1].into_iter().any(|seat| {
+            let zones = &state.players[seat.index()];
+            zones.hand.contains(&object)
+                || zones.library.contains(&object)
+                || zones.graveyard.contains(&object)
+                || zones.battlefield.contains(&object)
+        })
+}
+
+/// The objects with `card`'s definition other than `card` itself: the
+/// copies Q's ability created.
+fn copies_of(state: &GameState, card: ObjectId) -> Vec<ObjectId> {
+    let card_def = state.objects.get(card).card_def;
+    state
+        .objects
+        .iter()
+        .filter(|&(object, live)| object != card && live.card_def == card_def)
+        .map(|(object, _)| object)
+        .collect()
+}
+
+#[test]
+fn w14_batch_four_q_is_full_with_its_printed_characteristics() {
+    let def = &CARD_DEFS[usize::from(id(Q))];
+    assert_eq!(def.capability, CardCapability::Full);
+    assert!(def.is_executable());
+    assert!(def.has_full_support());
+    assert_eq!(def.types, &[CardType::Creature]);
+    assert_eq!(def.subtypes, &[Subtype::Q]);
+    assert_eq!(def.supertypes, &[Supertype::Legendary]);
+    assert_eq!((def.power, def.toughness), (Some(4), Some(4)));
+    assert_eq!(def.mana_value, 4);
+    assert!(def.activated_abilities.is_empty(), "Q's ability is granted");
+    let mut state = plains();
+    let q = put(&mut state, P0, Q, Zone::Hand);
+    // {2}{R}{R}: three red and one other is not enough.
+    pool(&mut state, P0, &[ManaColor::R], 3);
+    assert!(!priority(&mut state).0.contains(&q));
+    pool(&mut state, P0, &[ManaColor::R], 0);
+    assert!(priority(&mut state).0.contains(&q));
+}
+
+#[test]
+fn q_enters_shuffles_then_exiles_cards_until_a_nonland_card_which_gains_the_ability() {
+    let mut state = plains();
+    let bolt = put(&mut state, P0, BOLT, Zone::Library);
+    let shuffled = shuffles(&state);
+    cast_q(&mut state);
+    assert_eq!(shuffles(&state), shuffled + 1);
+    assert_eq!(zone(&state, bolt), Zone::Exile);
+    // Every other card exiled is a land from above Lightning Bolt; the rest
+    // of the library stays.
+    let exiled = state.exile.clone();
+    assert_eq!(exiled.last(), Some(&bolt), "exiled one at a time");
+    for &card in &exiled[..exiled.len() - 1] {
+        assert_eq!(state.objects.get(card).name, "Plains");
+    }
+    assert_eq!(exiled.len() + state.players[0].library.len(), 21);
+    assert!(!state.players[0].library.contains(&bolt));
+    // Only Lightning Bolt gained the ability, and only while P0 has a card
+    // in hand to pay for it.
+    assert!(!activatable(&mut state, bolt, Q_GRANTED));
+    put(&mut state, P0, "Plains", Zone::Hand);
+    let (_, abilities) = priority(&mut state);
+    assert_eq!(abilities, vec![(bolt, Q_GRANTED)]);
+}
+
+#[test]
+fn q_with_no_nonland_card_in_the_library_exiles_it_all_and_grants_nothing() {
+    let libraries: [&[&str]; 2] = [&["Plains"; 20], &[]];
+    for library in libraries {
+        let mut state = game(library);
+        cast_q(&mut state);
+        assert!(state.players[0].library.is_empty());
+        assert_eq!(state.exile.len(), library.len());
+        put(&mut state, P0, "Plains", Zone::Hand);
+        let (_, abilities) = priority(&mut state);
+        assert!(abilities.is_empty(), "{abilities:?}");
+    }
+}
+
+#[test]
+fn q_granted_ability_casts_a_copy_paying_its_cost_and_the_copy_then_ceases_to_exist() {
+    let (mut state, _, bolt, paid) = q_grants(BOLT);
+    // Another card in hand: the cost is chosen.
+    let kept = put(&mut state, P0, ELVES, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::R], 0);
+    activate_granted(&mut state, bolt, paid);
+    let copy = copy_offer(&mut state, bolt);
+    let saved = serde_json::to_vec(&state).unwrap();
+    let mut restored: GameState = serde_json::from_slice(&saved).unwrap();
+    let mut live = state;
+    for branch in [&mut live, &mut restored] {
+        act(branch, Action::ChooseEffectTarget(Target::Object(copy)));
+        choose_target(branch, Target::Player(P1));
+        settled(branch);
+        // The copy was cast paying {R}.
+        assert_eq!(mana(branch, P0, ManaColor::R), 0);
+        assert_eq!(life(branch, P1), 17);
+        // A copy of a card is never a card: it does not stay in the
+        // graveyard (704.5e).
+        assert!(!exists(branch, copy));
+        assert!(!branch.players[0].graveyard.contains(&copy));
+        assert_eq!(zone(branch, bolt), Zone::Exile);
+        assert_eq!(branch.players[0].hand, vec![kept]);
+    }
+    assert_eq!(live.state_hash(), restored.state_hash());
+    // The card keeps the ability: it can be activated again.
+    let again = put(&mut live, P0, "Plains", Zone::Hand);
+    pool(&mut live, P0, &[ManaColor::R], 0);
+    activate_granted(&mut live, bolt, again);
+    let second = copy_offer(&mut live, bolt);
+    assert_ne!(second, copy);
+}
+
+#[test]
+fn q_granted_ability_creature_copy_enters_as_a_token() {
+    let (mut state, _, elves, paid) = q_grants(ELVES);
+    pool(&mut state, P0, &[ManaColor::G], 0);
+    activate_granted(&mut state, elves, paid);
+    let copy = copy_offer(&mut state, elves);
+    act(&mut state, Action::ChooseEffectTarget(Target::Object(copy)));
+    settled(&mut state);
+    assert_eq!(mana(&state, P0, ManaColor::G), 0);
+    assert_eq!(named(&state, P0, ELVES), vec![copy]);
+    assert!(state.objects.get(copy).v4.is_token, "608.3f");
+    assert_eq!(zone(&state, elves), Zone::Exile);
+    // As a token it ceases to exist once it leaves the battlefield.
+    event::propose_and_commit(
+        &mut state,
+        ProposedEvent::zone_change(copy, Zone::Graveyard),
+    );
+    settled(&mut state);
+    assert!(!exists(&state, copy));
+    assert!(state.players[0].graveyard.is_empty());
+}
+
+#[test]
+fn q_granted_ability_copy_not_cast_ceases_to_exist_and_the_cost_stays_paid() {
+    let (mut state, _, bolt, paid) = q_grants(BOLT);
+    pool(&mut state, P0, &[ManaColor::R], 0);
+    activate_granted(&mut state, bolt, paid);
+    let copy = copy_offer(&mut state, bolt);
+    act(&mut state, Action::FinishEffectSelection);
+    settled(&mut state);
+    assert!(!exists(&state, copy));
+    assert_eq!(mana(&state, P0, ManaColor::R), 1, "nothing was cast");
+    assert_eq!(life(&state, P1), 20);
+    assert_eq!(zone(&state, paid), Zone::Exile);
+    assert_eq!(zone(&state, bolt), Zone::Exile);
+}
+
+#[test]
+fn q_granted_ability_with_an_unaffordable_copy_offers_nothing_and_the_copy_ceases() {
+    let (mut state, _, bolt, paid) = q_grants(BOLT);
+    // No red mana: the copy cannot be cast.
+    activate_granted(&mut state, bolt, paid);
+    settled(&mut state);
+    let copies = copies_of(&state, bolt);
+    assert_eq!(copies.len(), 1);
+    assert!(!exists(&state, copies[0]));
+    assert_eq!(life(&state, P1), 20);
+    assert_eq!(zone(&state, paid), Zone::Exile);
+    assert!(state.players[0].hand.is_empty());
+}
+
+#[test]
+fn q_granted_ability_needs_a_card_in_hand_and_works_only_during_its_owners_turn() {
+    let (mut state, _, bolt, _) = q_grants(BOLT);
+    // Q's entry may have exiled the whole library; P0 still has draws.
+    for _ in 0..3 {
+        put(&mut state, P0, "Plains", Zone::Library);
+    }
+    assert!(activatable(&mut state, bolt, Q_GRANTED));
+    // On the opponent's turn P0 cannot activate it.
+    run_until(
+        &mut state,
+        |s| s.active_player == P1 && s.priority_player == P0,
+        |_, _| None,
+    );
+    let Decision::CastSpellOrPass {
+        player: P0,
+        activatable_abilities,
+        ..
+    } = next(&mut state)
+    else {
+        panic!("P0 has priority during P1's turn");
+    };
+    assert!(!activatable_abilities.contains(&(bolt, Q_GRANTED)));
+    // Back on P0's turn it can be activated, at any time P0 has priority.
+    run_until(
+        &mut state,
+        |s| s.active_player == P0 && s.step == Step::Upkeep && s.priority_player == P0,
+        |_, _| None,
+    );
+    assert!(activatable(&mut state, bolt, Q_GRANTED));
+    // Not without a card in hand.
+    for card in state.players[0].hand.clone() {
+        event::propose_and_commit(
+            &mut state,
+            ProposedEvent::zone_change(card, Zone::Graveyard),
+        );
+    }
+    assert!(state.players[0].hand.is_empty());
+    assert!(!activatable(&mut state, bolt, Q_GRANTED));
+}
+
+#[test]
+fn q_granted_ability_stays_after_q_leaves_and_ends_when_the_card_leaves_exile() {
+    let (mut state, q, bolt, _) = q_grants(BOLT);
+    // The card gained the ability; Q leaving does not end it.
+    event::propose_and_commit(&mut state, ProposedEvent::zone_change(q, Zone::Graveyard));
+    settled(&mut state);
+    assert!(activatable(&mut state, bolt, Q_GRANTED));
+    // "Only if this card is exiled": a new object back in exile has no
+    // ability.
+    event::propose_and_commit(
+        &mut state,
+        ProposedEvent::zone_change(bolt, Zone::Graveyard),
+    );
+    settled(&mut state);
+    assert!(!activatable(&mut state, bolt, Q_GRANTED));
+    event::propose_and_commit(&mut state, ProposedEvent::zone_change(bolt, Zone::Exile));
+    settled(&mut state);
+    assert_eq!(zone(&state, bolt), Zone::Exile);
+    assert!(!activatable(&mut state, bolt, Q_GRANTED));
+}
+
+#[test]
+fn q_granted_ability_resolves_with_last_known_information_after_the_card_leaves() {
+    let (mut state, _, bolt, paid) = q_grants(BOLT);
+    pool(&mut state, P0, &[ManaColor::R], 0);
+    activate_granted(&mut state, bolt, paid);
+    // In response, the card leaves exile; the ability still copies it.
+    event::propose_and_commit(
+        &mut state,
+        ProposedEvent::zone_change(bolt, Zone::Graveyard),
+    );
+    let copy = copy_offer(&mut state, bolt);
+    act(&mut state, Action::ChooseEffectTarget(Target::Object(copy)));
+    choose_target(&mut state, Target::Player(P1));
+    settled(&mut state);
+    assert_eq!(life(&state, P1), 17);
+    assert!(!exists(&state, copy));
+    assert_eq!(state.players[0].graveyard, vec![bolt]);
+    assert!(!activatable(&mut state, bolt, Q_GRANTED));
+}
+
+/// Plays two Q decks through the public JSONL session. Each seat activates
+/// the ability Q grants whenever it is offered and otherwise plays lands,
+/// casts spells and attacks, breaking ties with a seeded choice: the
+/// activation, its hand-exile cost and the copy offer are all encoded, and
+/// the game reaches a natural end.
+#[test]
+fn q_granted_ability_plays_through_the_public_session() {
+    use mtg_kernel::limited_session_v1::{CustomCardCountV1, CustomDeckV1, LimitedJsonlServerV1};
+    use serde_json::{json, Value};
+
+    let deck = CustomDeckV1 {
+        cards: [(Q, 4), (BOLT, 4), ("Mountain", 52)]
+            .into_iter()
+            .map(|(name, count)| CustomCardCountV1 {
+                name: name.into(),
+                count,
+            })
+            .collect(),
+        companion: None,
+    };
+    let rank = |action: &Value| -> u8 {
+        let semantic = &action["semantic"];
+        match semantic["action_kind"].as_str().unwrap() {
+            "activate_ability" if semantic["ability_index"] == u64::from(Q_GRANTED) => 0,
+            "play_land" => 1,
+            "cast_spell" => 2,
+            "choose_attacker_inclusion" | "choose_blocker_inclusion"
+                if semantic["include"] == true =>
+            {
+                3
+            }
+            "pass" => 10,
+            "activate_mana_ability" | "activate_ability" => 11,
+            _ => 5,
+        }
+    };
+    let (mut activations, mut cost_choices, mut copy_casts) = (0, 0, 0);
+    for seed in [0x5140_0001_u64, 0x5140_0002] {
+        let mut server = LimitedJsonlServerV1::new_with_public_shroud_v1();
+        let mut request = json!({"schema_version":5,"request_type":"reset","request_id":"reset",
+            "decks":[deck.clone(), deck.clone()],"episode_id":seed,"env_seed":seed,
+            "max_physical_decisions":65536,"max_policy_steps":65536})
+        .to_string();
+        let mut random = seed;
+        let mut finished = false;
+        for index in 0..65536 {
+            let reply: Value = serde_json::from_str(&server.handle_line(&request)).unwrap();
+            assert_ne!(
+                reply["response_type"], "error",
+                "seed={seed} step={index}: {reply}"
+            );
+            if reply["response_type"] == "terminal" {
+                assert_eq!(
+                    reply["terminal"]["terminal_code"], "natural_game_over",
+                    "seed={seed}: {reply}"
+                );
+                finished = true;
+                break;
+            }
+            let decision = &reply["decision"];
+            let actions = decision["legal_actions"].as_array().unwrap();
+            let best = actions.iter().map(rank).min().unwrap();
+            let tied: Vec<&Value> = actions.iter().filter(|a| rank(a) == best).collect();
+            random = random
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let action = tied[((random >> 33) % tied.len() as u64) as usize];
+            let semantic = &action["semantic"];
+            activations += usize::from(best == 0);
+            // Q's hand exile is this deck's only cost choice.
+            cost_choices += usize::from(semantic["action_kind"] == "choose_cost_target");
+            // The copy offer is sourced by the exiled Lightning Bolt.
+            copy_casts += usize::from(
+                semantic["action_kind"] == "choose_effect_target"
+                    && semantic["source"]["card_db_id"] == u64::from(id(BOLT))
+                    && semantic["source"]["zone"] == "Exile",
+            );
+            request = json!({"schema_version":5,"request_type":"step",
+                "request_id":format!("step-{index}"),"episode_id":decision["episode_id"],
+                "expected_step":decision["step"],"selected_index":action["selected_index"],
+                "selected_action_id":action["stable_id"]})
+            .to_string();
+        }
+        assert!(finished, "seed={seed} did not reach a natural end");
+    }
+    assert!(
+        activations > 0 && cost_choices > 0 && copy_casts > 0,
+        "activations {activations}, cost choices {cost_choices}, copy casts {copy_casts}"
+    );
+}

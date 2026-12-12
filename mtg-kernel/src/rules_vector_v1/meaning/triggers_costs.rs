@@ -766,6 +766,11 @@ pub(crate) fn cost_component(component: CostComponent, out: &mut Collector) {
             // The source moves from the battlefield to its owner's hand.
             move_self_cost(out, ZoneF::Battlefield, ZoneF::Hand);
         }
+        CostComponent::ExileCardFromHandV1 => {
+            // Any one card other than the source moves from the payer's hand
+            // to exile.
+            move_cost(out, ZoneF::Hand, ZoneF::Exile, ObjF::AnyCard, 1);
+        }
         CostComponent::DiscardSelf => {
             // The source, which must be in its owner's hand, moves to the
             // graveyard.

@@ -900,6 +900,12 @@ pub(crate) fn is_malcolm_free_cast(state: &GameState, source: ObjectId) -> bool 
 
 /// Whether `source` is authorized for Chandra's paid exile resolution cast.
 pub(crate) fn is_chandra_paid_cast(state: &GameState, source: ObjectId) -> bool {
+    // Q, Stacking the Deck's copy is cast from exile paying its costs too
+    // (lane w14).
+    #[cfg(feature = "popular-202612-fixtures")]
+    if crate::popular_w14_v1::is_paid_copy_cast(state, source) {
+        return true;
+    }
     let Some(c7a) = read_state(state) else {
         return false;
     };
