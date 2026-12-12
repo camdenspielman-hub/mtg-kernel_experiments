@@ -18,16 +18,58 @@ pub(super) fn keywords_for(_name: &str) -> &'static [&'static str] {
     &[]
 }
 
-pub(super) fn activated_ability_recipes_for(_name: &str) -> &'static [ActivatedAbilityRecipe] {
-    &[]
+/// Demolition Field: "{2}, {T}, Sacrifice this land: Destroy target
+/// nonbasic land an opponent controls. That land's controller may search
+/// their library for a basic land card, put it onto the battlefield, then
+/// shuffle. You may search your library for a basic land card, put it onto
+/// the battlefield, then shuffle." Its "{T}: Add {C}." is the primary mana
+/// ability (`mana_ability` with `produces_mana: ["C"]`).
+const DEMOLITION_FIELD: [ActivatedAbilityRecipe; 1] = [ActivatedAbilityRecipe {
+    cost: &[
+        AbilityCostRecipe::ManaCost("{2}"),
+        AbilityCostRecipe::Tap,
+        AbilityCostRecipe::SacrificeSelf,
+    ],
+    effect: AbilityEffectRecipe::StandardProgram("crate::popular_w11_v1::demolition_field"),
+    activation_zone: "Battlefield",
+    sorcery_speed_only: false,
+    target_spec: "StandardV1(crate::standard_cards_v1::StandardTargetV1::OpponentNonbasicLandV1)",
+    activation_target_filter: "TargetSpecOnly",
+    max_activations_per_turn: None,
+}];
+
+pub(super) fn activated_ability_recipes_for(name: &str) -> &'static [ActivatedAbilityRecipe] {
+    match name {
+        "Demolition Field" => &DEMOLITION_FIELD,
+        _ => &[],
+    }
 }
 
-pub(super) fn trigger_recipe_for(_name: &str) -> &'static str {
-    ""
+pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
+    match name {
+        // Mossborn Hydra keeps its ungated FDN recipe, trigger, trample and
+        // entry counter (build.rs, trigger.rs), all keyed by name.
+        "Sazh's Chocobo" => "controlled_land_enters:plus_one_counter_on_bound_source:1",
+        "Mightform Harmonizer" => concat!(
+            "controlled_land_enters:target_controlled_creature:double_power_until_end_of_turn;",
+            "warp_2G:beginning_next_end_step_exile:cast_from_exile_later_turn"
+        ),
+        "Demolition Field" => concat!(
+            "mana:c;",
+            "activated_2_T_sacrifice_self:destroy_target_opponent_nonbasic_land:",
+            "that_lands_controller_may_search_basic_land_to_battlefield_then_shuffle:",
+            "then_controller_may_search_basic_land_to_battlefield_then_shuffle"
+        ),
+        _ => "",
+    }
 }
 
-pub(super) fn alt_cost_for(_name: &str) -> &'static str {
-    "None"
+pub(super) fn alt_cost_for(name: &str) -> &'static str {
+    match name {
+        // Warp {2}{G}.
+        "Mightform Harmonizer" => "Some(AltCostDef { components: &[CostComponent::Mana(Cost { pips: &[Pip::Colored(ManaColor::G)], generic: 2, x_count: 0 })], condition: AltCostCondition::WarpFromHand })",
+        _ => "None",
+    }
 }
 
 pub(super) fn mode2_for(_name: &str) -> &'static str {

@@ -27,7 +27,7 @@
   },
   {
    "name": "Demolition Field",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "",
    "mana_value": 0,
    "colors": [],
@@ -46,8 +46,13 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "mana_ability",
+    "activated_ability",
+    "land_destruction",
+    "library_search"
+   ]
   },
   {
    "name": "Earthbender Ascension",
@@ -147,7 +152,7 @@
   },
   {
    "name": "Mightform Harmonizer",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{G}{G}",
    "mana_value": 4,
    "colors": [
@@ -169,12 +174,17 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "landfall",
+    "targeted_trigger",
+    "double_power",
+    "warp"
+   ]
   },
   {
    "name": "Mossborn Hydra",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{G}",
    "mana_value": 3,
    "colors": [
@@ -196,8 +206,13 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "simple",
+   "mechanics": [
+    "trample",
+    "enters_with_counters",
+    "landfall",
+    "double_counters"
+   ]
   },
   {
    "name": "Sapling Nursery",
@@ -225,7 +240,7 @@
   },
   {
    "name": "Sazh's Chocobo",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{G}",
    "mana_value": 1,
    "colors": [
@@ -246,8 +261,11 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "simple",
+   "mechanics": [
+    "landfall",
+    "plus_one_counters"
+   ]
   },
   {
    "name": "Meltstrider's Resolve",
