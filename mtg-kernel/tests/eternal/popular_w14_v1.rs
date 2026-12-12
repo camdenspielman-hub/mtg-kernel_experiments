@@ -597,6 +597,24 @@ fn smaug_creates_a_treasure_at_the_beginning_of_its_controllers_upkeep_only() {
     assert!(named(&state, P1, TREASURE).is_empty());
 }
 
+#[test]
+fn smaug_counts_only_the_treasures_its_controller_controls() {
+    let mut state = plains();
+    let smaug = put(&mut state, P0, SMAUG, Zone::Battlefield);
+    put(&mut state, P0, TREASURE, Zone::Battlefield);
+    for _ in 0..2 {
+        put(&mut state, P1, TREASURE, Zone::Battlefield);
+    }
+    pass_until(&mut state, |s| s.step == Step::DeclareAttackers);
+    act(&mut state, Action::DeclareAttackers(vec![smaug]));
+    choose_target(&mut state, Target::Player(P1));
+    settled(&mut state);
+    assert_eq!(life(&state, P1), 19, "one Treasure, not three");
+    assert_eq!(named(&state, P1, TREASURE).len(), 2);
+    pass_until(&mut state, |s| s.step == Step::Main2);
+    assert_eq!(life(&state, P1), 15);
+}
+
 // ---- Witherbloom Charm -------------------------------------------------------------
 
 #[test]
@@ -2232,4 +2250,71 @@ fn q_granted_ability_plays_through_the_public_session() {
         activations > 0 && cost_choices > 0 && copy_casts > 0,
         "activations {activations}, cost choices {cost_choices}, copy casts {copy_casts}"
     );
+}
+
+#[test]
+fn q_granted_ability_copy_cast_can_be_paid_by_tapping_an_untapped_land() {
+    let (mut state, _, bolt, paid) = q_grants(BOLT);
+    // No floating mana: an untapped Mountain is P0's only red source, as in
+    // a real game.
+    let mountain = put(&mut state, P0, "Mountain", Zone::Battlefield);
+    assert_eq!(state.players[0].mana_pool, [0; 6]);
+    activate_granted(&mut state, bolt, paid);
+    let copy = copy_offer(&mut state, bolt);
+    act(&mut state, Action::ChooseEffectTarget(Target::Object(copy)));
+    choose_target(&mut state, Target::Player(P1));
+    settled(&mut state);
+    assert!(
+        state.objects.get(mountain).tapped,
+        "the Mountain paid {{R}}"
+    );
+    assert_eq!(state.players[0].mana_pool, [0; 6]);
+    assert_eq!(life(&state, P1), 17);
+    assert!(!exists(&state, copy));
+    assert_eq!(zone(&state, bolt), Zone::Exile);
+}
+
+#[test]
+fn q_granted_ability_copy_of_lively_dirge_pays_its_spree_surcharge() {
+    let (mut state, _, dirge, paid) = q_grants(DIRGE);
+    let elves = put(&mut state, P0, ELVES, Zone::Graveyard);
+    // {1}{B} + {1} or {2}: the search alone or the return alone, not both.
+    pool(&mut state, P0, &[ManaColor::B], 3);
+    activate_granted(&mut state, dirge, paid);
+    let copy = copy_offer(&mut state, dirge);
+    act(&mut state, Action::ChooseEffectTarget(Target::Object(copy)));
+    match next(&mut state) {
+        Decision::ChooseSpellMode { legal_modes, .. } => {
+            assert_eq!(legal_modes, vec![0, 1]);
+            act(&mut state, Action::ChooseSpellMode(1));
+        }
+        other => panic!("Spree mode set of the copy: {other:?}"),
+    }
+    answer_dirge_return(&mut state, &[elves], Some(elves));
+    settled(&mut state);
+    assert_eq!(state.players[0].mana_pool, [0; 6], "{{1}}{{B}} plus {{2}}");
+    assert_returned(&state, &[elves]);
+    assert!(!exists(&state, copy));
+    assert_eq!(zone(&state, dirge), Zone::Exile);
+}
+
+#[test]
+fn q_granted_ability_copy_of_biotech_specialist_is_a_token_with_its_abilities() {
+    let (mut state, _, biotech, paid) = q_grants(BIOTECH);
+    pool(&mut state, P0, &[ManaColor::R, ManaColor::G], 0);
+    activate_granted(&mut state, biotech, paid);
+    let copy = copy_offer(&mut state, biotech);
+    act(&mut state, Action::ChooseEffectTarget(Target::Object(copy)));
+    // The copy resolves, then its entry trigger creates a Lander token.
+    settled(&mut state);
+    assert_eq!(state.players[0].mana_pool, [0; 6]);
+    assert_eq!(named(&state, P0, BIOTECH), vec![copy]);
+    assert!(state.objects.get(copy).v4.is_token, "608.3f");
+    let landers = named(&state, P0, LANDER);
+    assert_eq!(landers.len(), 1);
+    // Sacrificing the Lander: the token copy of Biotech Specialist sees it.
+    sacrifice_directly(&mut state, landers[0]);
+    settle_targeting_opponent(&mut state);
+    assert_eq!(life(&state, P1), 18);
+    assert_eq!(zone(&state, biotech), Zone::Exile);
 }
