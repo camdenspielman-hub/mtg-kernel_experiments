@@ -57,6 +57,9 @@
 //! copies not cast cease to exist (704.5e). A permanent copy becomes a token
 //! as it resolves (`event.rs`, 608.3f), and a copy anywhere but the stack and
 //! the battlefield ceases to exist as a state-based action (`trigger.rs`).
+//! A copy's additional costs are still paid (118.9d): a copy of Bitter
+//! Triumph chooses between its discard and paying 3 life as its cast mode
+//! (`eternal_legacy_e8a_v1::graveyard_life_choice`, extended to exile).
 
 use crate::card_def::{CardDef, CardType, DynamicValueDef, TargetSpec, CARD_DEFS};
 use crate::effect::{

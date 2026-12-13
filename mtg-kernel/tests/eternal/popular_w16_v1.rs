@@ -1800,3 +1800,144 @@ fn uldaros_plays_through_the_public_session() {
         "targets {targets}, copy casts {casts}"
     );
 }
+
+// ---- Uldaros Theorix and Bitter Triumph ------------------------------------------
+//
+// Bitter Triumph (a Dimir Reanimator deckmate): "As an additional cost to
+// cast this spell, discard a card or pay 3 life." Casting Uldaros's copy
+// without paying its mana cost still pays that additional cost, with either
+// half (118.9d, 601.2b). The cast's mode picks the half: Normal discards,
+// Alternative pays 3 life.
+
+const TRIUMPH: &str = "Bitter Triumph";
+
+/// Casts the offered Bitter Triumph `copy` at `victim`, answering a cast-mode
+/// choice with `mode`. Returns the cast-mode options offered (none when only
+/// one half can be paid, which the engine then selects).
+fn cast_triumph_copy(
+    state: &mut GameState,
+    copy: ObjectId,
+    victim: ObjectId,
+    mode: CastMode,
+) -> Option<Vec<CastMode>> {
+    cast_copy(state, copy);
+    let mut offered = None;
+    for _ in 0..20 {
+        match next(state) {
+            Decision::ChooseTargets {
+                spell,
+                legal_targets,
+                ..
+            } => {
+                assert_eq!(spell, copy);
+                assert!(legal_targets.contains(&Target::Object(victim)));
+                act(state, Action::ChooseTarget(Target::Object(victim)));
+            }
+            Decision::ChooseCastMode {
+                player,
+                spell,
+                options,
+            } => {
+                assert_eq!((player, spell), (P0, copy));
+                assert!(offered.is_none(), "one cast-mode choice");
+                assert!(options.contains(&mode), "{options:?}");
+                offered = Some(options);
+                act(state, Action::ChooseCastMode(mode));
+            }
+            Decision::CastSpellOrPass { .. } => return offered,
+            // The discard of the Normal half (one card in hand to pick).
+            choice @ (Decision::Discard { .. } | Decision::ChooseCostTargets { .. }) => {
+                assert_eq!(mode, CastMode::Normal, "{choice:?}");
+                let action = first_answer(choice);
+                act(state, action);
+            }
+            other => panic!("unexpected choice casting the copy: {other:?}"),
+        }
+    }
+    panic!("the copy's cast did not finish");
+}
+
+/// With an empty hand the copy is still offered: paying 3 life pays its
+/// additional cost, and is the only half left, so no mode is asked.
+#[test]
+fn uldaros_casts_a_bitter_triumph_copy_by_paying_three_life() {
+    let mut state = plains();
+    let endurance = put(&mut state, P1, ENDURANCE, Zone::Battlefield);
+    let triumph = put(&mut state, P0, TRIUMPH, Zone::Graveyard);
+    let uldaros = cast_uldaros(&mut state);
+    assert!(state.players[0].hand.is_empty());
+    target_uldaros(&mut state, uldaros, &[triumph]);
+    let copies = cast_offer(&mut state);
+    assert_eq!(zone(&state, triumph), Zone::Exile);
+    let copy = copy_of(&state, &copies, triumph);
+    assert_eq!(
+        cast_triumph_copy(&mut state, copy, endurance, CastMode::Alternative),
+        None
+    );
+    assert_eq!(life(&state, P0), 17, "3 life paid as the copy is cast");
+    settled(&mut state);
+    assert_eq!(zone(&state, endurance), Zone::Graveyard);
+    assert_eq!(life(&state, P0), 17);
+    assert!(!exists(&state, copy));
+    assert_eq!(zone(&state, triumph), Zone::Exile);
+}
+
+/// With a card in hand both halves can be paid: paying 3 life keeps the card.
+#[test]
+fn uldaros_bitter_triumph_copy_may_pay_life_instead_of_discarding() {
+    let mut state = plains();
+    let endurance = put(&mut state, P1, ENDURANCE, Zone::Battlefield);
+    let triumph = put(&mut state, P0, TRIUMPH, Zone::Graveyard);
+    let uldaros = cast_uldaros(&mut state);
+    let kept = put(&mut state, P0, INSPECTOR, Zone::Hand);
+    target_uldaros(&mut state, uldaros, &[triumph]);
+    let copies = cast_offer(&mut state);
+    let copy = copy_of(&state, &copies, triumph);
+    let offered = cast_triumph_copy(&mut state, copy, endurance, CastMode::Alternative);
+    assert_eq!(offered, Some(vec![CastMode::Normal, CastMode::Alternative]));
+    assert_eq!(life(&state, P0), 17);
+    assert_eq!(zone(&state, kept), Zone::Hand);
+    settled(&mut state);
+    assert_eq!(zone(&state, endurance), Zone::Graveyard);
+    assert_eq!(life(&state, P0), 17);
+    assert_eq!(zone(&state, kept), Zone::Hand);
+    assert!(!exists(&state, copy));
+}
+
+/// With a card in hand the copy may instead discard it and keep the life.
+#[test]
+fn uldaros_bitter_triumph_copy_may_discard_instead_of_paying_life() {
+    let mut state = plains();
+    let endurance = put(&mut state, P1, ENDURANCE, Zone::Battlefield);
+    let triumph = put(&mut state, P0, TRIUMPH, Zone::Graveyard);
+    let uldaros = cast_uldaros(&mut state);
+    let discarded = put(&mut state, P0, INSPECTOR, Zone::Hand);
+    target_uldaros(&mut state, uldaros, &[triumph]);
+    let copies = cast_offer(&mut state);
+    let copy = copy_of(&state, &copies, triumph);
+    let offered = cast_triumph_copy(&mut state, copy, endurance, CastMode::Normal);
+    assert_eq!(offered, Some(vec![CastMode::Normal, CastMode::Alternative]));
+    assert_eq!(zone(&state, discarded), Zone::Graveyard);
+    assert_eq!(life(&state, P0), 20);
+    settled(&mut state);
+    assert_eq!(zone(&state, endurance), Zone::Graveyard);
+    assert_eq!(life(&state, P0), 20);
+    assert!(!exists(&state, copy));
+}
+
+/// With an empty hand and less than 3 life neither half can be paid: the
+/// copy is not offered and ceases to exist.
+#[test]
+fn uldaros_does_not_offer_a_bitter_triumph_copy_whose_additional_cost_cannot_be_paid() {
+    let mut state = plains();
+    let endurance = put(&mut state, P1, ENDURANCE, Zone::Battlefield);
+    let triumph = put(&mut state, P0, TRIUMPH, Zone::Graveyard);
+    let uldaros = cast_uldaros(&mut state);
+    state.players[0].life = 2;
+    assert!(state.players[0].hand.is_empty());
+    target_uldaros(&mut state, uldaros, &[triumph]);
+    settled(&mut state);
+    assert_eq!(state.exile, vec![triumph], "the copy ceased to exist");
+    assert_eq!(zone(&state, endurance), Zone::Battlefield);
+    assert_eq!(life(&state, P0), 2);
+}
