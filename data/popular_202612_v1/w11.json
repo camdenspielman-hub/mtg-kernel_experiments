@@ -3,7 +3,7 @@
  "cards": [
   {
    "name": "Ba Sing Se",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "",
    "mana_value": 0,
    "colors": [],
@@ -22,12 +22,18 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "mana_ability",
+    "enters_tapped_unless_basic_land",
+    "activated_ability",
+    "sorcery_speed",
+    "earthbend"
+   ]
   },
   {
    "name": "Demolition Field",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "",
    "mana_value": 0,
    "colors": [],
@@ -46,12 +52,17 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "mana_ability",
+    "activated_ability",
+    "land_destruction",
+    "library_search"
+   ]
   },
   {
    "name": "Earthbender Ascension",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{G}",
    "mana_value": 3,
    "colors": [
@@ -70,12 +81,21 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "complex",
+   "mechanics": [
+    "etb_trigger",
+    "earthbend",
+    "library_search",
+    "landfall",
+    "quest_counters",
+    "reflexive_trigger",
+    "plus_one_counters",
+    "trample_grant"
+   ]
   },
   {
    "name": "Elven Passage",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "",
    "mana_value": 0,
    "colors": [],
@@ -92,12 +112,18 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "activated_ability",
+    "pay_life_cost",
+    "sacrifice_cost",
+    "library_search",
+    "behold"
+   ]
   },
   {
    "name": "Esper Origins",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}{G}",
    "mana_value": 2,
    "colors": [
@@ -116,12 +142,25 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "complex",
+   "mechanics": [
+    "surveil",
+    "gain_life",
+    "flashback",
+    "cast_from_graveyard_condition",
+    "transform",
+    "enters_transformed",
+    "finality_counter",
+    "saga",
+    "saga_creature",
+    "reveal_top_card",
+    "add_mana_chapter",
+    "team_pump_until_end_of_turn"
+   ]
   },
   {
    "name": "Lumbering Worldwagon",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{G}",
    "mana_value": 3,
    "colors": [
@@ -142,12 +181,19 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "vehicle",
+    "crew",
+    "characteristic_defining_power",
+    "etb_trigger",
+    "attack_trigger",
+    "library_search"
+   ]
   },
   {
    "name": "Mightform Harmonizer",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{G}{G}",
    "mana_value": 4,
    "colors": [
@@ -169,12 +215,17 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "landfall",
+    "targeted_trigger",
+    "double_power",
+    "warp"
+   ]
   },
   {
    "name": "Mossborn Hydra",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{G}",
    "mana_value": 3,
    "colors": [
@@ -196,12 +247,17 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "simple",
+   "mechanics": [
+    "trample",
+    "enters_with_counters",
+    "landfall",
+    "double_counters"
+   ]
   },
   {
    "name": "Sapling Nursery",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{6}{G}{G}",
    "mana_value": 8,
    "colors": [
@@ -220,12 +276,19 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "affinity_for_forests",
+    "landfall",
+    "token_creation",
+    "activated_ability",
+    "exile_self_cost",
+    "grant_indestructible"
+   ]
   },
   {
    "name": "Sazh's Chocobo",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{G}",
    "mana_value": 1,
    "colors": [
@@ -246,12 +309,15 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "simple",
+   "mechanics": [
+    "landfall",
+    "plus_one_counters"
+   ]
   },
   {
    "name": "Meltstrider's Resolve",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{G}",
    "mana_value": 1,
    "colors": [
@@ -273,8 +339,15 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "complex",
+   "mechanics": [
+    "aura",
+    "enchant_creature_you_control",
+    "etb_trigger",
+    "fight",
+    "toughness_boost",
+    "cant_be_blocked_by_more_than_one"
+   ]
   },
   {
    "name": "Pawpatch Formation",

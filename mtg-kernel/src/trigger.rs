@@ -5122,6 +5122,11 @@ pub(crate) fn invalid_sba_aura(
         });
         return !valid;
     }
+    // "Enchant creature you control" (December lane w11).
+    #[cfg(feature = "popular-202612-fixtures")]
+    if crate::popular_w11_v1::aura_host_illegal(state, aura) {
+        return true;
+    }
     let Some(attachment) = definition.attachment else {
         return false;
     };
@@ -5422,12 +5427,11 @@ fn sba_fixed_point_with_protected_triggers(
             .objects
             .iter()
             .filter_map(|(id, object)| {
-                if object.zone != Zone::Battlefield || object.v4.face_index != 0 {
+                if object.zone != Zone::Battlefield {
                     return None;
                 }
                 let saga = crate::card_def::CARD_DEFS[object.card_def as usize]
-                    .saga
-                    .as_ref()?;
+                    .saga_for_face(object.v4.face_index)?;
                 if object.counters.lore < saga.chapter_effects.len() as i16
                     || !saga_has_chapter_abilities(state, id)
                 {
@@ -6215,7 +6219,8 @@ fn triggers_from_events(
                         || usize::from(*chapter) > saga.chapter_effects.len()
                         || obj.zone_change_count < *source_zone_change_count
                         || (obj.zone_change_count == *source_zone_change_count
-                            && (obj.zone != Zone::Battlefield || obj.v4.face_index != 0))
+                            && (obj.zone != Zone::Battlefield
+                                || card.saga_for_face(obj.v4.face_index).is_none()))
                     {
                         continue;
                     }

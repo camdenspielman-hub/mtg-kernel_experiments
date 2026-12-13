@@ -3812,6 +3812,18 @@ impl CardDef {
         self.keywords
     }
 
+    /// The Saga chapters face `face_index` has: a Saga's front face, or the
+    /// back face of a transforming card whose back face is the Saga (Esper
+    /// Origins // Summon: Esper Maduin, whose front face is a sorcery).
+    pub fn saga_for_face(&self, face_index: u8) -> Option<&SagaDef> {
+        let saga = self.saga.as_ref()?;
+        let back_face_saga = self
+            .transform_face
+            .as_ref()
+            .is_some_and(|face| face.subtypes.contains(&Subtype::Saga));
+        (face_index == u8::from(back_face_saga)).then_some(saga)
+    }
+
     pub fn printed_mode_target(&self, mode: u8, kicked: bool) -> Option<TargetSpec> {
         if kicked && self.kicked_target_spec.is_some() {
             return self.kicked_target_spec;

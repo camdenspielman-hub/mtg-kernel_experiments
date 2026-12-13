@@ -9447,8 +9447,12 @@ fn core_surface_action_candidates_fake_scoped_v50(
             let actor = attacker_object.controller.opponent().into();
             let attacker_ref = card_ref(state, *attacker)?;
             let minimum_blockers = engine::minimum_blockers_required(state, *attacker);
+            let maximum_blockers = engine::maximum_blockers_allowed(state, *attacker);
             for blockers in subsets(legal_blockers)? {
                 if !blockers.is_empty() && blockers.len() < minimum_blockers {
+                    continue;
+                }
+                if maximum_blockers.is_some_and(|maximum| blockers.len() > maximum) {
                     continue;
                 }
                 let blocker_refs = blockers

@@ -248,6 +248,11 @@ pub(crate) fn characteristic_defining_power(state: &GameState, id: ObjectId) -> 
     {
         return None;
     }
+    // Lumbering Worldwagon (December lane w11).
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(power) = crate::popular_w11_v1::characteristic_defining_power(state, id) {
+        return Some(power);
+    }
     let controller = object.controller;
     let count = match definition.name {
         "Regal Bunnicorn" => state.players[controller.index()]

@@ -25,10 +25,10 @@
 //! - **Badgermole Cub**: ETB `BadgermoleEarthbendV1` animates target land you
 //!   control permanently as a 0/0 creature with haste that is still a land
 //!   (layers 4, 6, 7b), puts a +1/+1 counter on it, and links a delayed trigger
-//!   returning it to the battlefield tapped under its owner's control when it
-//!   dies or is exiled (`before_departure` + `EarthbendReturnV1`). Triggered
-//!   mana ability (`after_tapped_for_mana`) adds `{G}` whenever its controller
-//!   taps a creature for mana.
+//!   returning it to the battlefield tapped under the earthbending player's
+//!   control (701.66a) when it dies or is exiled (`before_departure` +
+//!   `EarthbendReturnV1`). Triggered mana ability (`after_tapped_for_mana`)
+//!   adds `{G}` whenever its controller taps a creature for mana.
 //! - **Batroc the Leaper**: `Multikicker {2}` (`multikicker_cost`); enters
 //!   with one +1/+1 counter per kick (`BatrocEnterV1` + `apply_entry_counters`
 //!   respecting counter replacements); ETB (`BatrocEtbDamageV1`) deals damage
@@ -229,7 +229,8 @@ pub enum C9aOpV1 {
     /// Badgermole Cub ETB: earthbend 1 target land you control.
     BadgermoleEarthbendV1,
     /// Earthbend delayed trigger: return `land` to the battlefield tapped
-    /// under its owner's control if still in `expected_zone` at `expected_zcc`.
+    /// under the trigger controller's control (the player who earthbent it,
+    /// 701.66a) if still in `expected_zone` at `expected_zcc`.
     EarthbendReturnV1 {
         land: ObjectId,
         expected_zone: Zone,
@@ -1380,6 +1381,45 @@ fn resolve_airbend(ctx: &ExecCtx, state: &mut GameState) -> ChargeV1 {
     Ok(())
 }
 
+/// Earthbend `count` on the resolving ability's target 0, a
+/// land its controller controls under `target`: the land becomes a 0/0
+/// creature with haste that's still a land, gets `count` +1/+1 counters,
+/// and returns to the battlefield tapped when it dies or is exiled. Nothing
+/// happens if that target is no longer legal. Badgermole Cub earthbends 1;
+/// the December cards (`popular_w11_v1`) earthbend 2.
+pub(crate) fn earthbend(ctx: &ExecCtx, state: &mut GameState, target: TargetSpec, count: i32) {
+    let Some(Target::Object(land)) = ctx.targets.first().copied() else {
+        return;
+    };
+    let Some(contract) = ctx.ability_source_contract else {
+        halt(state, ctx.source);
+        return;
+    };
+    if !ctx.target_incarnation_matches(0, state)
+        || !crate::engine::effect_target_is_legal_from_ability_source(
+            state,
+            contract,
+            ctx.controller,
+            target,
+            &ctx.targets,
+            0,
+        )
+    {
+        return;
+    }
+    let link = live_link(state, land);
+    let timestamp = crate::engine::next_timestamp(state);
+    c9a_state(state).earthbent_lands.push(EarthbentLandV1 {
+        land: link,
+        timestamp,
+        controller: ctx.controller,
+        source: contract,
+    });
+    if event::add_plus_one_counters(state, land, ctx.controller, count).is_err() {
+        halt(state, ctx.source);
+    }
+}
+
 /// Runs one of this module's leaves in synchronous execution.
 pub(crate) fn execute(op: &C9aOpV1, ctx: &ExecCtx, state: &mut GameState) {
     match op {
@@ -1414,38 +1454,7 @@ pub(crate) fn execute(op: &C9aOpV1, ctx: &ExecCtx, state: &mut GameState) {
                 }
             }
         }
-        C9aOpV1::BadgermoleEarthbendV1 => {
-            let Some(Target::Object(land)) = ctx.targets.first().copied() else {
-                return;
-            };
-            let Some(contract) = ctx.ability_source_contract else {
-                halt(state, ctx.source);
-                return;
-            };
-            if !ctx.target_incarnation_matches(0, state)
-                || !crate::engine::effect_target_is_legal_from_ability_source(
-                    state,
-                    contract,
-                    ctx.controller,
-                    BADGERMOLE_ETB_TARGET,
-                    &ctx.targets,
-                    0,
-                )
-            {
-                return;
-            }
-            let link = live_link(state, land);
-            let timestamp = crate::engine::next_timestamp(state);
-            c9a_state(state).earthbent_lands.push(EarthbentLandV1 {
-                land: link,
-                timestamp,
-                controller: ctx.controller,
-                source: contract,
-            });
-            if event::add_plus_one_counters(state, land, ctx.controller, 1).is_err() {
-                halt(state, ctx.source);
-            }
-        }
+        C9aOpV1::BadgermoleEarthbendV1 => earthbend(ctx, state, BADGERMOLE_ETB_TARGET, 1),
         C9aOpV1::EarthbendReturnV1 {
             land,
             expected_zone,
@@ -1469,10 +1478,13 @@ pub(crate) fn execute(op: &C9aOpV1, ctx: &ExecCtx, state: &mut GameState) {
             if !present {
                 return;
             }
+            // 701.66a: "return it to the battlefield tapped under your
+            // control": the delayed trigger's controller, the player who
+            // earthbent the land (603.7d), not necessarily its owner.
             let mut move_event = ProposedEvent::zone_change(*land, Zone::Battlefield);
             if let ProposedEvent::ZoneChange(ref mut change) = move_event {
                 change.force_battlefield_tapped = true;
-                change.battlefield_controller = Some(owner);
+                change.battlefield_controller = Some(ctx.controller);
             }
             event::propose_and_commit(state, move_event);
         }

@@ -2922,8 +2922,7 @@ fn initialize_entry_lore_v48(
     if !(crate::doubling_season_v48::requires_successor(state)
         || input.is_some_and(|input| !input.seasons.is_empty()))
         || live.v4.face_down_v1.is_some()
-        || live.v4.face_index != 0
-        || def.saga.is_none()
+        || def.saga_for_face(live.v4.face_index).is_none()
     {
         return Ok(());
     }
@@ -5546,11 +5545,9 @@ fn commit_with_entry_batch_and_source_color(
             ..
         }
         | CommittedEvent::CreateToken { object, .. }
-            if state.objects.get(*object).v4.face_index == 0
-                && (!season_entry_active
-                    || state.objects.get(*object).v4.face_down_v1.is_none())
+            if (!season_entry_active || state.objects.get(*object).v4.face_down_v1.is_none())
                 && crate::card_def::CARD_DEFS[usize::from(state.objects.get(*object).card_def)]
-                    .saga
+                    .saga_for_face(state.objects.get(*object).v4.face_index)
                     .is_some()
                 && (matches!(&committed, CommittedEvent::ZoneChange { .. })
                     || season_entry_active) =>
@@ -10871,12 +10868,8 @@ fn add_lore_counters_with_origin(
         .checked_add(i16::try_from(count).map_err(|_| "lore count overflow")?)
         .ok_or("lore counters overflow")?;
     let chapters = crate::card_def::CARD_DEFS[live.card_def as usize]
-        .saga
-        .as_ref()
-        .filter(|_| {
-            live.v4.face_index == 0
-                && crate::continuous_characteristics_v1::printed_abilities_active(state, source)
-        })
+        .saga_for_face(live.v4.face_index)
+        .filter(|_| crate::continuous_characteristics_v1::printed_abilities_active(state, source))
         .map_or(0, |saga| saga.chapter_effects.len());
     state.objects.get_mut(source).counters.lore = after;
     for chapter in (before.max(0) + 1)..=after.min(i16::try_from(chapters).unwrap_or(i16::MAX)) {

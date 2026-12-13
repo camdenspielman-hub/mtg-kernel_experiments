@@ -317,6 +317,7 @@ pub(super) fn normalize_candidates(
             return Err(FlatActionDecisionSliceErrorV1::InvalidActionReference);
         }
         let minimum = crate::engine::minimum_blockers_required(state, *attacker);
+        let maximum = crate::engine::maximum_blockers_allowed(state, *attacker);
         let mut feasible = Vec::with_capacity(normalized.len());
         for candidate in normalized {
             flat_validate_semantic_policy_pair_v1(&candidate)?;
@@ -337,7 +338,12 @@ pub(super) fn normalize_candidates(
             // be able to reach the minimum using the unanswered suffix. This forces
             // enough later includes after a partial commitment. The engine's
             // final aggregate validator remains the mutation-time authority.
-            if selected == 0 || selected + scan.remaining_after_current.len() >= minimum {
+            // A limit on blockers (Meltstrider's Resolve) refuses any
+            // include past it.
+            if selected == 0
+                || (selected + scan.remaining_after_current.len() >= minimum
+                    && maximum.is_none_or(|maximum| selected <= maximum))
+            {
                 feasible.push(candidate);
             }
         }
