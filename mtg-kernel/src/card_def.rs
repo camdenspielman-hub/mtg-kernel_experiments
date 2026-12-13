@@ -2939,6 +2939,12 @@ pub enum ManaAbilityCostDef {
     /// object cost, payable only while its controller is the active player.
     /// Appended for Vintage Cube wave C7b.
     NoneOwnTurnOnlyV1,
+    /// "{T}, Tap an untapped permanent you control" (Gene Pollinator): the
+    /// source pays its own tap symbol, and the cost target is any other
+    /// untapped permanent its controller controls. Tapping that permanent is
+    /// not its own tap symbol, so summoning sickness does not restrict it.
+    /// Appended for the December Standard lane w12.
+    TapSelfAndOtherUntappedControlledPermanentV1,
 }
 
 /// Amount of the chosen color added by a mana ability.

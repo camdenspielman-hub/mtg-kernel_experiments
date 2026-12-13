@@ -1971,7 +1971,8 @@ fn label_common(
                         ManaAbilityCostDef::PutMinus0Minus1CounterOnSelf => {
                             format!("Put a -0/-1 counter on {source_name}")
                         }
-                        ManaAbilityCostDef::TapSelfAndOtherUntappedControlledCreature => {
+                        ManaAbilityCostDef::TapSelfAndOtherUntappedControlledCreature
+                        | ManaAbilityCostDef::TapSelfAndOtherUntappedControlledPermanentV1 => {
                             format!(
                                 "Tap {source_name} and {}",
                                 handles
@@ -2025,6 +2026,7 @@ fn label_common(
                     if !matches!(
                         ability.cost,
                         ManaAbilityCostDef::TapSelfAndOtherUntappedControlledCreature
+                            | ManaAbilityCostDef::TapSelfAndOtherUntappedControlledPermanentV1
                             | ManaAbilityCostDef::TapSelfSacrificeControlledCreatureV1
                             | ManaAbilityCostDef::SacrificeControlledWithSubtypeV1(_)
                             | ManaAbilityCostDef::TapSelfSacrificeControlledWithSubtypeV1(_)

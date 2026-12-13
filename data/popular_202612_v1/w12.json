@@ -3,7 +3,7 @@
  "cards": [
   {
    "name": "Bejeweled Warg",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}{G}",
    "mana_value": 2,
    "colors": [
@@ -24,12 +24,19 @@
     "standard-top10-selesnya-aggro"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "trample",
+    "combat_damage_trigger",
+    "modal_trigger",
+    "plus_one_counter",
+    "treasure",
+    "token_creation"
+   ]
   },
   {
    "name": "Gene Pollinator",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{G}",
    "mana_value": 1,
    "colors": [
@@ -59,12 +66,17 @@
     "standard-top10-selesnya-aggro"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "mana_ability",
+    "tap_ability",
+    "tap_other_permanent_cost",
+    "any_color_mana"
+   ]
   },
   {
    "name": "Guiding Hydra",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{X}{W}",
    "mana_value": 1,
    "colors": [
@@ -88,12 +100,17 @@
     "standard-top10-boros-momo"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "x_cost",
+    "enters_with_counters",
+    "plus_one_counter",
+    "beginning_of_combat_trigger"
+   ]
   },
   {
    "name": "Michelangelo, Weirdness to 11",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}{G}",
    "mana_value": 2,
    "colors": [
@@ -118,12 +135,17 @@
     "standard-top10-selesnya-aggro"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "complex",
+   "mechanics": [
+    "etb_trigger",
+    "token_creation",
+    "counter_replacement",
+    "plus_one_counter"
+   ]
   },
   {
    "name": "Practiced Offense",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{W}",
    "mana_value": 3,
    "colors": [
@@ -144,12 +166,16 @@
     "standard-top10-boros-momo"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "plus_one_counter",
+    "keyword_grant",
+    "flashback"
+   ]
   },
   {
    "name": "The Ooze",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}",
    "mana_value": 2,
    "colors": [],
@@ -168,8 +194,15 @@
     "standard-top10-jund-sacrifice"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "complex",
+   "mechanics": [
+    "leaves_battlefield_trigger",
+    "token_creation",
+    "plus_one_counter",
+    "activated_ability",
+    "tap_ability",
+    "graveyard_exile"
+   ]
   },
   {
    "name": "Arachne, Psionic Weaver",
