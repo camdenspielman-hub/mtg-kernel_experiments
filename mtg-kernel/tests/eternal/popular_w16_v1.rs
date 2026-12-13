@@ -1800,3 +1800,779 @@ fn uldaros_plays_through_the_public_session() {
         "targets {targets}, copy casts {casts}"
     );
 }
+
+// ---- Copies: Superior Spider-Man and Phantasmal Image -------------------------------
+
+const SPIDER_MAN: &str = "Superior Spider-Man";
+const IMAGE: &str = "Phantasmal Image";
+
+/// Puts untapped lands onto P0's battlefield. They are P0's only mana, so a
+/// cast pays by tapping them and records the mana of each color it spent.
+fn lands(state: &mut GameState, names: &[&str]) -> Vec<ObjectId> {
+    names
+        .iter()
+        .map(|name| put(state, P0, name, Zone::Battlefield))
+        .collect()
+}
+
+/// The cast tapped every land in `lands` and left no mana floating. Call it
+/// once the cast is complete: a cast that stops for a choice pays after it.
+fn paid_with(state: &GameState, lands: &[ObjectId]) {
+    for &land in lands {
+        assert!(state.objects.get(land).tapped, "{land:?} paid for the cast");
+    }
+    assert_eq!(state.players[0].mana_pool, [0; 6]);
+}
+
+/// Casts `name` from P0's hand, paying from P0's lands, passes until it
+/// resolves and answers its as-enters copy choice with `card`, the only
+/// candidate (option 0 declines). Returns the copy.
+fn cast_entry_copy(state: &mut GameState, name: &str, card: ObjectId) -> ObjectId {
+    let host = put(state, P0, name, Zone::Hand);
+    cast(state, host);
+    for _ in 0..20 {
+        match next(state) {
+            Decision::ChooseEffectOption {
+                player,
+                source,
+                option_count,
+            } if source == host => {
+                assert_eq!(player, P0);
+                assert_eq!(option_count, 2, "decline, or copy the one candidate");
+                act(state, Action::ChooseEffectOption(1));
+                assert_eq!(
+                    state.objects.get(host).card_def,
+                    state.objects.get(card).card_def,
+                    "{name} entered as a copy"
+                );
+                return host;
+            }
+            Decision::CastSpellOrPass { .. } => act(state, Action::Pass),
+            other => panic!("unexpected choice: {other:?}"),
+        }
+    }
+    panic!("{name} did not resolve");
+}
+
+/// P1's 3/4 creature and land, and a hand of a land, an artifact and a
+/// creature card.
+struct CopyBoard {
+    endurance: ObjectId,
+    land: ObjectId,
+    hand_land: ObjectId,
+    stone: ObjectId,
+    inspector: ObjectId,
+}
+
+fn copy_board(state: &mut GameState) -> CopyBoard {
+    CopyBoard {
+        endurance: put(state, P1, ENDURANCE, Zone::Battlefield),
+        land: put(state, P1, "Plains", Zone::Battlefield),
+        hand_land: put(state, P1, "Plains", Zone::Hand),
+        stone: put(state, P1, STONE, Zone::Hand),
+        inspector: put(state, P1, INSPECTOR, Zone::Hand),
+    }
+}
+
+/// Superior Spider-Man, paid for with `paid` lands, enters as a copy of a
+/// Deceit card in `owner`'s graveyard. Its controller returns Endurance
+/// and takes Thraben Inspector if the triggers allow.
+fn spider_man_copies_deceit(
+    owner: PlayerId,
+    paid: &[&str],
+) -> (GameState, CopyBoard, ObjectId, ObjectId, DeceitRun) {
+    let mut state = plains();
+    let board = copy_board(&mut state);
+    let paid = lands(&mut state, paid);
+    let deceit = put(&mut state, owner, DECEIT, Zone::Graveyard);
+    let spider = cast_entry_copy(&mut state, SPIDER_MAN, deceit);
+    paid_with(&state, &paid);
+    let run = run_deceit(
+        &mut state,
+        spider,
+        DeceitPlan {
+            bounce: Some(board.endurance),
+            discard: Some(board.inspector),
+            ..Default::default()
+        },
+    );
+    (state, board, spider, deceit, run)
+}
+
+/// Mind Swap's own results: the copy is a 4/4 named Superior Spider-Man
+/// that stays (it was not evoked), and the copied card is exiled.
+fn mind_swapped(state: &GameState, spider: ObjectId, card: ObjectId) {
+    assert_eq!(zone(state, spider), Zone::Battlefield, "not sacrificed");
+    assert_eq!(engine::effective_name(state, spider), SPIDER_MAN);
+    assert_eq!(power_toughness(state, spider), (4, 4));
+    let subtypes = engine::effective_subtype_ids(state, spider);
+    for subtype in [Subtype::Spider, Subtype::Human, Subtype::Hero] {
+        assert!(subtypes.contains(&subtype.stable_id()), "{subtype:?}");
+    }
+    assert_eq!(zone(state, card), Zone::Exile, "Mind Swap exiles the card");
+}
+
+/// Both of Deceit's triggers fired for the copy and resolved as chosen.
+fn both_deceit_triggers(state: &GameState, board: &CopyBoard, spider: ObjectId, run: &DeceitRun) {
+    let Some((targets, can_finish)) = &run.bounce else {
+        panic!("{{U}}{{U}} was spent to cast the copy: no bounce trigger in {run:?}");
+    };
+    assert!(*can_finish, "up to one");
+    assert!(targets.contains(&Target::Object(board.endurance)));
+    assert!(!targets.contains(&Target::Object(spider)), "another");
+    assert!(!targets.contains(&Target::Object(board.land)), "nonland");
+    assert_eq!(
+        run.opponent,
+        Some(vec![Target::Player(P1)]),
+        "{{B}}{{B}} was spent to cast the copy: {run:?}"
+    );
+    let offered = run.discard.as_ref().expect("a nonland card is chosen");
+    assert_eq!(offered.len(), 2, "{offered:?}");
+    assert!(offered.contains(&Target::Object(board.stone)));
+    assert!(offered.contains(&Target::Object(board.inspector)));
+    assert!(state.players[1].hand.contains(&board.endurance));
+    assert!(state.players[1].graveyard.contains(&board.inspector));
+    assert_eq!(state.players[1].hand.len(), 3, "land, stone, Endurance");
+    assert!(state.players[1].hand.contains(&board.hand_land));
+}
+
+#[test]
+fn spider_man_copying_deceit_paid_with_two_blue_and_two_black_gets_both_triggers() {
+    let (state, board, spider, deceit, run) =
+        spider_man_copies_deceit(P0, &["Island", "Island", "Swamp", "Swamp"]);
+    mind_swapped(&state, spider, deceit);
+    both_deceit_triggers(&state, &board, spider, &run);
+}
+
+#[test]
+fn spider_man_copying_deceit_from_the_opponents_graveyard_gets_both_triggers() {
+    let (state, board, spider, deceit, run) =
+        spider_man_copies_deceit(P1, &["Island", "Swamp", "Island", "Swamp"]);
+    mind_swapped(&state, spider, deceit);
+    assert!(state.exile.contains(&deceit));
+    assert_eq!(state.objects.get(deceit).owner, P1);
+    both_deceit_triggers(&state, &board, spider, &run);
+}
+
+#[test]
+fn spider_man_copying_deceit_paid_with_three_blue_and_one_black_only_returns_a_permanent() {
+    let (state, board, spider, deceit, run) =
+        spider_man_copies_deceit(P0, &["Island", "Island", "Island", "Swamp"]);
+    mind_swapped(&state, spider, deceit);
+    assert!(run.opponent.is_none(), "one black mana: {run:?}");
+    assert!(
+        run.bounce.is_some(),
+        "{{U}}{{U}} was spent to cast the copy: no bounce trigger in {run:?}"
+    );
+    assert!(state.players[1].hand.contains(&board.endurance));
+    assert!(state.players[1].hand.contains(&board.inspector));
+}
+
+#[test]
+fn spider_man_copying_deceit_paid_with_one_blue_and_one_black_triggers_neither() {
+    let (state, board, spider, deceit, run) =
+        spider_man_copies_deceit(P0, &["Island", "Swamp", "Plains", "Plains"]);
+    mind_swapped(&state, spider, deceit);
+    assert!(run.bounce.is_none() && run.opponent.is_none(), "{run:?}");
+    assert_eq!(zone(&state, board.endurance), Zone::Battlefield);
+    assert_eq!(state.players[1].hand.len(), 3);
+}
+
+/// Control: Deceit itself, hard-cast from lands with {U}{U}{B}{B} among the
+/// mana spent, gets both triggers and stays.
+#[test]
+fn copy_control_deceit_hard_cast_from_lands_gets_both_triggers() {
+    let mut state = plains();
+    let board = copy_board(&mut state);
+    let paid = lands(
+        &mut state,
+        &["Island", "Island", "Swamp", "Swamp", "Plains", "Plains"],
+    );
+    let (deceit, offered) = cast_deceit(&mut state, &[], 0, false);
+    assert!(offered);
+    let run = run_deceit(
+        &mut state,
+        deceit,
+        DeceitPlan {
+            bounce: Some(board.endurance),
+            discard: Some(board.inspector),
+            ..Default::default()
+        },
+    );
+    paid_with(&state, &paid);
+    assert!(run.ordered, "both triggers, no evoke sacrifice");
+    both_deceit_triggers(&state, &board, deceit, &run);
+    assert_eq!(zone(&state, deceit), Zone::Battlefield);
+}
+
+/// Control: Deceit evoked from lands for {U}{U} returns a permanent and is
+/// sacrificed.
+#[test]
+fn copy_control_deceit_evoked_from_lands_is_sacrificed() {
+    let mut state = plains();
+    let board = copy_board(&mut state);
+    let paid = lands(&mut state, &["Island", "Island"]);
+    let (deceit, _) = cast_deceit(&mut state, &[], 0, true);
+    let run = run_deceit(
+        &mut state,
+        deceit,
+        DeceitPlan {
+            bounce: Some(board.endurance),
+            ..Default::default()
+        },
+    );
+    paid_with(&state, &paid);
+    assert!(run.ordered, "the bounce and the evoke sacrifice");
+    assert!(run.opponent.is_none());
+    assert!(state.players[1].hand.contains(&board.endurance));
+    assert_eq!(zone(&state, deceit), Zone::Graveyard);
+}
+
+/// Phantasmal Image cast for {1}{U} paid with two Islands spent {U}{U}: as
+/// a copy of Deceit it returns a permanent, and it was not evoked.
+#[test]
+fn copy_phantasmal_image_of_deceit_paid_with_two_blue_returns_a_permanent() {
+    let mut state = plains();
+    let deceit = put(&mut state, P1, DECEIT, Zone::Battlefield);
+    let stone = put(&mut state, P1, STONE, Zone::Battlefield);
+    let paid = lands(&mut state, &["Island", "Island"]);
+    let image = cast_entry_copy(&mut state, IMAGE, deceit);
+    paid_with(&state, &paid);
+    let run = run_deceit(
+        &mut state,
+        image,
+        DeceitPlan {
+            bounce: Some(stone),
+            ..Default::default()
+        },
+    );
+    assert_eq!(zone(&state, image), Zone::Battlefield, "not sacrificed");
+    assert_eq!(power_toughness(&state, image), (5, 5));
+    assert!(run.opponent.is_none(), "no black mana: {run:?}");
+    assert!(
+        run.bounce.is_some(),
+        "{{U}}{{U}} was spent to cast the copy: no bounce trigger in {run:?}"
+    );
+    assert!(state.players[1].hand.contains(&stone));
+    assert_eq!(zone(&state, deceit), Zone::Battlefield);
+}
+
+/// Superior Spider-Man copying Uldaros Theorix from a graveyard was cast, so
+/// the copied "if you cast him" trigger fires: it exiles Night's Whisper
+/// and casts a copy of it.
+#[test]
+fn spider_man_copying_uldaros_from_a_graveyard_triggers_because_it_was_cast() {
+    let mut state = plains();
+    let paid = lands(&mut state, &["Island", "Island", "Swamp", "Swamp"]);
+    let uldaros = put(&mut state, P0, ULDAROS, Zone::Graveyard);
+    let whisper = put(&mut state, P0, WHISPER, Zone::Graveyard);
+    let spider = cast_entry_copy(&mut state, SPIDER_MAN, uldaros);
+    paid_with(&state, &paid);
+    let mut targeted = false;
+    let copies = loop {
+        match next(&mut state) {
+            Decision::OrderTriggers { pending, .. } => act(
+                &mut state,
+                Action::OrderTriggers((0..pending.len()).collect()),
+            ),
+            Decision::ChooseTargets {
+                player,
+                spell,
+                legal_targets,
+                can_finish,
+                ..
+            } => {
+                assert_eq!((player, spell), (P0, spider));
+                assert!(can_finish, "up to one of each");
+                if targeted {
+                    act(&mut state, Action::FinishEffectSelection);
+                } else {
+                    assert!(
+                        legal_targets.contains(&Target::Object(whisper)),
+                        "{legal_targets:?}"
+                    );
+                    act(&mut state, Action::ChooseTarget(Target::Object(whisper)));
+                    targeted = true;
+                }
+            }
+            Decision::ChooseEffectTargets {
+                player: P0,
+                legal_targets,
+                ..
+            } => {
+                break legal_targets
+                    .into_iter()
+                    .map(|target| match target {
+                        Target::Object(copy) => copy,
+                        other => panic!("a copy is offered, not {other:?}"),
+                    })
+                    .collect::<Vec<_>>()
+            }
+            Decision::CastSpellOrPass { .. }
+                if state.stack.is_empty() && state.engine.pending_triggers.is_empty() =>
+            {
+                panic!("the copied Uldaros trigger never offered a cast (targeted: {targeted})")
+            }
+            Decision::CastSpellOrPass { .. } => act(&mut state, Action::Pass),
+            other => panic!("unexpected choice: {other:?}"),
+        }
+    };
+    assert!(targeted, "the trigger targeted Night's Whisper");
+    let copy = copy_of(&state, &copies, whisper);
+    cast_copy(&mut state, copy);
+    settled(&mut state);
+    mind_swapped(&state, spider, uldaros);
+    assert!(engine::has_effective_keyword(
+        &state,
+        spider,
+        Keywords::FLYING
+    ));
+    assert_eq!(zone(&state, whisper), Zone::Exile);
+    assert_eq!(life(&state, P0), 18, "the copy of Night's Whisper resolved");
+    assert_eq!(state.players[0].hand.len(), 2);
+}
+
+/// Uldaros Theorix casts a copy of a Superior Spider-Man card without paying
+/// its mana cost. No mana was spent to cast it, so as a copy of Deceit it
+/// gets neither trigger, and it was not evoked.
+#[test]
+fn spider_man_cast_free_by_uldaros_copying_deceit_triggers_neither() {
+    let mut state = plains();
+    let board = copy_board(&mut state);
+    let deceit = put(&mut state, P1, DECEIT, Zone::Graveyard);
+    let card = put(&mut state, P0, SPIDER_MAN, Zone::Graveyard);
+    let uldaros = cast_uldaros(&mut state);
+    target_uldaros(&mut state, uldaros, &[card]);
+    let copies = cast_offer(&mut state);
+    let spider = copy_of(&state, &copies, card);
+    cast_copy(&mut state, spider);
+    answer_mind_swap(&mut state, spider, deceit);
+    let run = run_deceit(
+        &mut state,
+        spider,
+        DeceitPlan {
+            bounce: Some(board.endurance),
+            discard: Some(board.inspector),
+            ..Default::default()
+        },
+    );
+    assert!(run.bounce.is_none() && run.opponent.is_none(), "{run:?}");
+    mind_swapped(&state, spider, deceit);
+    assert!(state.objects.get(spider).v4.is_token);
+    assert_eq!(zone(&state, board.endurance), Zone::Battlefield);
+    assert_eq!(state.players[1].hand.len(), 3);
+}
+
+/// Passes until `host`'s as-enters copy choice and copies `card`, its only
+/// candidate.
+fn answer_mind_swap(state: &mut GameState, host: ObjectId, card: ObjectId) {
+    for _ in 0..20 {
+        match next(state) {
+            Decision::ChooseEffectOption {
+                source,
+                option_count,
+                ..
+            } if source == host => {
+                assert_eq!(option_count, 2, "decline, or copy the one candidate");
+                act(state, Action::ChooseEffectOption(1));
+                assert_eq!(
+                    state.objects.get(host).card_def,
+                    state.objects.get(card).card_def
+                );
+                return;
+            }
+            Decision::CastSpellOrPass { .. } => act(state, Action::Pass),
+            other => panic!("unexpected choice: {other:?}"),
+        }
+    }
+    panic!("no copy choice");
+}
+
+/// P1's Deceit and Mind Stone on the battlefield and Thraben Inspector in
+/// hand, for a copy of a Deceit on the battlefield.
+fn deceit_on_the_battlefield(state: &mut GameState) -> (ObjectId, ObjectId, ObjectId) {
+    let deceit = put(state, P1, DECEIT, Zone::Battlefield);
+    let stone = put(state, P1, STONE, Zone::Battlefield);
+    let inspector = put(state, P1, INSPECTOR, Zone::Hand);
+    (deceit, stone, inspector)
+}
+
+/// Both triggers of a copy of P1's Deceit on the battlefield: it returned
+/// Mind Stone and took Thraben Inspector.
+fn both_triggers_on_deceit_board(run: &DeceitRun, state: &GameState, stone: ObjectId) {
+    assert!(run.bounce.is_some(), "{{U}}{{U}} was spent: {run:?}");
+    assert_eq!(
+        run.opponent,
+        Some(vec![Target::Player(P1)]),
+        "{{B}}{{B}} was spent: {run:?}"
+    );
+    assert_eq!(state.players[1].hand, vec![stone]);
+    assert_eq!(state.players[1].graveyard.len(), 1, "Thraben Inspector");
+}
+
+/// Phyrexian Metamorph ({3}{U/P}) cast with {U}{U}{B}{B} enters as a copy of
+/// Deceit and gets both triggers; it was not evoked.
+#[test]
+fn copy_phyrexian_metamorph_of_deceit_paid_with_two_blue_and_two_black_gets_both_triggers() {
+    let mut state = plains();
+    let (deceit, stone, inspector) = deceit_on_the_battlefield(&mut state);
+    let metamorph = put(&mut state, P0, "Phyrexian Metamorph", Zone::Hand);
+    pool(
+        &mut state,
+        P0,
+        &[ManaColor::U, ManaColor::U, ManaColor::B, ManaColor::B],
+        0,
+    );
+    cast(&mut state, metamorph);
+    let mut chosen = false;
+    for _ in 0..20 {
+        match next(&mut state) {
+            Decision::ChooseEffectTargets {
+                player,
+                legal_targets,
+                selected_count: 0,
+                ..
+            } => {
+                assert_eq!(player, P0);
+                assert!(legal_targets.contains(&Target::Object(deceit)));
+                act(
+                    &mut state,
+                    Action::ChooseEffectTarget(Target::Object(deceit)),
+                );
+                chosen = true;
+                break;
+            }
+            Decision::CastSpellOrPass { .. } => act(&mut state, Action::Pass),
+            other => panic!("unexpected choice: {other:?}"),
+        }
+    }
+    assert!(chosen, "Metamorph's copy choice");
+    if let Decision::ChooseEffectTargets {
+        selected_count: 1,
+        can_finish: true,
+        ..
+    } = next(&mut state)
+    {
+        act(&mut state, Action::FinishEffectSelection);
+    }
+    assert_eq!(state.players[0].mana_pool, [0; 6]);
+    assert_eq!(life(&state, P0), 20, "{{U/P}} was paid with mana");
+    let run = run_deceit(
+        &mut state,
+        metamorph,
+        DeceitPlan {
+            bounce: Some(stone),
+            discard: Some(inspector),
+            ..Default::default()
+        },
+    );
+    both_triggers_on_deceit_board(&run, &state, stone);
+    assert_eq!(state.objects.get(metamorph).card_def, id(DECEIT));
+    assert_eq!(zone(&state, metamorph), Zone::Battlefield, "not sacrificed");
+    assert!(engine::object_has_type(
+        &state,
+        metamorph,
+        CardType::Artifact
+    ));
+}
+
+/// Mockingbird ({X}{U}) cast with X = 5 and {U}{U}{B}{B}{C}{C} spent may copy
+/// Deceit (mana value 6), and the copy gets both triggers.
+#[test]
+fn copy_mockingbird_of_deceit_paid_with_two_blue_and_two_black_gets_both_triggers() {
+    let mut state = plains();
+    let (deceit, stone, inspector) = deceit_on_the_battlefield(&mut state);
+    let bird = put(&mut state, P0, "Mockingbird", Zone::Hand);
+    pool(
+        &mut state,
+        P0,
+        &[ManaColor::U, ManaColor::U, ManaColor::B, ManaColor::B],
+        2,
+    );
+    cast(&mut state, bird);
+    match next(&mut state) {
+        Decision::ChooseEffectOption { option_count, .. } => {
+            assert_eq!(option_count, 6, "X from 0 to 5");
+            act(&mut state, Action::ChooseEffectOption(5));
+        }
+        other => panic!("expected the choice of X, got {other:?}"),
+    }
+    answer_mind_swap(&mut state, bird, deceit);
+    assert_eq!(state.players[0].mana_pool, [0; 6]);
+    let run = run_deceit(
+        &mut state,
+        bird,
+        DeceitPlan {
+            bounce: Some(stone),
+            discard: Some(inspector),
+            ..Default::default()
+        },
+    );
+    both_triggers_on_deceit_board(&run, &state, stone);
+    assert_eq!(zone(&state, bird), Zone::Battlefield, "not sacrificed");
+    assert!(engine::has_effective_keyword(
+        &state,
+        bird,
+        Keywords::FLYING
+    ));
+}
+
+// ---- Copies of other creature cards in the ten decks ----------------------------------
+
+/// Superior Spider-Man, cast from P0's hand for {U}{U}{B}{B} from lands,
+/// enters as a copy of `card`, the only creature card in a graveyard.
+fn spider_man_copies(state: &mut GameState, card: ObjectId) -> ObjectId {
+    let paid = lands(state, &["Island", "Island", "Swamp", "Swamp"]);
+    let spider = cast_entry_copy(state, SPIDER_MAN, card);
+    paid_with(state, &paid);
+    spider
+}
+
+/// Settles like `settle`, answering every other choice with `answer`.
+fn settle_with(state: &mut GameState, mut answer: impl FnMut(&GameState, Decision) -> Action) {
+    for _ in 0..200 {
+        match next(state) {
+            Decision::OrderTriggers { pending, .. } => {
+                act(state, Action::OrderTriggers((0..pending.len()).collect()))
+            }
+            Decision::CastSpellOrPass { .. }
+                if state.stack.is_empty() && state.engine.pending_triggers.is_empty() =>
+            {
+                return
+            }
+            Decision::CastSpellOrPass { .. } => act(state, Action::Pass),
+            other => {
+                let action = answer(state, other);
+                act(state, action);
+            }
+        }
+    }
+    panic!("did not settle");
+}
+
+fn plus_one_counters(state: &GameState, object: ObjectId) -> i32 {
+    state.objects.get(object).counters.plus1_plus1
+}
+
+fn is_creature(state: &GameState, object: ObjectId) -> bool {
+    engine::object_has_type(state, object, CardType::Creature)
+}
+
+/// Overlord of the Balemurk (Dimir Reanimator mills itself). The copy was
+/// cast for Superior Spider-Man's mana cost, not impended: it has no time
+/// counters, so it is a creature, and its trigger mills four and returns a
+/// non-Avatar creature card.
+#[test]
+fn spider_man_copying_overlord_is_a_creature_without_time_counters_and_mills_four() {
+    let mut state = plains();
+    // The four cards milled; the last one put is on top.
+    let inspector = put(&mut state, P0, INSPECTOR, Zone::Library);
+    let milled = [
+        put(&mut state, P0, STONE, Zone::Library),
+        put(&mut state, P0, "Island", Zone::Library),
+        put(&mut state, P0, "Swamp", Zone::Library),
+    ];
+    let overlord = put(&mut state, P0, "Overlord of the Balemurk", Zone::Graveyard);
+    let spider = spider_man_copies(&mut state, overlord);
+    let mut offered = None;
+    settle_with(&mut state, |_, decision| match decision {
+        // The order of the milled cards.
+        Decision::ChooseEffectTargets {
+            legal_targets,
+            can_finish: false,
+            ..
+        } => Action::ChooseEffectTarget(legal_targets[0]),
+        Decision::ChooseEffectTargets {
+            legal_targets,
+            selected_count: 0,
+            can_finish: true,
+            ..
+        } if offered.is_none() => {
+            offered = Some(legal_targets);
+            Action::ChooseEffectTarget(Target::Object(inspector))
+        }
+        Decision::ChooseEffectTargets {
+            can_finish: true, ..
+        } => Action::FinishEffectSelection,
+        other => panic!("unexpected choice: {other:?}"),
+    });
+    let offered = offered.expect("the return was offered");
+    assert_eq!(offered, vec![Target::Object(inspector)], "not the Avatar");
+    mind_swapped(&state, spider, overlord);
+    assert_eq!(state.objects.get(spider).v4.time_counters_v1, 0);
+    assert!(is_creature(&state, spider));
+    assert_eq!(state.players[0].hand, vec![inspector]);
+    for card in milled {
+        assert_eq!(zone(&state, card), Zone::Graveyard);
+    }
+    assert_eq!(state.players[0].library.len(), 20);
+    to_next_turn(&mut state);
+    assert!(is_creature(&state, spider));
+}
+
+/// Emeritus of Ideation (Dimir Reanimator, Dimir Control). "Enters
+/// prepared" is a printed ability of the copy, so the copy enters prepared
+/// and its controller may cast the copy of Ancestral Recall.
+#[test]
+fn spider_man_copying_emeritus_of_ideation_enters_prepared() {
+    let mut state = plains();
+    let emeritus = put(&mut state, P0, "Emeritus of Ideation", Zone::Graveyard);
+    let spider = spider_man_copies(&mut state, emeritus);
+    settled(&mut state);
+    mind_swapped(&state, spider, emeritus);
+    assert!(engine::has_effective_keyword(
+        &state,
+        spider,
+        Keywords::FLYING
+    ));
+    let recalls: Vec<ObjectId> = state
+        .exile
+        .iter()
+        .copied()
+        .filter(|&object| engine::effective_name(&state, object) == "Ancestral Recall")
+        .collect();
+    let [recall] = recalls[..] else {
+        panic!("the copy enters prepared: {recalls:?}");
+    };
+    pool(&mut state, P0, &[ManaColor::U], 0);
+    cast(&mut state, recall);
+    choose_target(&mut state, Target::Player(P0));
+    settled(&mut state);
+    assert_eq!(state.players[0].hand.len(), 3);
+}
+
+const HARMONIZER: &str = "Mightform Harmonizer";
+
+/// Mightform Harmonizer (Mono-Green Landfall) warped in and died before the
+/// end step. Superior Spider-Man copying its card was cast for its own mana
+/// cost, not warped, so it is not exiled at the beginning of the end step.
+#[test]
+fn spider_man_copying_a_warped_mightform_harmonizer_is_not_exiled_at_end_step() {
+    let mut state = plains();
+    let harmonizer = put(&mut state, P0, HARMONIZER, Zone::Hand);
+    // {2}{G} pays only the warp cost.
+    pool(&mut state, P0, &[ManaColor::G], 2);
+    cast(&mut state, harmonizer);
+    settled(&mut state);
+    assert!(state.objects.get(harmonizer).v4.warped_v1);
+    event::propose_and_commit(
+        &mut state,
+        ProposedEvent::zone_change(harmonizer, Zone::Graveyard),
+    );
+    settled(&mut state);
+    let spider = spider_man_copies(&mut state, harmonizer);
+    settled(&mut state);
+    mind_swapped(&state, spider, harmonizer);
+    assert!(!state.objects.get(spider).v4.warped_v1);
+    to_next_turn(&mut state);
+    assert_eq!(state.active_player, P1);
+    assert_eq!(zone(&state, spider), Zone::Battlefield, "not warped");
+    assert_eq!(zone(&state, harmonizer), Zone::Exile);
+}
+
+/// Pawpatch Recruit (Selesnya Aggro). Its offspring trigger fires only if
+/// the offspring cost was paid, and Superior Spider-Man has none.
+#[test]
+fn spider_man_copying_pawpatch_recruit_makes_no_offspring_token() {
+    let mut state = plains();
+    let recruit = put(&mut state, P0, "Pawpatch Recruit", Zone::Graveyard);
+    let spider = spider_man_copies(&mut state, recruit);
+    settled(&mut state);
+    mind_swapped(&state, spider, recruit);
+    assert!(engine::has_effective_keyword(
+        &state,
+        spider,
+        Keywords::TRAMPLE
+    ));
+    let battlefield = &state.players[0].battlefield;
+    assert_eq!(battlefield.len(), 5, "four lands and the copy");
+    assert!(battlefield
+        .iter()
+        .all(|&object| !state.objects.get(object).v4.is_token));
+}
+
+/// Guiding Hydra (Azorius Momo, Selesnya Aggro, Boros Momo). X is 0 for a
+/// permanent that was not cast with X (107.3m), so the copy has no +1/+1
+/// counters and its combat trigger has none to move.
+#[test]
+fn spider_man_copying_guiding_hydra_enters_without_counters() {
+    let mut state = plains();
+    let hydra = put(&mut state, P0, "Guiding Hydra", Zone::Graveyard);
+    let spider = spider_man_copies(&mut state, hydra);
+    settled(&mut state);
+    mind_swapped(&state, spider, hydra);
+    assert_eq!(plus_one_counters(&state, spider), 0);
+    // Another creature, put in after the cast so it pays no mana.
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    to_next_turn(&mut state);
+    assert_eq!(power_toughness(&state, spider), (4, 4));
+    assert_eq!(plus_one_counters(&state, elves), 0);
+}
+
+/// Wan Shi Tong, Librarian (Dimir Midrange). Its enters trigger reads the X
+/// paid for it, which is 0 for Superior Spider-Man: no counters, no draw.
+#[test]
+fn spider_man_copying_wan_shi_tong_puts_no_counters_and_draws_nothing() {
+    let mut state = plains();
+    let librarian = put(&mut state, P0, "Wan Shi Tong, Librarian", Zone::Graveyard);
+    let spider = spider_man_copies(&mut state, librarian);
+    settled(&mut state);
+    mind_swapped(&state, spider, librarian);
+    assert_eq!(plus_one_counters(&state, spider), 0);
+    assert!(state.players[0].hand.is_empty());
+    assert_eq!(state.players[0].library.len(), 20);
+    assert!(engine::has_effective_keyword(
+        &state,
+        spider,
+        Keywords::FLYING
+    ));
+}
+
+/// Mossborn Hydra (Mono-Green Landfall). "Enters with a +1/+1 counter" is
+/// part of the copy, so the 4/4 copy enters with it and landfall doubles it.
+#[test]
+fn spider_man_copying_mossborn_hydra_enters_with_its_counter() {
+    let mut state = plains();
+    let hydra = put(&mut state, P0, "Mossborn Hydra", Zone::Graveyard);
+    let spider = spider_man_copies(&mut state, hydra);
+    settled(&mut state);
+    assert_eq!(engine::effective_name(&state, spider), SPIDER_MAN);
+    assert_eq!(zone(&state, hydra), Zone::Exile);
+    assert_eq!(plus_one_counters(&state, spider), 1);
+    assert_eq!(power_toughness(&state, spider), (5, 5));
+    let forest = put(&mut state, P0, "Forest", Zone::Hand);
+    act(&mut state, Action::PlayLand(forest));
+    settled(&mut state);
+    assert_eq!(plus_one_counters(&state, spider), 2);
+    assert_eq!(power_toughness(&state, spider), (6, 6));
+}
+
+/// Enduring Curiosity (Dimir Midrange). The copy dies as a creature, so the
+/// Superior Spider-Man card returns to the battlefield as an enchantment
+/// that is not a creature. No creature card is left in a graveyard, so it
+/// returns as itself.
+#[test]
+fn spider_man_copying_enduring_curiosity_returns_as_a_noncreature_enchantment() {
+    let mut state = plains();
+    let curiosity = put(&mut state, P0, "Enduring Curiosity", Zone::Graveyard);
+    let spider = spider_man_copies(&mut state, curiosity);
+    settled(&mut state);
+    mind_swapped(&state, spider, curiosity);
+    event::propose_and_commit(
+        &mut state,
+        ProposedEvent::zone_change(spider, Zone::Graveyard),
+    );
+    settled(&mut state);
+    assert_eq!(zone(&state, spider), Zone::Battlefield, "it returned");
+    assert_eq!(engine::effective_name(&state, spider), SPIDER_MAN);
+    assert_eq!(
+        CARD_DEFS[usize::from(state.objects.get(spider).card_def)].name,
+        SPIDER_MAN
+    );
+    assert!(!is_creature(&state, spider));
+    assert!(engine::object_has_type(
+        &state,
+        spider,
+        CardType::Enchantment
+    ));
+}

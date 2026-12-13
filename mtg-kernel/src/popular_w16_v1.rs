@@ -34,7 +34,12 @@
 //! mana spent on it, so neither color trigger fires when Deceit is put onto
 //! the battlefield from a graveyard. What was spent cannot change after the
 //! cast, so the resolution-time half of the intervening-if always holds,
-//! even after an evoked Deceit has been sacrificed.
+//! even after an evoked Deceit has been sacrificed. A creature that enters
+//! as a copy of Deceit (Superior Spider-Man's Mind Swap from a graveyard,
+//! Phantasmal Image, Phyrexian Metamorph, Mockingbird) has both triggers,
+//! and they read the mana spent to cast that creature, so C7c records it for
+//! those spells too (`may_enter_as_copy`). The copy was not evoked, so it is
+//! not sacrificed.
 //!
 //! Uldaros Theorix's entry trigger is The One Ring's "if you cast it"
 //! condition (`EternalTriggerV1::EntersAfterCastV1`: it entered from the

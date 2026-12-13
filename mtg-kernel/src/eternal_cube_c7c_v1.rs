@@ -653,11 +653,13 @@ pub(crate) fn trigger_matches(
 // ---- Engine hooks -------------------------------------------------------------------
 
 /// Records per-color mana spent to cast Vibrance or Wistfulness (or the
-/// December catalog's Deceit, lane w16) on the stack.
+/// December catalog's Deceit, lane w16) on the stack. In the December
+/// catalog it also records it for a spell that may enter as a copy.
 pub(crate) fn note_mana_by_color(state: &mut GameState, spell: ObjectId, counts: [u8; 6]) {
     let name = definition_name(state, spell);
     if !(matches!(name, Some(VIBRANCE | WISTFULNESS))
-        || cfg!(feature = "popular-202612-fixtures") && name == Some("Deceit"))
+        || cfg!(feature = "popular-202612-fixtures")
+            && name.is_some_and(|name| name == "Deceit" || may_enter_as_copy(name)))
     {
         return;
     }
@@ -677,6 +679,20 @@ pub(crate) fn note_mana_by_color(state: &mut GameState, spell: ObjectId, counts:
             counts,
         });
     }
+}
+
+/// Whether a spell named `name` may enter as a copy of a creature (Phantasmal
+/// Image, Phyrexian Metamorph, Superior Spider-Man, Mockingbird). A copy of
+/// Vibrance, Wistfulness or Deceit has their color-spent triggers (707.2),
+/// which read the mana spent to cast this spell (601.2h, 603.4), so that
+/// mana is recorded too.
+fn may_enter_as_copy(name: &str) -> bool {
+    matches!(
+        name,
+        crate::eternal_cube_c8b_v1::PHANTASMAL_IMAGE
+            | crate::eternal_cube_c8b_v1::SUPERIOR_SPIDER_MAN
+            | "Phyrexian Metamorph"
+    ) || crate::copy_entry_v1::has_creature_copy_rule(name)
 }
 
 /// Whether `name` is Woodfall Primus, whose Persist trigger reads the -1/-1
