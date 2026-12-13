@@ -14,8 +14,18 @@ use super::{AbilityCostRecipe, AbilityEffectRecipe, ActivatedAbilityRecipe, Spec
 /// targets a creature its caster controls and enters attached to it; its
 /// "+0/+2" is `attachment_for` below. Losing control of the host is the
 /// state-based action in `popular_w11_v1::aura_host_illegal`.
+///
+/// Esper Origins: "Surveil 2. You gain 2 life. If this spell was cast from a
+/// graveyard, exile it, then put it onto the battlefield transformed under
+/// its owner's control with a finality counter on it." Its flashback {3}{G}
+/// is `flashback_cost_for`; its back face, the Saga creature Summon: Esper
+/// Maduin, is `transform_face_for` and `saga_for`.
 pub(super) fn special_for(name: &str) -> Option<Special> {
     match name {
+        "Esper Origins" => Some(Special::StandardProgram {
+            target_spec: "TargetSpec::None",
+            program: "crate::popular_w11_v1::esper_origins",
+        }),
         "Meltstrider's Resolve" => Some(Special::Program {
             target: "ControlledCreature",
             recipe: "PutSourceOntoBattlefieldAttachedToTarget(Target0);enchant_creature_you_control",
@@ -165,6 +175,13 @@ pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
         "Meltstrider's Resolve" => {
             "etb:enchanted_creature_last_known_host_fights_up_to_one_target_opponent_creature"
         }
+        "Esper Origins" => concat!(
+            "spell:surveil_2:gain_2_life:if_cast_from_graveyard_exile_it_then_",
+            "owner_battlefield_transformed_with_finality_counter;flashback_3G;",
+            "back_face_saga:chapter_1_reveal_top_permanent_card_to_hand:",
+            "chapter_2_add_GG:chapter_3_other_controlled_creatures_plus2_plus2_trample_",
+            "until_end_of_turn"
+        ),
         _ => "",
     }
 }
@@ -201,20 +218,34 @@ pub(super) fn kicker_cost_for(_name: &str) -> Option<&'static str> {
     None
 }
 
-pub(super) fn flashback_cost_for(_name: &str) -> Option<&'static str> {
-    None
+/// Esper Origins: "Flashback {3}{G}".
+pub(super) fn flashback_cost_for(name: &str) -> Option<&'static str> {
+    (name == "Esper Origins").then_some("{3}{G}")
 }
 
-pub(super) fn saga_for(_name: &str) -> &'static str {
-    "None"
+/// Summon: Esper Maduin, Esper Origins' back face: "I -- Reveal the top card
+/// of your library. If it's a permanent card, put it into your hand. II --
+/// Add {G}{G}. III -- Other creatures you control get +2/+2 and gain trample
+/// until end of turn." The chapters belong to the back face only
+/// (`CardDef::saga_for_face`): the front face is a sorcery.
+pub(super) fn saga_for(name: &str) -> &'static str {
+    match name {
+        "Esper Origins" => "Some(SagaDef { chapter_effects: &[crate::popular_w11_v1::maduin_one, crate::popular_w11_v1::maduin_two, crate::popular_w11_v1::maduin_three] })",
+        _ => "None",
+    }
 }
 
-pub(super) fn transform_face_for(_name: &str) -> &'static str {
-    "None"
+/// "Summon: Esper Maduin", a 4/4 green Enchantment Creature -- Saga
+/// Elemental (color indicator green, no mana cost).
+pub(super) fn transform_face_for(name: &str) -> &'static str {
+    match name {
+        "Esper Origins" => "Some(TransformFaceDef { name: \"Summon: Esper Maduin\", types: &[CardType::Enchantment, CardType::Creature], subtypes: &[Subtype::Saga, Subtype::Elemental], colors: &[ManaColor::G], power: Some(4), toughness: Some(4), keywords: Keywords::NONE })",
+        _ => "None",
+    }
 }
 
-pub(super) fn transform_face_name_for(_name: &str) -> Option<&'static str> {
-    None
+pub(super) fn transform_face_name_for(name: &str) -> Option<&'static str> {
+    (name == "Esper Origins").then_some("Summon: Esper Maduin")
 }
 
 pub(super) fn activated_ability_face_for(_name: &str, _index: usize) -> Option<u8> {

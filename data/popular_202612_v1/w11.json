@@ -123,7 +123,7 @@
   },
   {
    "name": "Esper Origins",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}{G}",
    "mana_value": 2,
    "colors": [
@@ -142,8 +142,21 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "complex",
+   "mechanics": [
+    "surveil",
+    "gain_life",
+    "flashback",
+    "cast_from_graveyard_condition",
+    "transform",
+    "enters_transformed",
+    "finality_counter",
+    "saga",
+    "saga_creature",
+    "reveal_top_card",
+    "add_mana_chapter",
+    "team_pump_until_end_of_turn"
+   ]
   },
   {
    "name": "Lumbering Worldwagon",

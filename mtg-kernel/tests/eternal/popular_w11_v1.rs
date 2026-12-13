@@ -1394,7 +1394,12 @@ fn def(name: &str) -> &'static CardDef {
 
 /// Puts `count` tapped `name` lands onto `player`'s battlefield (they add no
 /// mana).
-fn tapped_lands(state: &mut GameState, player: PlayerId, name: &str, count: usize) -> Vec<ObjectId> {
+fn tapped_lands(
+    state: &mut GameState,
+    player: PlayerId,
+    name: &str,
+    count: usize,
+) -> Vec<ObjectId> {
     (0..count)
         .map(|_| {
             let land = put(state, player, name, Zone::Battlefield);
@@ -1409,7 +1414,12 @@ fn damage(state: &GameState, object: ObjectId) -> i32 {
 }
 
 fn attached_to(state: &GameState, aura: ObjectId) -> Option<ObjectId> {
-    state.objects.get(aura).v4.attached_to.map(|link| link.object)
+    state
+        .objects
+        .get(aura)
+        .v4
+        .attached_to
+        .map(|link| link.object)
 }
 
 /// Crews `vehicle` with `members`, then lets the animation resolve.
@@ -1565,7 +1575,10 @@ fn sapling_nursery_costs_one_less_for_each_forest_you_control() {
     tapped_lands(&mut state, P1, "Forest", 3);
     let nursery = put(&mut state, P0, NURSERY, Zone::Hand);
     pool(&mut state, P0, &[ManaColor::G, ManaColor::G], 0);
-    assert!(!castable(&mut state, nursery), "five Forests leave {{1}}{{G}}{{G}}");
+    assert!(
+        !castable(&mut state, nursery),
+        "five Forests leave {{1}}{{G}}{{G}}"
+    );
     // A nonbasic land with the Forest type counts.
     tapped_lands(&mut state, P0, "Overgrown Tomb", 1);
     cast(&mut state, nursery, &[]);
@@ -1607,7 +1620,11 @@ fn sapling_nursery_landfall_creates_a_three_four_green_treefolk_with_reach() {
     assert!(is_creature(&state, token));
     assert_eq!(power_toughness(&state, token), (3, 4));
     assert!(has(&state, token, Keywords::REACH));
-    assert!(engine::has_effective_subtype(&state, token, Subtype::Treefolk));
+    assert!(engine::has_effective_subtype(
+        &state,
+        token,
+        Subtype::Treefolk
+    ));
     assert_eq!(state.objects.get(token).controller, P0);
     // Two lands entering together: one token each.
     lands_enter_together(&mut state, P0, "Forest", 2);
@@ -1947,7 +1964,10 @@ fn meltstriders_resolve_enchanted_creature_cant_be_blocked_by_more_than_one_crea
     enchant_and_fight(&mut state, harmonizer, None);
     let legal = to_blocks(&mut state, vec![harmonizer, treefolk]);
     for (attacker, blockers) in &legal {
-        assert!(blockers.contains(&first) && blockers.contains(&second), "{attacker}");
+        assert!(
+            blockers.contains(&first) && blockers.contains(&second),
+            "{attacker}"
+        );
     }
     // Two blockers on the enchanted creature are refused; two on the other
     // attacker are fine.
@@ -1981,7 +2001,10 @@ fn meltstriders_resolve_enchanted_creature_cant_be_blocked_by_more_than_one_crea
             .collect();
         offered.push((attacker, sizes));
         surface
-            .apply(&mut probe, SurfaceAction::DeclareBlockersForAttacker(Vec::new()))
+            .apply(
+                &mut probe,
+                SurfaceAction::DeclareBlockersForAttacker(Vec::new()),
+            )
             .unwrap();
         if offered.len() == 2 {
             break;
@@ -1998,7 +2021,10 @@ fn meltstriders_resolve_enchanted_creature_cant_be_blocked_by_more_than_one_crea
     }
     assert_eq!(offered.len(), 2);
     // One blocker is a legal block.
-    act(&mut state, Action::DeclareBlockers(vec![(first, harmonizer)]));
+    act(
+        &mut state,
+        Action::DeclareBlockers(vec![(first, harmonizer)]),
+    );
     run_until(&mut state, |s| s.step == Step::Main2, |_, _| None);
     assert_eq!(zone(&state, first), Zone::Graveyard);
     assert_eq!(zone(&state, harmonizer), Zone::Battlefield);
@@ -2032,4 +2058,446 @@ fn meltstriders_resolve_needs_its_controller_to_control_the_enchanted_creature()
     settled(&mut state);
     assert_eq!(zone(&state, aura), Zone::Graveyard);
     assert_eq!(power_toughness(&state, harmonizer), (4, 4));
+}
+
+// ---------------------------------------------------------------------------
+// Batch 4: Esper Origins // Summon: Esper Maduin
+// ---------------------------------------------------------------------------
+
+const ORIGINS: &str = "Esper Origins";
+const MADUIN: &str = "Summon: Esper Maduin";
+
+fn finality(state: &GameState, object: ObjectId) -> u16 {
+    state
+        .objects
+        .get(object)
+        .v4
+        .creature_upgrade
+        .as_ref()
+        .map_or(0, |upgrade| upgrade.finality)
+}
+
+fn lore(state: &GameState, object: ObjectId) -> i16 {
+    state.objects.get(object).counters.lore
+}
+
+fn face(state: &GameState, object: ObjectId) -> u8 {
+    state.objects.get(object).v4.face_index
+}
+
+/// Answers a surveil 2: the cards of `to_graveyard` go to the graveyard;
+/// the others stay on top, in their current order.
+fn surveil(to_graveyard: &[ObjectId]) -> impl FnMut(&GameState, &Decision) -> Option<Action> {
+    let to_graveyard: Vec<Target> = to_graveyard.iter().copied().map(Target::Object).collect();
+    let mut chosen: Vec<Target> = Vec::new();
+    move |_, decision| match decision {
+        // First the cards for the graveyard (any number of them) ...
+        Decision::ChooseEffectTargets {
+            min_targets: 0,
+            legal_targets,
+            ..
+        } => match to_graveyard
+            .iter()
+            .find(|target| legal_targets.contains(target) && !chosen.contains(target))
+        {
+            Some(&target) => {
+                chosen.push(target);
+                Some(Action::ChooseEffectTarget(target))
+            }
+            None => Some(Action::FinishEffectSelection),
+        },
+        // ... then the order of the kept cards, top first.
+        Decision::ChooseEffectTargets { legal_targets, .. } => {
+            let target = legal_targets
+                .iter()
+                .copied()
+                .find(|target| !chosen.contains(target))
+                .expect("a kept card to order");
+            chosen.push(target);
+            Some(Action::ChooseEffectTarget(target))
+        }
+        _ => None,
+    }
+}
+
+/// Settles, answering Esper Origins' surveil with `to_graveyard`.
+fn settle_surveil(state: &mut GameState, to_graveyard: &[ObjectId]) {
+    let mut answer = surveil(to_graveyard);
+    while let Some(decision) = settle(state) {
+        let action =
+            answer(state, &decision).unwrap_or_else(|| panic!("unexpected choice: {decision:?}"));
+        act(state, action);
+    }
+}
+
+/// The top `count` cards of `player`'s library.
+fn library_top(state: &GameState, player: PlayerId, count: usize) -> Vec<ObjectId> {
+    state.players[player.index()].library[..count].to_vec()
+}
+
+/// P0 casts Esper Origins from the graveyard by flashback ({3}{G}), mills
+/// the surveilled cards and stops when Summon: Esper Maduin is on the
+/// battlefield (its chapter I ability not yet resolved).
+fn flashback_origins(state: &mut GameState) -> ObjectId {
+    let origins = put(state, P0, ORIGINS, Zone::Graveyard);
+    pool(state, P0, &[ManaColor::G], 3);
+    cast(state, origins, &[]);
+    assert_eq!(zone(state, origins), Zone::Stack);
+    let top = state.players[P0.index()].library.clone();
+    let mut answer = surveil(&top[..top.len().min(2)]);
+    run_until(
+        state,
+        |s| s.objects.get(origins).zone == Zone::Battlefield,
+        |s, decision| answer(s, decision),
+    );
+    origins
+}
+
+#[test]
+fn w11_batch_four_definitions_are_full() {
+    let origins = def(ORIGINS);
+    assert_eq!(origins.capability, CardCapability::Full);
+    assert_eq!(origins.types, [CardType::Sorcery]);
+    assert_eq!(origins.colors, [ManaColor::G]);
+    assert_eq!((origins.cost.generic, origins.cost.pips.len()), (1, 1));
+    assert_eq!(origins.target_spec, TargetSpec::None);
+    assert!(origins.flashback.is_some());
+    let back = origins.transform_face.as_ref().expect("a back face");
+    assert_eq!(back.name, MADUIN);
+    assert_eq!(back.types, [CardType::Enchantment, CardType::Creature]);
+    assert_eq!(back.subtypes, [Subtype::Saga, Subtype::Elemental]);
+    assert_eq!(back.colors, [ManaColor::G]);
+    assert_eq!((back.power, back.toughness), (Some(4), Some(4)));
+    assert_eq!(back.keywords, Keywords::NONE);
+    assert_eq!(
+        origins.saga.as_ref().map(|saga| saga.chapter_effects.len()),
+        Some(3)
+    );
+    // The chapters belong to the back face only.
+    assert!(origins.saga_for_face(0).is_none());
+    assert!(origins.saga_for_face(1).is_some());
+    assert_eq!(
+        mtg_kernel::card_def::card_id_by_visible_name(MADUIN),
+        Some((id(ORIGINS), 1))
+    );
+}
+
+#[test]
+fn esper_origins_from_hand_surveils_two_gains_two_and_goes_to_the_graveyard() {
+    let mut state = forests();
+    let elves = put(&mut state, P0, "Llanowar Elves", Zone::Library);
+    let second = state.players[P0.index()].library[1];
+    let origins = put(&mut state, P0, ORIGINS, Zone::Hand);
+    // {1}{G}: the flashback cost is not needed from hand.
+    pool(&mut state, P0, &[ManaColor::G], 1);
+    cast(&mut state, origins, &[]);
+    let mut seen = Vec::new();
+    let mut answer = surveil(&[elves]);
+    settle_with(&mut state, |s, decision| {
+        if let Decision::ChooseEffectTargets { legal_targets, .. } = &decision {
+            seen.push(legal_targets.clone());
+        }
+        answer(s, &decision).unwrap_or_else(|| panic!("unexpected choice: {decision:?}"))
+    });
+    // Surveil 2 looked at the top two cards; the Elves went to the graveyard.
+    assert_eq!(
+        seen.first(),
+        Some(&vec![Target::Object(elves), Target::Object(second)])
+    );
+    assert_eq!(zone(&state, elves), Zone::Graveyard);
+    assert_eq!(state.players[P0.index()].library[0], second);
+    assert_eq!(life(&state, P0), 22);
+    // Not cast from a graveyard: it is put into its owner's graveyard.
+    assert_eq!(zone(&state, origins), Zone::Graveyard);
+    assert_eq!(face(&state, origins), 0);
+    assert_eq!(finality(&state, origins), 0);
+    assert!(state.players[P0.index()].battlefield.is_empty());
+}
+
+#[test]
+fn esper_origins_flashback_costs_three_and_green_from_the_graveyard() {
+    let mut state = forests();
+    let origins = put(&mut state, P0, ORIGINS, Zone::Graveyard);
+    pool(&mut state, P0, &[ManaColor::G], 1);
+    assert!(
+        !castable(&mut state, origins),
+        "{{1}}{{G}} does not pay {{3}}{{G}}"
+    );
+    pool(&mut state, P0, &[], 2);
+    assert!(castable(&mut state, origins));
+}
+
+#[test]
+fn esper_origins_flashback_exiles_it_and_returns_summon_esper_maduin_with_a_finality_counter() {
+    let mut state = forests();
+    let top = library_top(&state, P0, 2);
+    let origins = flashback_origins(&mut state);
+    for card in top {
+        assert_eq!(zone(&state, card), Zone::Graveyard, "surveilled");
+    }
+    assert_eq!(life(&state, P0), 22);
+    assert_eq!(mana(&state, P0, ManaColor::G), 0);
+    assert_eq!(mana(&state, P0, ManaColor::C), 0);
+    // Exiled, then returned transformed under its owner's control.
+    assert_eq!(state.objects.get(origins).controller, P0);
+    assert!(state.players[P0.index()].battlefield.contains(&origins));
+    assert!(!state.exile.contains(&origins));
+    assert!(!state.players[P0.index()].graveyard.contains(&origins));
+    assert_eq!(face(&state, origins), 1);
+    assert_eq!(engine::effective_name(&state, origins), MADUIN);
+    assert!(is_creature(&state, origins));
+    assert!(engine::object_has_type(
+        &state,
+        origins,
+        CardType::Enchantment
+    ));
+    assert!(!engine::object_has_type(&state, origins, CardType::Sorcery));
+    assert!(engine::has_effective_subtype(
+        &state,
+        origins,
+        Subtype::Saga
+    ));
+    assert!(engine::has_effective_subtype(
+        &state,
+        origins,
+        Subtype::Elemental
+    ));
+    assert_eq!(power_toughness(&state, origins), (4, 4));
+    assert_eq!(finality(&state, origins), 1);
+    // It entered with a lore counter: chapter I triggered.
+    assert_eq!(lore(&state, origins), 1);
+    let chapter_one = def(ORIGINS).saga.as_ref().unwrap().chapter_effects[0]();
+    let item = state.stack.last().expect("chapter I");
+    assert_eq!(item.source, origins);
+    assert_eq!(item.controller, P0);
+    assert_eq!(item.inline_effect.as_ref(), Some(&chapter_one));
+}
+
+#[test]
+fn esper_origins_cast_by_the_opponent_returns_on_their_side() {
+    // Every clause is relative to the spell: P1 surveils its own library,
+    // gains the life and gets the permanent.
+    let mut state = forests();
+    let origins = put(&mut state, P1, ORIGINS, Zone::Graveyard);
+    state.active_player = P1;
+    state.priority_player = P1;
+    pool(&mut state, P1, &[ManaColor::G], 3);
+    cast(&mut state, origins, &[]);
+    let top = library_top(&state, P1, 2);
+    let mut answer = surveil(&top);
+    run_until(
+        &mut state,
+        |s| s.objects.get(origins).zone == Zone::Battlefield,
+        |s, decision| answer(s, decision),
+    );
+    for card in top {
+        assert_eq!(zone(&state, card), Zone::Graveyard);
+        assert!(state.players[P1.index()].graveyard.contains(&card));
+    }
+    assert_eq!(state.objects.get(origins).controller, P1);
+    assert!(state.players[P1.index()].battlefield.contains(&origins));
+    assert!(state.players[P0.index()].battlefield.is_empty());
+    assert_eq!(life(&state, P1), 22);
+    assert_eq!(life(&state, P0), 20);
+    assert_eq!(face(&state, origins), 1);
+    assert_eq!(finality(&state, origins), 1);
+    assert_eq!(state.stack.last().map(|item| item.controller), Some(P1));
+}
+
+#[test]
+fn summon_esper_maduin_chapter_one_puts_a_revealed_permanent_card_into_your_hand() {
+    let mut state = forests();
+    let origins = flashback_origins(&mut state);
+    let elves = put(&mut state, P0, "Llanowar Elves", Zone::Library);
+    let hand = state.players[P0.index()].hand.len();
+    settled(&mut state);
+    assert_eq!(zone(&state, elves), Zone::Hand);
+    assert_eq!(state.players[P0.index()].hand.len(), hand + 1);
+    // It was revealed: the opponent knows the card in that hand.
+    assert!(state
+        .known_hand_cards(P1, P0)
+        .iter()
+        .any(|entry| entry.object == elves));
+    assert_eq!(lore(&state, origins), 1);
+    assert_eq!(zone(&state, origins), Zone::Battlefield);
+}
+
+#[test]
+fn summon_esper_maduin_chapter_one_leaves_a_revealed_nonpermanent_card_on_top() {
+    let mut state = forests();
+    flashback_origins(&mut state);
+    let bolt = put(&mut state, P0, "Lightning Bolt", Zone::Library);
+    let hand = state.players[P0.index()].hand.clone();
+    settled(&mut state);
+    assert_eq!(zone(&state, bolt), Zone::Library);
+    assert_eq!(state.players[P0.index()].library[0], bolt);
+    assert_eq!(state.players[P0.index()].hand, hand);
+    // Revealed to both players.
+    for observer in [P0, P1] {
+        assert!(
+            state
+                .known_library_cards(observer, P0)
+                .iter()
+                .any(|entry| entry.position == 0 && entry.object == bolt),
+            "{observer:?}"
+        );
+    }
+}
+
+#[test]
+fn summon_esper_maduin_chapter_one_with_an_empty_library_does_nothing() {
+    // An empty library: the surveil looks at nothing (no choice), the spell
+    // resolves at once, and chapter I reveals nothing.
+    let mut state = game(&[]);
+    let origins = put(&mut state, P0, ORIGINS, Zone::Graveyard);
+    pool(&mut state, P0, &[ManaColor::G], 3);
+    cast(&mut state, origins, &[]);
+    settled(&mut state);
+    assert_eq!(zone(&state, origins), Zone::Battlefield);
+    assert_eq!(face(&state, origins), 1);
+    assert_eq!(finality(&state, origins), 1);
+    assert_eq!(lore(&state, origins), 1);
+    assert_eq!(life(&state, P0), 22);
+    assert!(state.players[P0.index()].hand.is_empty());
+
+    // From hand with an empty library, it still goes to the graveyard.
+    let mut state = game(&[]);
+    let origins = put(&mut state, P0, ORIGINS, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::G], 1);
+    cast(&mut state, origins, &[]);
+    settled(&mut state);
+    assert_eq!(zone(&state, origins), Zone::Graveyard);
+    assert_eq!(life(&state, P0), 22);
+}
+
+#[test]
+fn summon_esper_maduin_chapter_two_adds_two_green_then_chapter_three_pumps_the_team() {
+    let mut state = forests();
+    let elves = put(&mut state, P0, "Llanowar Elves", Zone::Battlefield);
+    let inspector = put(&mut state, P1, "Thraben Inspector", Zone::Battlefield);
+    let origins = flashback_origins(&mut state);
+    settled(&mut state);
+    assert_eq!(lore(&state, origins), 1);
+
+    // P0's next precombat main phase: a lore counter, chapter II.
+    to_next_turn(&mut state);
+    assert_eq!(state.active_player, P1);
+    assert_eq!(lore(&state, origins), 1, "not on the opponent's turn");
+    to_next_turn(&mut state);
+    assert_eq!(state.active_player, P0);
+    assert_eq!(lore(&state, origins), 2);
+    let green = mana(&state, P0, ManaColor::G);
+    settled(&mut state);
+    assert_eq!(mana(&state, P0, ManaColor::G), green + 2);
+    assert_eq!(zone(&state, origins), Zone::Battlefield);
+    assert_eq!(power_toughness(&state, elves), (1, 1));
+
+    // The next one: chapter III, then the Saga is sacrificed and its
+    // finality counter exiles it instead.
+    to_next_turn(&mut state);
+    to_next_turn(&mut state);
+    assert_eq!(state.active_player, P0);
+    assert_eq!(lore(&state, origins), 3);
+    settled(&mut state);
+    assert_eq!(power_toughness(&state, elves), (3, 3));
+    assert!(has(&state, elves, Keywords::TRAMPLE));
+    assert_eq!(
+        power_toughness(&state, inspector),
+        (1, 2),
+        "not the opponent's"
+    );
+    assert!(!has(&state, inspector, Keywords::TRAMPLE));
+    // "Other creatures": nothing was installed on Maduin itself.
+    assert!(
+        !state.engine.until_end_of_turn.iter().any(|effect| matches!(
+            effect,
+            engine::UntilEndOfTurnEffect::ResolvedObjectEffect { object_id, .. }
+                | engine::UntilEndOfTurnEffect::ResolvedObjectKeywordEffect { object_id, .. }
+                if *object_id == origins
+        ))
+    );
+    assert_eq!(zone(&state, origins), Zone::Exile);
+    assert!(state.exile.contains(&origins));
+    assert!(!state.players[P0.index()].graveyard.contains(&origins));
+    assert_eq!(
+        face(&state, origins),
+        0,
+        "a card in exile has its front face up"
+    );
+    // A creature arriving later this turn is not affected.
+    let late = put(&mut state, P0, "Llanowar Elves", Zone::Hand);
+    move_to(&mut state, late, Zone::Battlefield);
+    settled(&mut state);
+    assert_eq!(power_toughness(&state, late), (1, 1));
+    assert!(!has(&state, late, Keywords::TRAMPLE));
+    // Until end of turn.
+    to_next_turn(&mut state);
+    assert_eq!(power_toughness(&state, elves), (1, 1));
+    assert!(!has(&state, elves, Keywords::TRAMPLE));
+}
+
+#[test]
+fn summon_esper_maduin_chapter_three_pumps_creatures_even_after_the_saga_is_gone() {
+    // Chapter III on the stack; the Saga is exiled in response. The ability
+    // still resolves, and every creature its controller controls is "other".
+    let mut state = forests();
+    let elves = put(&mut state, P0, "Llanowar Elves", Zone::Battlefield);
+    let origins = flashback_origins(&mut state);
+    settled(&mut state);
+    to_next_turn(&mut state);
+    to_next_turn(&mut state);
+    settled(&mut state);
+    to_next_turn(&mut state);
+    to_next_turn(&mut state);
+    assert_eq!(lore(&state, origins), 3);
+    let chapter_three = def(ORIGINS).saga.as_ref().unwrap().chapter_effects[2]();
+    assert_eq!(
+        state
+            .stack
+            .last()
+            .and_then(|item| item.inline_effect.as_ref()),
+        Some(&chapter_three)
+    );
+    let swords = put(&mut state, P0, "Swords to Plowshares", Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::W], 0);
+    cast(&mut state, swords, &[Target::Object(origins)]);
+    settled(&mut state);
+    assert_eq!(zone(&state, origins), Zone::Exile);
+    assert_eq!(life(&state, P0), 22 + 4, "Swords: life equal to its power");
+    assert_eq!(power_toughness(&state, elves), (3, 3));
+    assert!(has(&state, elves, Keywords::TRAMPLE));
+}
+
+#[test]
+fn summon_esper_maduin_finality_counter_exiles_it_when_it_is_destroyed() {
+    let mut state = forests();
+    let origins = flashback_origins(&mut state);
+    settled(&mut state);
+    let wrath = put(&mut state, P0, "Wrath of God", Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::W, ManaColor::W], 2);
+    cast(&mut state, wrath, &[]);
+    settled(&mut state);
+    assert_eq!(zone(&state, origins), Zone::Exile);
+    assert!(!state.players[P0.index()].graveyard.contains(&origins));
+    assert_eq!(face(&state, origins), 0);
+}
+
+#[test]
+fn summon_esper_maduin_returned_to_hand_is_esper_origins_again() {
+    let mut state = forests();
+    let origins = flashback_origins(&mut state);
+    settled(&mut state);
+    move_to(&mut state, origins, Zone::Hand);
+    assert_eq!(face(&state, origins), 0);
+    assert_eq!(engine::effective_name(&state, origins), ORIGINS);
+    assert_eq!(finality(&state, origins), 0, "counters do not follow it");
+    assert_eq!(lore(&state, origins), 0);
+    // Cast from hand, it is an ordinary sorcery that ends in the graveyard.
+    pool(&mut state, P0, &[ManaColor::G], 1);
+    cast(&mut state, origins, &[]);
+    let top = library_top(&state, P0, 2);
+    settle_surveil(&mut state, &top);
+    assert_eq!(zone(&state, origins), Zone::Graveyard);
+    assert_eq!(face(&state, origins), 0);
+    assert_eq!(life(&state, P0), 24);
 }

@@ -67,6 +67,18 @@
 //!   illegal, no damage is dealt (the fight rule). The enchanted creature
 //!   can't be blocked by more than one creature (`maximum_blockers`, read by
 //!   the blocker legality and the block enumerators).
+//! - Esper Origins: surveil 2, then gain 2 life. If the spell was cast from a
+//!   graveyard (flashback {3}{G}, or any other graveyard cast), it exiles
+//!   itself, then returns to the battlefield transformed under its owner's
+//!   control with a finality counter on it; it has then already left the
+//!   stack, so its resolution moves it nowhere else
+//!   (`left_stack_while_resolving`). Its back face, Summon: Esper Maduin, is
+//!   a 4/4 Saga creature whose chapters live on the back face only
+//!   (`CardDef::saga_for_face`): I reveals the top card of its controller's
+//!   library and puts it into their hand if it is a permanent card, II adds
+//!   {G}{G}, III gives the other creatures its controller controls +2/+2 and
+//!   trample until end of turn. After III it is sacrificed, and the finality
+//!   counter exiles it instead.
 
 use crate::card_def::{CardType, Keywords, Subtype, TargetSpec, CARD_DEFS};
 use crate::effect::{
@@ -77,11 +89,12 @@ use crate::eternal_cards_v1::e3::E3ChoiceV1;
 use crate::eternal_cards_v1::EternalOpV1;
 use crate::eternal_cube_c9a_v1::C9aOpV1;
 use crate::eternal_legacy_e7a_v1::E7aOpV1;
-use crate::event;
+use crate::event::{self, ProposedEvent};
 use crate::ids::{ObjectId, PlayerId};
+use crate::mana::ManaColor;
 use crate::popular_counters_v1::{self as counters, CounterV1};
 use crate::standard_cards_v1::{StandardOpV1, StandardTargetV1};
-use crate::state::{GameState, ObjectLinkV4, Target, Zone};
+use crate::state::{GameState, ObjectLinkV4, StackItem, StackItemKind, Target, Zone};
 use crate::trigger::{TriggerCondition, TriggeredAbilityDef};
 use serde::{Deserialize, Serialize};
 
@@ -93,6 +106,7 @@ const SAPLING_NURSERY: &str = "Sapling Nursery";
 const TREEFOLK_TOKEN: &str = "Treefolk Token";
 const LUMBERING_WORLDWAGON: &str = "Lumbering Worldwagon";
 const MELTSTRIDERS_RESOLVE: &str = "Meltstrider's Resolve";
+const ESPER_ORIGINS: &str = "Esper Origins";
 
 /// Meltstrider's Resolve's fight: "up to one target creature an opponent
 /// controls."
@@ -146,6 +160,16 @@ pub enum OpV1 {
     /// Meltstrider's Resolve's enter trigger: the enchanted creature (last
     /// known host if the Aura left) fights target 0, if one was chosen.
     MeltstriderFightV1,
+    /// Esper Origins after its surveil and life gain: if the spell was cast
+    /// from a graveyard, exile it, then put it onto the battlefield
+    /// transformed under its owner's control with a finality counter.
+    EsperOriginsReturnV1,
+    /// Summon: Esper Maduin's chapter I: reveal the top card of your library;
+    /// if it's a permanent card, put it into your hand.
+    MaduinRevealV1,
+    /// Summon: Esper Maduin's chapter III: other creatures you control get
+    /// +2/+2 and gain trample until end of turn.
+    MaduinTeamV1,
 }
 
 impl OpV1 {
@@ -159,7 +183,10 @@ impl OpV1 {
             | OpV1::AscensionReflexiveV1
             | OpV1::ElvenPassageUntapV1 { .. }
             | OpV1::NurseryIndestructibleV1
-            | OpV1::MeltstriderFightV1 => false,
+            | OpV1::MeltstriderFightV1
+            | OpV1::EsperOriginsReturnV1
+            | OpV1::MaduinRevealV1
+            | OpV1::MaduinTeamV1 => false,
         }
     }
 }
@@ -192,7 +219,10 @@ pub(crate) fn drive(
         | OpV1::AscensionReflexiveV1
         | OpV1::ElvenPassageUntapV1 { .. }
         | OpV1::NurseryIndestructibleV1
-        | OpV1::MeltstriderFightV1 => {
+        | OpV1::MeltstriderFightV1
+        | OpV1::EsperOriginsReturnV1
+        | OpV1::MaduinRevealV1
+        | OpV1::MaduinTeamV1 => {
             let ctx = continuation.ctx.clone();
             execute(leaf, &ctx, state);
             Ok(false)
@@ -214,6 +244,9 @@ pub(crate) fn execute(leaf: &OpV1, ctx: &ExecCtx, state: &mut GameState) {
         OpV1::ElvenPassageUntapV1 { land, elf } => elven_passage_untap(ctx, state, *land, *elf),
         OpV1::NurseryIndestructibleV1 => nursery_indestructible(ctx, state),
         OpV1::MeltstriderFightV1 => meltstrider_fight(ctx, state),
+        OpV1::EsperOriginsReturnV1 => esper_origins_return(ctx, state),
+        OpV1::MaduinRevealV1 => maduin_reveal(ctx, state),
+        OpV1::MaduinTeamV1 => maduin_team(ctx, state),
     }
 }
 
@@ -723,6 +756,217 @@ pub(crate) fn maximum_blockers(state: &GameState, attacker: ObjectId) -> Option<
         .then_some(1)
 }
 
+// ---- Esper Origins // Summon: Esper Maduin -----------------------------------------
+
+/// Esper Origins: "Surveil 2. You gain 2 life. If this spell was cast from a
+/// graveyard, exile it, then put it onto the battlefield transformed under
+/// its owner's control with a finality counter on it."
+pub fn esper_origins() -> EffectOp {
+    EffectOp::Sequence(vec![
+        EffectOp::Surveil {
+            player: PlayerRef::Controller,
+            count: 2,
+        },
+        EffectOp::GainLife {
+            player: PlayerRef::Controller,
+            amount: 2,
+        },
+        op(OpV1::EsperOriginsReturnV1),
+    ])
+}
+
+/// Chapter I: "Reveal the top card of your library. If it's a permanent
+/// card, put it into your hand."
+pub fn maduin_one() -> EffectOp {
+    op(OpV1::MaduinRevealV1)
+}
+
+/// Chapter II: "Add {G}{G}."
+pub fn maduin_two() -> EffectOp {
+    EffectOp::AddMana {
+        player: PlayerRef::Controller,
+        colors: vec![ManaColor::G, ManaColor::G],
+    }
+}
+
+/// Chapter III: "Other creatures you control get +2/+2 and gain trample until
+/// end of turn."
+pub fn maduin_three() -> EffectOp {
+    op(OpV1::MaduinTeamV1)
+}
+
+fn is_maduin_chapter(effect: &EffectOp) -> bool {
+    *effect == maduin_one() || *effect == maduin_two() || *effect == maduin_three()
+}
+
+/// The resolving physical spell was cast from a graveyard: its stack
+/// incarnation records the zone it was cast from. A copy was not cast.
+fn cast_from_graveyard(state: &GameState, spell: ObjectId) -> bool {
+    state.objects.try_get(spell).is_some_and(|live| {
+        live.zone == Zone::Stack
+            && live.spell_copy_origin.is_none()
+            && live
+                .v4
+                .spell_cast_origin
+                .is_some_and(|origin| origin.origin_zone == Zone::Graveyard)
+    })
+}
+
+fn esper_origins_return(ctx: &ExecCtx, state: &mut GameState) {
+    let spell = ctx.source;
+    if !cast_from_graveyard(state, spell) {
+        return;
+    }
+    let owner = state.objects.get(spell).owner;
+    // "Exile it, then put it onto the battlefield transformed under its
+    // owner's control."
+    if event::try_propose_and_commit(state, ProposedEvent::zone_change(spell, Zone::Exile)).is_err()
+        || state.engine.halted.is_some()
+        || state.objects.get(spell).zone != Zone::Exile
+    {
+        return;
+    }
+    let exiled = link(state, spell);
+    if event::try_propose_and_commit(
+        state,
+        ProposedEvent::transformed_battlefield_return(spell, 1, owner),
+    )
+    .is_err()
+        || state.engine.halted.is_some()
+    {
+        return;
+    }
+    let live = state.objects.get(spell);
+    if live.zone != Zone::Battlefield
+        || live.v4.face_index != 1
+        || exiled.zone_change_count.checked_add(1) != Some(live.zone_change_count)
+    {
+        return;
+    }
+    // "With a finality counter on it."
+    add_finality_counter(state, spell, ctx.source);
+}
+
+/// One finality counter on the permanent `object` (scaled by counter
+/// doublers, as `CreatureEffectV1::FinalityReturnedTarget` is).
+fn add_finality_counter(state: &mut GameState, object: ObjectId, source: ObjectId) {
+    let live = state.objects.get(object);
+    let amount = crate::doubling_season_v48::counter_amount(
+        state,
+        object,
+        live.controller,
+        crate::doubling_season_v48::CounterOriginV48::Effect,
+        1,
+    );
+    let before = live
+        .v4
+        .creature_upgrade
+        .as_ref()
+        .map_or(0, |upgrade| upgrade.finality);
+    let total = amount
+        .ok()
+        .and_then(|amount| u16::try_from(amount).ok())
+        .and_then(|amount| before.checked_add(amount));
+    match total {
+        Some(total) => {
+            state
+                .objects
+                .get_mut(object)
+                .v4
+                .creature_upgrade
+                .get_or_insert_with(Default::default)
+                .finality = total;
+        }
+        None => halt(state, source),
+    }
+}
+
+/// Esper Origins exiled itself and returned transformed while it resolved:
+/// the resolved spell has already left the stack, so there is no departure
+/// to its owner's graveyard or exile.
+pub(crate) fn left_stack_while_resolving(state: &GameState, item: &StackItem) -> bool {
+    if item.kind != StackItemKind::Spell || item.is_copy || item.inline_effect.is_some() {
+        return false;
+    }
+    let Some(contract) = item.v4.source_contract else {
+        return false;
+    };
+    state.objects.try_get(item.source).is_some_and(|live| {
+        CARD_DEFS
+            .get(usize::from(live.card_def))
+            .is_some_and(|def| def.name == ESPER_ORIGINS)
+            && (live.zone != Zone::Stack || live.zone_change_count != contract.zone_change_count)
+    })
+}
+
+/// A permanent card (110.4a): artifact, creature, enchantment, land or
+/// planeswalker. A card in a library has only its front face's types.
+fn permanent_card(state: &GameState, card: ObjectId) -> bool {
+    CARD_DEFS
+        .get(usize::from(state.objects.get(card).card_def))
+        .is_some_and(|def| {
+            [
+                CardType::Artifact,
+                CardType::Creature,
+                CardType::Enchantment,
+                CardType::Land,
+                CardType::Planeswalker,
+            ]
+            .into_iter()
+            .any(|kind| def.has_type(kind))
+        })
+}
+
+fn maduin_reveal(ctx: &ExecCtx, state: &mut GameState) {
+    let player = ctx.controller;
+    let Some(&top) = state.players[player.index()].library.first() else {
+        return;
+    };
+    // spellbench-public-reveal: chapter I reveals the top card to both players.
+    for observer in [PlayerId::P0, PlayerId::P1] {
+        state.reveal_library_top(observer, player, 1);
+    }
+    if permanent_card(state, top) {
+        // The revealed card stays known in its owner's hand.
+        let _ = event::try_propose_and_commit(
+            state,
+            ProposedEvent::zone_change_preserving_known_identity(top, Zone::Hand),
+        );
+    }
+}
+
+/// The creatures are fixed as the chapter resolves (611.2c). "Other" leaves
+/// out the Saga incarnation the chapter came from; if it has left the
+/// battlefield, every creature its controller controls gets the bonus.
+fn maduin_team(ctx: &ExecCtx, state: &mut GameState) {
+    let player = ctx.controller;
+    let saga = ability_source_link(ctx);
+    let affected: Vec<EffectObjectBinding> = state.players[player.index()]
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|&object| {
+            let live = state.objects.get(object);
+            live.zone == Zone::Battlefield
+                && live.controller == player
+                && crate::engine::object_has_type(state, object, CardType::Creature)
+                && saga
+                    != Some(ObjectLinkV4 {
+                        object,
+                        zone_change_count: live.zone_change_count,
+                    })
+        })
+        .map(|object| EffectObjectBinding {
+            object,
+            expected_zone: Zone::Battlefield,
+            expected_zone_change_count: state.objects.get(object).zone_change_count,
+        })
+        .collect();
+    for binding in affected {
+        crate::effect::install_temporary_boost(state, binding, 2, 2, Keywords::TRAMPLE);
+    }
+}
+
 // ---- Triggers ---------------------------------------------------------------------
 
 const fn triggered(condition: TriggerCondition, effect: fn() -> EffectOp) -> TriggeredAbilityDef {
@@ -832,6 +1076,8 @@ pub(crate) fn trigger_target_spec(name: &str, effect: &EffectOp) -> Option<Targe
         SAPLING_NURSERY if *effect == nursery_treefolk() => Some(TargetSpec::None),
         LUMBERING_WORLDWAGON if *effect == worldwagon_search() => Some(TargetSpec::None),
         MELTSTRIDERS_RESOLVE if *effect == meltstrider_fight_trigger() => Some(MELTSTRIDER_TARGET),
+        // Summon: Esper Maduin's chapter abilities (the back face's Saga).
+        ESPER_ORIGINS if is_maduin_chapter(effect) => Some(TargetSpec::None),
         SAZHS_CHOCOBO | MIGHTFORM_HARMONIZER
             if triggers_for(name).iter().any(|trigger| {
                 crate::trigger::source_bound_trigger_program_matches(&(trigger.effect)(), effect)

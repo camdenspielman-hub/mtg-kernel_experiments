@@ -31043,6 +31043,12 @@ fn finish_resolved_stack_item(state: &mut GameState, item: &StackItem) -> Result
     if item.inline_effect.is_some() || item.kind != StackItemKind::Spell {
         return Ok(());
     }
+    // Esper Origins exiles itself and returns transformed as part of its own
+    // resolution: the card has already left the stack, so it is not moved again.
+    #[cfg(feature = "popular-202612-fixtures")]
+    if crate::popular_w11_v1::left_stack_while_resolving(state, item) {
+        return Ok(());
+    }
     let def = &card_def::CARD_DEFS[state.objects.get(item.source).card_def as usize];
     if item.v4.cast_method == Some(CastMethodV4::Omen) {
         // A split card's second half (Fire // Ice, eternal wave P1a) is an
@@ -32820,6 +32826,12 @@ fn resolve_top_of_stack_in_scope(state: &mut GameState) -> ResolutionProgress {
         return ResolutionProgress::Suspended;
     }
 
+    // Esper Origins exiles itself and returns transformed as part of its own
+    // resolution: the card has already left the stack, so it is not moved again.
+    #[cfg(feature = "popular-202612-fixtures")]
+    if crate::popular_w11_v1::left_stack_while_resolving(state, &item) {
+        return ResolutionProgress::Complete;
+    }
     // 608.2m: instants/sorceries go to the graveyard as the last part of
     // resolution -- or to exile instead, if this was a flashback cast
     // (702.10e). Creatures/artifacts/enchantments handle entering the
@@ -33461,18 +33473,20 @@ fn run_step_entry_action(state: &mut GameState, step: Step) {
                     return;
                 }
             }
-            // 715.3c: as the precombat main phase begins, each front-face Saga
-            // with one or more chapter abilities controlled by the active player
-            // receives one lore counter. All chapter markers are logged before
-            // their triggers are collected.
+            // 715.3c: as the precombat main phase begins, each Saga (a front
+            // face, or a back face such as Summon: Esper Maduin) with one or
+            // more chapter abilities controlled by the active player receives
+            // one lore counter. All chapter markers are logged before their
+            // triggers are collected.
             let sagas = state
                 .objects
                 .iter()
                 .filter_map(|(id, object)| {
                     (object.zone == Zone::Battlefield
                         && object.controller == state.active_player
-                        && object.v4.face_index == 0
-                        && card_def::CARD_DEFS[object.card_def as usize].saga.is_some()
+                        && card_def::CARD_DEFS[object.card_def as usize]
+                            .saga_for_face(object.v4.face_index)
+                            .is_some()
                         && crate::trigger::saga_has_chapter_abilities(state, id))
                     .then_some(id)
                 })
