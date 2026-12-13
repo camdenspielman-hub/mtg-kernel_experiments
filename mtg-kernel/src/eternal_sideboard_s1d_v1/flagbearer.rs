@@ -291,6 +291,11 @@ fn standard_shape(filter: StandardTargetV1) -> TargetShape {
         S::PopularW07V1(_) => NoPermanentSlot,
         #[cfg(feature = "popular-202612-fixtures")]
         S::PopularW15V1(_) => NoPermanentSlot,
+        // Nurturing Pixie's entry trigger: "up to one target non-Faerie,
+        // nonland permanent you control", one slot (and a triggered
+        // ability, which the obligation never binds).
+        #[cfg(feature = "popular-202612-fixtures")]
+        S::PopularW13V1(_) => Single,
         S::CreatureThenGraveyardCardsV1 => LeadingPermanentSlot,
         S::PlayerThenPlayerV1
         | S::PlayerThenGraveyardCardsV1

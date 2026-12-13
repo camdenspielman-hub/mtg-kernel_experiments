@@ -527,6 +527,12 @@ pub struct EternalStateV1 {
         skip_serializing_if = "crate::popular_w12_v1::StateV1::is_empty"
     )]
     pub popular_w12: crate::popular_w12_v1::StateV1,
+    #[cfg(feature = "popular-202612-fixtures")]
+    #[serde(
+        default,
+        skip_serializing_if = "crate::popular_w13_v1::StateV1::is_empty"
+    )]
+    pub popular_w13: crate::popular_w13_v1::StateV1,
 }
 
 fn is_no_emblem(emblems: &[bool; 2]) -> bool {
@@ -634,6 +640,8 @@ pub enum EternalTriggerV1 {
     PopularW14V1(crate::popular_w14_v1::TriggerV1),
     #[cfg(feature = "popular-202612-fixtures")]
     PopularW12V1(crate::popular_w12_v1::TriggerV1),
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW13V1(crate::popular_w13_v1::TriggerV1),
 }
 
 /// Effect leaves owned by this module, carried as
@@ -3145,6 +3153,10 @@ pub(crate) fn delayed_effect_matches(name: &str, effect: &EffectOp) -> bool {
     if crate::popular_w11_v1::delayed_effect_matches(name, effect) {
         return true;
     }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if crate::popular_w13_v1::delayed_effect_matches(name, effect) {
+        return true;
+    }
     // Abilities other permanents grant any creature (The Tabernacle at
     // Pendrell Vale), or that a Curie keeps as a copy of any creature.
     if crate::eternal_legacy_e7a_v1::granted_trigger_effect(effect)
@@ -3252,6 +3264,8 @@ pub(crate) fn begin_turn(state: &mut GameState, player: PlayerId) {
     crate::popular_w10_v1::begin_turn(state, player);
     #[cfg(feature = "popular-202612-fixtures")]
     crate::popular_w01_v1::begin_turn(state, player);
+    #[cfg(feature = "popular-202612-fixtures")]
+    crate::popular_w13_v1::begin_turn(state, player);
     crate::eternal_vintage_v1::begin_turn(state, player);
     crate::eternal_lurrus_v1::begin_turn(state, player);
     crate::eternal_legacy_e5b_v1::begin_turn(state, player);
@@ -3489,6 +3503,10 @@ pub(crate) fn trigger_matches(
         #[cfg(feature = "popular-202612-fixtures")]
         EternalTriggerV1::PopularW15V1(condition) => {
             crate::popular_w15_v1::trigger_matches(condition, events, index, source, state)
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalTriggerV1::PopularW13V1(condition) => {
+            crate::popular_w13_v1::trigger_matches(condition, events, index, source, state)
         }
         // Dispatched before the battlefield-source check above.
         #[cfg(feature = "popular-202612-fixtures")]

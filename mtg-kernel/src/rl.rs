@@ -14539,6 +14539,12 @@ fn pending_effect_semantic_v4_akroma_inner_fake_v50(
                         crate::effect::EffectTargetSelectionPurpose::EternalV1 { choice }
                             if choice.is_extraction_search()
                     )) && acting_player != *player;
+                    // A private hand choice (lane w13's generalized discard).
+                    #[cfg(feature = "popular-202612-fixtures")]
+                    let chooser_private = chooser_private || (acting_player != *player && matches!(
+                        purpose,
+                        crate::effect::EffectTargetSelectionPurpose::DiscardMatchingCardInsteadV1 { .. }
+                    ));
                     #[cfg(feature = "popular-202612-fixtures")]
                     let redact_search_shape = redact_search_shape || (acting_player != *player && matches!(
                         purpose,
@@ -14733,6 +14739,10 @@ fn pending_effect_semantic_v4_akroma_inner_fake_v50(
                                 ..
                             }
                             | crate::effect::EffectTargetSelectionPurpose::LookTopTakeCreatureManaValueAtMostToHand {
+                                ..
+                            } => TargetSelectionPurposeV4::CardSelection,
+                            #[cfg(feature = "popular-202612-fixtures")]
+                            crate::effect::EffectTargetSelectionPurpose::DiscardMatchingCardInsteadV1 {
                                 ..
                             } => TargetSelectionPurposeV4::CardSelection,
                             crate::effect::EffectTargetSelectionPurpose::SelectObjectsV1 { rule, .. } => if rule.zone == Zone::Battlefield { TargetSelectionPurposeV4::PermanentSelection } else { TargetSelectionPurposeV4::CardSelection },

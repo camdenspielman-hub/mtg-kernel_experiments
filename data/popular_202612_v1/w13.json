@@ -3,7 +3,7 @@
  "cards": [
   {
    "name": "Daydream",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{W}",
    "mana_value": 1,
    "colors": [
@@ -22,12 +22,14 @@
     "standard-top10-azorius-momo"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "flashback"
+   ]
   },
   {
    "name": "Gleaming Bastion",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "",
    "mana_value": 0,
    "colors": [],
@@ -48,12 +50,15 @@
     "standard-top10-azorius-momo"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "simple",
+   "mechanics": [
+    "mana_ability",
+    "conditional_mana"
+   ]
   },
   {
    "name": "Momo, Friendly Flier",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{W}",
    "mana_value": 1,
    "colors": [
@@ -79,12 +84,16 @@
     "standard-top10-boros-momo"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "flying",
+    "first_flier_each_turn_cost_reduction",
+    "other_flier_enters_pump"
+   ]
   },
   {
    "name": "Nurturing Pixie",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{W}",
    "mana_value": 1,
    "colors": [
@@ -107,12 +116,18 @@
     "standard-top10-boros-momo"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "flying",
+    "etb",
+    "up_to_one_target",
+    "bounce",
+    "conditional_counter"
+   ]
   },
   {
    "name": "Springleaf Drum",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}",
    "mana_value": 1,
    "colors": [],
@@ -136,12 +151,17 @@
     "standard-top10-boros-momo"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "simple",
+   "mechanics": [
+    "mana_ability",
+    "tap_ability",
+    "tap_other_creature_cost",
+    "any_color_mana"
+   ]
   },
   {
    "name": "Starfield Shepherd",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{3}{W}{W}",
    "mana_value": 5,
    "colors": [
@@ -163,12 +183,17 @@
     "standard-top10-boros-momo"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "flying",
+    "etb",
+    "tutor",
+    "warp"
+   ]
   },
   {
    "name": "Steamcore Scholar",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{U}",
    "mana_value": 3,
    "colors": [
@@ -190,12 +215,18 @@
     "standard-top10-azorius-momo"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "flying",
+    "vigilance",
+    "etb",
+    "draw",
+    "discard_unless"
+   ]
   },
   {
    "name": "The Naked Time",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}{R}",
    "mana_value": 2,
    "colors": [
@@ -216,12 +247,19 @@
     "standard-top10-boros-momo"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "saga",
+    "tutor",
+    "delayed_trigger",
+    "plus_one_counter",
+    "haste",
+    "sacrifice_land"
+   ]
   },
   {
    "name": "Torch the Tower",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{R}",
    "mana_value": 1,
    "colors": [
@@ -241,8 +279,12 @@
     "standard-top10-boros-momo"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "bargain",
+    "scry",
+    "exile_if_dies"
+   ]
   },
   {
    "name": "Authority of the Consuls",

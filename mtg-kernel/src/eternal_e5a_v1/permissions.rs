@@ -623,6 +623,10 @@ pub(crate) fn extra_land_candidates(state: &GameState, player: PlayerId) -> Vec<
 /// would die this turn, exile it instead." Applied as every zone change
 /// commits.
 pub(crate) fn replace_zone_change(state: &GameState, change: &mut event::ZoneChangeProposed) {
+    // Torch the Tower (December lane w13): "If a permanent dealt damage by
+    // Torch the Tower would die this turn, exile it instead."
+    #[cfg(feature = "popular-202612-fixtures")]
+    crate::popular_w13_v1::replace_zone_change(state, change);
     if change.to_zone != Zone::Graveyard {
         return;
     }

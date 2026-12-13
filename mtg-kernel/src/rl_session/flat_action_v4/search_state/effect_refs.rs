@@ -494,6 +494,8 @@ impl Scan<'_> {
             | BecomeMonarch
             | PumpAllUntilEndOfTurn { .. }
             | DealDamageToControllerOfTarget { .. } => false,
+            #[cfg(feature = "popular-202612-fixtures")]
+            DiscardMatchingCardOrCardsV1 { .. } => false,
         }
     }
     fn fs(&self, fs: &[EffectFrame]) -> bool {
@@ -762,6 +764,17 @@ impl Scan<'_> {
                     || self.bs(eligible)
                     || selected.as_ref().is_some_and(|b| self.b(b))
             }
+            #[cfg(feature = "popular-202612-fixtures")]
+            DiscardMatchingCardInsteadV1 {
+                original_hand,
+                eligible,
+                selected,
+                ..
+            } => {
+                self.bs(original_hand)
+                    || self.bs(eligible)
+                    || selected.as_ref().is_some_and(|b| self.b(b))
+            }
             BeginSearchLibraryToBattlefieldTapped {
                 expected_remaining_frames,
                 ..
@@ -1002,6 +1015,12 @@ impl Scan<'_> {
                 ..
             }
             | DiscardBasicLandInstead {
+                original_hand,
+                eligible,
+                ..
+            } => self.bs(original_hand) || self.bs(eligible),
+            #[cfg(feature = "popular-202612-fixtures")]
+            DiscardMatchingCardInsteadV1 {
                 original_hand,
                 eligible,
                 ..

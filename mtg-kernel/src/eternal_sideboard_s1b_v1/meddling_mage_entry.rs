@@ -2164,6 +2164,16 @@ fn effect_resolution_discard_cap(
                 (0, false)
             }
         }
+        #[cfg(feature = "popular-202612-fixtures")]
+        EffectOp::DiscardMatchingCardOrCardsV1 {
+            player, otherwise, ..
+        } => {
+            if player_ref_can_match(*player, caster, target_player) {
+                ((*otherwise as usize).max(1), false)
+            } else {
+                (0, false)
+            }
+        }
         EffectOp::Sequence(ops) => {
             let mut saw_draw = false;
             let mut total: usize = 0;
@@ -2260,6 +2270,12 @@ pub(crate) fn mandatory_effect_discards_for(
         EffectOp::DiscardBasicLandOrCards {
             player: PlayerRef::Controller,
             otherwise,
+        } if source_controller == target_player => (*otherwise as usize).min(1),
+        #[cfg(feature = "popular-202612-fixtures")]
+        EffectOp::DiscardMatchingCardOrCardsV1 {
+            player: PlayerRef::Controller,
+            otherwise,
+            ..
         } if source_controller == target_player => (*otherwise as usize).min(1),
         EffectOp::Sequence(ops) => ops.iter().fold(0usize, |acc, step| {
             acc.saturating_add(mandatory_effect_discards_for(

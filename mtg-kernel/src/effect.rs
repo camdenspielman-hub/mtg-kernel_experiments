@@ -1193,6 +1193,17 @@ pub enum LibraryCardFilter {
     /// (Spellseeker: "mana value 2 or less"). Appended for Vintage Cube wave
     /// C3b.
     InstantOrSorceryManaValueAtMostV1(u16),
+    /// A basic land card with this effective subtype, or a creature card
+    /// whose printed mana value does not exceed the bound (Starfield
+    /// Shepherd: "a basic Plains card or a creature card with mana value 1
+    /// or less"). Appended for December lane w13.
+    #[cfg(feature = "popular-202612-fixtures")]
+    BasicLandSubtypeOrCreatureManaValueAtMostV1(Subtype, u16),
+    /// An instant or sorcery card, or a creature card with flying (Steamcore
+    /// Scholar: "unless you discard an instant or sorcery card or a creature
+    /// card with flying"). Appended for December lane w13.
+    #[cfg(feature = "popular-202612-fixtures")]
+    InstantSorceryOrFlyingCreatureCardV1,
 }
 
 impl LibraryCardFilter {
@@ -2872,6 +2883,20 @@ pub enum EffectOp {
     /// hideaway card is offered like `PlayHideawayIfThreeDistinctPowers`'s,
     /// with this condition read at resolution (eternal catalog wave C2b).
     PlayHideawayIfLibraryTwentyOrFewerV1,
+    /// "Discard `otherwise` cards unless you discard <a card matching
+    /// `filter`>": `DiscardBasicLandOrCards` with a card filter (Steamcore
+    /// Scholar's "an instant or sorcery card or a creature card with
+    /// flying"; "a creature card" is `LibraryCardFilter::CardWithTypeV1`).
+    /// The player privately chooses zero or one matching card from their
+    /// exact hand and discards it; declining, or having none, falls through
+    /// to an ordinary `DiscardCards`. Like `DiscardCards`, it must be the
+    /// terminal effect leaf. Appended for December lane w13.
+    #[cfg(feature = "popular-202612-fixtures")]
+    DiscardMatchingCardOrCardsV1 {
+        player: PlayerRef,
+        filter: LibraryCardFilter,
+        otherwise: u8,
+    },
 }
 
 /// How many cards a pick-from-top effect looks at.
@@ -3391,6 +3416,20 @@ pub enum EffectFrame {
         drawn: EffectObjectBinding,
         remaining: u32,
     },
+    /// Commits `EffectOp::DiscardMatchingCardOrCardsV1`'s zero-or-one
+    /// matching discard from the exact hand, or its fallback discard when
+    /// none was chosen. Appended for December lane w13.
+    #[cfg(feature = "popular-202612-fixtures")]
+    DiscardMatchingCardInsteadV1 {
+        player: PlayerId,
+        filter: LibraryCardFilter,
+        original_hand: Vec<EffectObjectBinding>,
+        eligible: Vec<EffectObjectBinding>,
+        otherwise: u8,
+        selected: Option<EffectObjectBinding>,
+        path: Vec<u16>,
+        canonical_path: Vec<u16>,
+    },
 }
 
 /// Completed private scry stages. A subset is canonicalized into original
@@ -3781,6 +3820,18 @@ pub enum EffectTargetSelectionPurpose {
     },
     ChandraExileV74 {
         capture: u64,
+    },
+    /// Private zero-or-one hand card matching `filter` to discard instead of
+    /// `otherwise` cards (`EffectOp::DiscardMatchingCardOrCardsV1`). The
+    /// complete hand binds membership. Appended for December lane w13.
+    #[cfg(feature = "popular-202612-fixtures")]
+    DiscardMatchingCardInsteadV1 {
+        player: PlayerId,
+        filter: LibraryCardFilter,
+        original_hand: Vec<EffectObjectBinding>,
+        eligible: Vec<EffectObjectBinding>,
+        otherwise: u8,
+        canonical_path: Vec<u16>,
     },
 }
 
@@ -4499,6 +4550,8 @@ pub fn contains_player_choice(op: &EffectOp) -> bool {
         | EffectOp::LookAtTopMayRevealThen { .. }
         | EffectOp::LookTopMayKeepOneRestGraveyard { .. }
         | EffectOp::Surveil { .. } => true,
+        #[cfg(feature = "popular-202612-fixtures")]
+        EffectOp::DiscardMatchingCardOrCardsV1 { .. } => true,
         EffectOp::StandardV1(op) => op.contains_player_choice(),
         _ => false,
     }
@@ -6956,6 +7009,31 @@ fn complete_resumable_target_selection(
                 .frames
                 .push(EffectFrame::DiscardBasicLandInstead {
                     player,
+                    original_hand,
+                    eligible,
+                    otherwise,
+                    selected: objects.pop(),
+                    path: canonical_path.clone(),
+                    canonical_path,
+                });
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        EffectTargetSelectionPurpose::DiscardMatchingCardInsteadV1 {
+            player,
+            filter,
+            original_hand,
+            eligible,
+            otherwise,
+            canonical_path,
+        } => {
+            if path != canonical_path || objects.len() > 1 {
+                return Err("matching-card discard prompt changed path or cardinality".to_string());
+            }
+            continuation
+                .frames
+                .push(EffectFrame::DiscardMatchingCardInsteadV1 {
+                    player,
+                    filter,
                     original_hand,
                     eligible,
                     otherwise,
@@ -12815,6 +12893,44 @@ fn validate_pending_effect_choice_inner(state: &GameState) -> Result<(), String>
                         return Err("basic-land discard legal targets changed".to_string());
                     }
                 }
+                #[cfg(feature = "popular-202612-fixtures")]
+                EffectTargetSelectionPurpose::DiscardMatchingCardInsteadV1 {
+                    player: hand_player,
+                    filter,
+                    original_hand,
+                    eligible,
+                    otherwise: _,
+                    canonical_path,
+                } => {
+                    if chooser != hand_player
+                        || path != canonical_path
+                        || *min_targets != 0
+                        || *max_targets != 1
+                        || *ordered
+                        || !selected.is_empty()
+                    {
+                        return Err(
+                            "matching-card discard prompt has a noncanonical shape".to_string()
+                        );
+                    }
+                    validate_bound_hand_exact(state, *hand_player, original_hand)?;
+                    let recomputed = matching_hand_cards(state, original_hand, *filter)?;
+                    if eligible != &recomputed || eligible.is_empty() {
+                        return Err("matching-card discard candidates changed".to_string());
+                    }
+                    let actual = legal
+                        .iter()
+                        .map(|candidate| {
+                            candidate.expected_object.ok_or_else(|| {
+                                "matching-card discard target lacks an object-incarnation binding"
+                                    .to_string()
+                            })
+                        })
+                        .collect::<Result<Vec<_>, String>>()?;
+                    if actual != *eligible {
+                        return Err("matching-card discard legal targets changed".to_string());
+                    }
+                }
                 EffectTargetSelectionPurpose::SearchLibraryToHandMany {
                     player: library_player,
                     filter,
@@ -15990,6 +16106,39 @@ fn drive_resumable_in_departure_scope_v1(
                         }
                     }
                 }
+                #[cfg(feature = "popular-202612-fixtures")]
+                EffectFrame::DiscardMatchingCardInsteadV1 {
+                    player,
+                    filter,
+                    original_hand,
+                    eligible,
+                    otherwise,
+                    selected,
+                    path,
+                    canonical_path,
+                } => {
+                    if path != canonical_path {
+                        return Err("matching-card discard frame path changed".into());
+                    }
+                    validate_bound_hand_exact(state, player, &original_hand)?;
+                    if eligible != matching_hand_cards(state, &original_hand, filter)?
+                        || selected.is_some_and(|binding| !eligible.contains(&binding))
+                    {
+                        return Err("matching-card discard binding changed".into());
+                    }
+                    match selected {
+                        // A discard: madness and discard observers apply.
+                        Some(binding) => crate::engine::commit_discarded_card(state, binding.object),
+                        None => {
+                            if !continuation.frames.is_empty() {
+                                return Err(
+                                    "a resumable discard must be the terminal effect leaf".into()
+                                );
+                            }
+                            execute_fallback_discard(&continuation, state, player, otherwise);
+                        }
+                    }
+                }
                 EffectFrame::SearchLibraryCardsToDestination {
                     player,
                     filter,
@@ -17988,6 +18137,55 @@ fn drive_resumable_in_departure_scope_v1(
                         ordered: false,
                         purpose: EffectTargetSelectionPurpose::DiscardBasicLandInstead {
                             player,
+                            original_hand,
+                            eligible,
+                            otherwise,
+                            canonical_path: path,
+                        },
+                    });
+                    state.engine.pending_effect = Some(continuation);
+                    return Ok(ResumableProgress::Suspended);
+                }
+            }
+            #[cfg(feature = "popular-202612-fixtures")]
+            EffectOp::DiscardMatchingCardOrCardsV1 {
+                player,
+                filter,
+                otherwise,
+            } => {
+                if !continuation.frames.is_empty() {
+                    return Err("a resumable discard must be the terminal effect leaf".into());
+                }
+                let player = continuation.ctx.resolve_player(player, state);
+                if crate::eternal_cube_c9c_v1::opponent_effect_cant_cause_discard_or_sacrifice(
+                    state,
+                    continuation.ctx.controller,
+                    player,
+                ) {
+                    continue;
+                }
+                let original_hand = bind_hand(state, player);
+                let eligible = matching_hand_cards(state, &original_hand, filter)?;
+                if eligible.is_empty() {
+                    execute_fallback_discard(&continuation, state, player, otherwise);
+                } else {
+                    continuation.choice = Some(PendingEffectChoice::SelectTargets {
+                        player,
+                        path: path.clone(),
+                        selected: Vec::new(),
+                        legal: eligible
+                            .iter()
+                            .map(|binding| EffectTargetCandidate {
+                                target: Target::Object(binding.object),
+                                expected_object: Some(*binding),
+                            })
+                            .collect(),
+                        min_targets: 0,
+                        max_targets: 1,
+                        ordered: false,
+                        purpose: EffectTargetSelectionPurpose::DiscardMatchingCardInsteadV1 {
+                            player,
+                            filter,
                             original_hand,
                             eligible,
                             otherwise,
@@ -21313,6 +21511,19 @@ fn library_filter_matches(
             (def.has_type(CardType::Instant) || def.has_type(CardType::Sorcery))
                 && def.mana_value <= maximum
         }
+        #[cfg(feature = "popular-202612-fixtures")]
+        LibraryCardFilter::BasicLandSubtypeOrCreatureManaValueAtMostV1(subtype, maximum) => {
+            (def.has_type(CardType::Land)
+                && def.supertypes.contains(&crate::card_def::Supertype::Basic)
+                && subtype.is_in_subtype_ids(subtype_ids))
+                || (is_creature && def.mana_value <= maximum)
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        LibraryCardFilter::InstantSorceryOrFlyingCreatureCardV1 => {
+            def.has_type(CardType::Instant)
+                || def.has_type(CardType::Sorcery)
+                || (is_creature && def.keywords.has(crate::card_def::Keywords::FLYING))
+        }
     })
 }
 
@@ -21375,6 +21586,22 @@ fn library_filter_fingerprint(filter: LibraryCardFilter) -> u64 {
         LibraryCardFilter::GreenCreatureV1 => fnv1a_u64(0xcbf2_9ce4_8422_2325, 66),
         LibraryCardFilter::InstantOrSorceryManaValueAtMostV1(maximum) => {
             fnv1a_u64(fnv1a_u64(0xcbf2_9ce4_8422_2325, 67), u64::from(maximum))
+        }
+        // Tag 1301: December lane w13's own range, clear of the shared
+        // sequence other lanes append to.
+        #[cfg(feature = "popular-202612-fixtures")]
+        LibraryCardFilter::BasicLandSubtypeOrCreatureManaValueAtMostV1(subtype, maximum) => {
+            fnv1a_u64(
+                fnv1a_u64(
+                    fnv1a_u64(0xcbf2_9ce4_8422_2325, 1301),
+                    u64::from(subtype.stable_id()),
+                ),
+                u64::from(maximum),
+            )
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        LibraryCardFilter::InstantSorceryOrFlyingCreatureCardV1 => {
+            fnv1a_u64(0xcbf2_9ce4_8422_2325, 1302)
         }
     }
 }
@@ -22227,6 +22454,24 @@ fn basic_land_hand_cards(
                 .supertypes
                 .contains(&crate::card_def::Supertype::Basic)
         {
+            eligible.push(binding);
+        }
+    }
+    Ok(eligible)
+}
+
+/// Cards of an exact bound hand matching `filter`, in hand order
+/// (`EffectOp::DiscardMatchingCardOrCardsV1`). Each card is read as it is in
+/// hand, by the filter's library-card characteristics.
+#[cfg(feature = "popular-202612-fixtures")]
+fn matching_hand_cards(
+    state: &GameState,
+    original_hand: &[EffectObjectBinding],
+    filter: LibraryCardFilter,
+) -> Result<Vec<EffectObjectBinding>, String> {
+    let mut eligible = Vec::new();
+    for &binding in original_hand {
+        if library_filter_matches(state, binding, filter)? {
             eligible.push(binding);
         }
     }
@@ -27467,6 +27712,10 @@ fn execute_in_departure_scope_v1(
         }
         EffectOp::PreventDamageFromChosenColorUntilEndOfTurn { .. } => {
             panic!("color-choice effects must use the resumable interpreter")
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        EffectOp::DiscardMatchingCardOrCardsV1 { .. } => {
+            panic!("choice-bearing effects must use the resumable interpreter")
         }
     }
     Ok(())

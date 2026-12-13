@@ -205,6 +205,8 @@ pub(crate) fn effect_op(op: &EffectOp, env: &Env, out: &mut Collector) {
         | EffectOp::AddManaDynamic { .. }
         | EffectOp::CreateToken { .. }
         | EffectOp::MayPayCostThen { .. } => effect_a::effect_op(op, env, out),
+        #[cfg(feature = "popular-202612-fixtures")]
+        EffectOp::DiscardMatchingCardOrCardsV1 { .. } => effect_a::effect_op(op, env, out),
         EffectOp::DamageOpponentAndTheirCreatures { .. }
         | EffectOp::PumpControlled { .. }
         | EffectOp::ImpulseDraw { .. }
