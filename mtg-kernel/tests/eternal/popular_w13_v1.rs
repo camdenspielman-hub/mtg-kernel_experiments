@@ -2235,3 +2235,194 @@ fn steamcore_scholar_and_the_naked_time_play_through_the_public_session() {
         "Scholar choices {scholar_actions}, Saga choices {saga_actions}"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Interactions: simultaneous entry, competing "dies" replacements, Daydream
+// on a warped permanent, and the public session
+// ---------------------------------------------------------------------------
+
+/// CR 603.6a: a flier entering together with Momo is checked against Momo's
+/// "whenever another creature you control with flying enters".
+#[test]
+fn momo_triggers_for_a_flier_entering_together_with_it() {
+    let mut state = islands();
+    let momo = put(&mut state, P0, MOMO, Zone::Hand);
+    let flier = put(&mut state, P0, MASTERMIND, Zone::Hand);
+    event::propose_and_commit_batch(
+        &mut state,
+        vec![
+            ProposedEvent::zone_change(momo, Zone::Battlefield),
+            ProposedEvent::zone_change(flier, Zone::Battlefield),
+        ],
+    );
+    settled(&mut state);
+    assert_eq!(zone(&state, momo), Zone::Battlefield);
+    assert_eq!(zone(&state, flier), Zone::Battlefield);
+    assert_eq!(power_toughness(&state, momo), (2, 2));
+}
+
+/// CR 616.1: Torch the Tower's exile and an opposing Head of the Hunt's
+/// exile-and-Wolf both apply to the same death; the dying creature's
+/// controller chooses which one applies.
+#[test]
+fn torch_the_tower_and_head_of_the_hunt_let_the_dying_creatures_controller_choose() {
+    for choose_head in [false, true] {
+        let mut state = mountains();
+        put(&mut state, P0, "Head of the Hunt", Zone::Battlefield);
+        let elves = put(&mut state, P1, "Llanowar Elves", Zone::Battlefield);
+        let torch = put(&mut state, P0, TORCH, Zone::Hand);
+        pool(&mut state, P0, &[R], 0);
+        cast_torch(&mut state, torch, Target::Object(elves), None);
+        match settle(&mut state) {
+            Some(Decision::ChooseEffectOption {
+                player,
+                source,
+                option_count: 2,
+            }) => {
+                assert_eq!((player, source), (P1, elves));
+                act(
+                    &mut state,
+                    Action::ChooseEffectOption(u16::from(choose_head)),
+                );
+            }
+            other => panic!("expected P1's replacement choice, got {other:?}"),
+        }
+        settled(&mut state);
+        assert_eq!(zone(&state, elves), Zone::Exile);
+        assert_eq!(
+            battlefield_named(&state, P0, "Wolf Token").len(),
+            usize::from(choose_head)
+        );
+    }
+}
+
+/// Daydream on a warped Starfield Shepherd: the returned card is a new
+/// object that was not cast for its warp cost, so it is not exiled at the
+/// next end step; it enters with the counter and searches again.
+#[test]
+fn daydream_on_a_warped_starfield_shepherd_keeps_it() {
+    let mut state = plains();
+    let shepherd = put(&mut state, P0, SHEPHERD, Zone::Hand);
+    pool(&mut state, P0, &[W], 1);
+    cast_untargeted(&mut state, shepherd);
+    settled_choosing_nothing(&mut state);
+    assert!(state.objects.get(shepherd).v4.warped_v1);
+    let daydream = put(&mut state, P0, DAYDREAM, Zone::Hand);
+    pool(&mut state, P0, &[W], 0);
+    cast(&mut state, daydream, Target::Object(shepherd));
+    settled_choosing_nothing(&mut state);
+    assert_eq!(zone(&state, shepherd), Zone::Battlefield);
+    assert!(!state.objects.get(shepherd).v4.warped_v1);
+    assert_eq!(plus_one_counters(&state, shepherd), 1);
+    to_opponents_main_phase(&mut state);
+    assert_eq!(zone(&state, shepherd), Zone::Battlefield);
+}
+
+/// Momo, Nurturing Pixie, Springleaf Drum, Daydream, Torch the Tower,
+/// Starfield Shepherd and Gleaming Bastion through the schema-5 public
+/// session with a partly random policy: no step is refused and each game
+/// ends naturally.
+#[test]
+fn momo_pixie_drum_daydream_torch_shepherd_and_bastion_play_through_the_public_session() {
+    use mtg_kernel::limited_session_v1::{CustomCardCountV1, CustomDeckV1, LimitedJsonlServerV1};
+    use serde_json::{json, Value};
+
+    let deck = CustomDeckV1 {
+        cards: [
+            (MOMO, 4),
+            (PIXIE, 4),
+            (DRUM, 4),
+            (DAYDREAM, 4),
+            (TORCH, 4),
+            (SHEPHERD, 4),
+            (BASTION, 4),
+            (MASTERMIND, 4),
+            ("Plains", 14),
+            ("Mountain", 14),
+        ]
+        .into_iter()
+        .map(|(name, count)| CustomCardCountV1 {
+            name: name.into(),
+            count,
+        })
+        .collect(),
+        companion: None,
+    };
+    let rank = |action: &Value| -> u8 {
+        let semantic = &action["semantic"];
+        match semantic["action_kind"].as_str().unwrap() {
+            "play_land" => 0,
+            "cast_spell" => 1,
+            "choose_attacker_inclusion" | "choose_blocker_inclusion"
+                if semantic["include"] == true =>
+            {
+                2
+            }
+            "pass" => 10,
+            "activate_mana_ability" | "activate_ability" => 11,
+            _ => 5,
+        }
+    };
+    let lane: Vec<u64> = [MOMO, PIXIE, DRUM, DAYDREAM, TORCH, SHEPHERD, BASTION]
+        .iter()
+        .map(|name| u64::from(id(name)))
+        .collect();
+    let mut seen = vec![0usize; lane.len()];
+    for seed in [0x5131_0001_u64, 0x5131_0002, 0x5131_0003, 0x5131_0004] {
+        let mut server = LimitedJsonlServerV1::new_with_public_shroud_v1();
+        let mut request = json!({"schema_version":5,"request_type":"reset","request_id":"reset",
+            "decks":[deck.clone(), deck.clone()],"episode_id":seed,"env_seed":seed,
+            "max_physical_decisions":65536,"max_policy_steps":65536})
+        .to_string();
+        let mut random = seed;
+        let mut finished = false;
+        for index in 0..65536 {
+            let reply: Value = serde_json::from_str(&server.handle_line(&request)).unwrap();
+            assert_ne!(
+                reply["response_type"], "error",
+                "seed={seed} step={index}: {reply}"
+            );
+            if reply["response_type"] == "terminal" {
+                assert_eq!(
+                    reply["terminal"]["terminal_code"], "natural_game_over",
+                    "seed={seed}: {reply}"
+                );
+                finished = true;
+                break;
+            }
+            let decision = &reply["decision"];
+            let actions = decision["legal_actions"].as_array().unwrap();
+            random = random
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let roll = random >> 33;
+            let action = if roll % 3 == 0 {
+                // Sometimes any legal action: mana abilities, declines,
+                // bargains and odd targets.
+                actions[((roll / 3) % actions.len() as u64) as usize].clone()
+            } else {
+                let best = actions.iter().map(rank).min().unwrap();
+                let tied: Vec<&Value> = actions.iter().filter(|a| rank(a) == best).collect();
+                tied[((roll / 3) % tied.len() as u64) as usize].clone()
+            };
+            let semantic = &action["semantic"];
+            if let Some(source) = semantic["source"]["card_db_id"].as_u64() {
+                if let Some(slot) = lane.iter().position(|&card| card == source) {
+                    seen[slot] += 1;
+                }
+            }
+            request = json!({"schema_version":5,"request_type":"step",
+                "request_id":format!("step-{index}"),"episode_id":decision["episode_id"],
+                "expected_step":decision["step"],"selected_index":action["selected_index"],
+                "selected_action_id":action["stable_id"]})
+            .to_string();
+        }
+        assert!(finished, "seed={seed} did not reach a natural end");
+    }
+    // Every one of the seven cards sourced at least one step: a cast, a
+    // mana or other ability, a bargain, flashback, warp or trigger target.
+    assert!(
+        seen.iter().all(|&count| count > 0),
+        "lane actions by card {seen:?}"
+    );
+}

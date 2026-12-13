@@ -29,7 +29,11 @@
 //!   dying for the rest of that turn (`replace_zone_change`, applied with the
 //!   other "dies" replacements). The record names the exact battlefield
 //!   incarnation, ends before the turn's cleanup step (514.2) and is cleared
-//!   as the next turn begins.
+//!   as the next turn begins. When another "dies" replacement also applies,
+//!   such as an opposing Head of the Hunt's exile-and-Wolf, the dying
+//!   permanent's controller chooses which one applies (616.1): the December
+//!   graveyard-replacement menu (`event::popular_exile_v1`) computes its plain
+//!   "Exile" outcome through the e5a hook that runs this record.
 //! - Momo, Friendly Flier: flying. Its static ability reduces the generic
 //!   cost of the first non-Lemur creature spell with flying its controller
 //!   casts during each of their turns by {1} (`spell_cost_reduction`, read
