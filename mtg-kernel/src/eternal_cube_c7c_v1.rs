@@ -652,9 +652,12 @@ pub(crate) fn trigger_matches(
 
 // ---- Engine hooks -------------------------------------------------------------------
 
-/// Records per-color mana spent to cast Vibrance or Wistfulness (or the
-/// December catalog's Deceit, lane w16) on the stack. In the December
-/// catalog it also records it for a spell that may enter as a copy.
+/// Records per-color mana spent to cast Vibrance or Wistfulness (or, in
+/// builds with `popular-202612-fixtures`, Deceit, lane w16) on the stack.
+/// Those builds also record it for a spell that may enter as a copy, in
+/// every catalog they contain, the Vintage Cube included. Builds without
+/// that feature record it for no copy, so there a copy of Vibrance or
+/// Wistfulness misses their color-spent triggers.
 pub(crate) fn note_mana_by_color(state: &mut GameState, spell: ObjectId, counts: [u8; 6]) {
     let name = definition_name(state, spell);
     if !(matches!(name, Some(VIBRANCE | WISTFULNESS))

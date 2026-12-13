@@ -41,6 +41,16 @@
 //! those spells too (`may_enter_as_copy`). The copy was not evoked, so it is
 //! not sacrificed.
 //!
+//! Which colors a cast spends is the payer's choice (601.2h). The automatic
+//! payment taps for each pip the first source in battlefield order that can
+//! pay it, and pays generic mana with each source's first color, so from
+//! the deck's U/B dual lands it often spent one black (or {U}{B} on an
+//! evoke). With no mana floating, the payment for Deceit, and for Superior
+//! Spider-Man while a Deceit card is in a graveyard, first tries a payment
+//! that spends {U}{U}{B}{B}, then {U}{U}, then {B}{B}
+//! (`deceit_color_payments`, used by `spell_costs_v1`), and otherwise pays
+//! as before. A player who floats mana first chooses the colors themselves.
+//!
 //! Uldaros Theorix's entry trigger is The One Ring's "if you cast it"
 //! condition (`EternalTriggerV1::EntersAfterCastV1`: it entered from the
 //! stack as a cast permanent spell, not a spell copy). Its targets are
@@ -74,7 +84,7 @@ use crate::eternal_cube_c7c_v1::C7cTriggerV1;
 use crate::eternal_vintage_e7b_v1::E7bTriggerV1;
 use crate::event::{self, ProposedEvent};
 use crate::ids::{ObjectId, PlayerId};
-use crate::mana::ManaColor;
+use crate::mana::{ManaColor, Pip};
 use crate::standard_cards_v1::{StandardOpV1, StandardTargetV1, StandardTriggerV1};
 use crate::state::{GameObject, GameState, ObjectStateV4, Target, Zone};
 use crate::trigger::{TriggerCondition, TriggeredAbilityDef};
@@ -269,6 +279,85 @@ pub fn deceit_discard() -> EffectOp {
 /// Evoke's sacrifice of the evoked permanent.
 pub fn evoke_sacrifice() -> EffectOp {
     EffectOp::StandardV1(StandardOpV1::EternalV1(EternalOpV1::SacrificeSourceV1))
+}
+
+/// Whether the automatic payment for a spell named `name` tries Deceit's
+/// colors first (`deceit_color_payments`): Deceit itself, and Superior
+/// Spider-Man while a Deceit card is in a graveyard, since it may enter as a
+/// copy of that card. Only with no mana floating: floating mana is how a
+/// player chooses the colors themselves, and the ordinary payment spends it
+/// first.
+pub(crate) fn prefers_deceit_colors(name: &str, player: PlayerId, state: &GameState) -> bool {
+    let may_spend = name == DECEIT
+        || name == crate::eternal_cube_c8b_v1::SUPERIOR_SPIDER_MAN
+            && state.players.iter().any(|seat| {
+                seat.graveyard.iter().any(|&card| {
+                    CARD_DEFS[usize::from(state.objects.get(card).card_def)].name == DECEIT
+                })
+            });
+    let seat = &state.players[player.index()];
+    may_spend
+        && seat.mana_pool.iter().all(|&amount| amount == 0)
+        && seat.restricted_mana_pool.0.is_empty()
+}
+
+/// The costs to try paying first, in order, for a spell that prefers
+/// Deceit's colors: `pips` and `generic` rewritten so that any payment of
+/// them spends {U}{U}{B}{B} (both of Deceit's triggers), then {U}{U}, then
+/// {B}{B}. Hybrid {U/B} pips become blue or black first, then generic mana
+/// becomes blue or black pips, so a payment of a rewritten cost also pays
+/// the printed one (generic mana may be paid with mana of any type). A cost
+/// that cannot spend the colors, or already must, is left out. The solver
+/// pays each pip with the first source in battlefield order that can, and
+/// generic mana with each source's first color, so from U/B dual lands the
+/// printed cost alone often spends one black (or {U}{B} on an evoke).
+pub(crate) fn deceit_color_payments(pips: &[Pip], generic: u32) -> Vec<(Vec<Pip>, u32)> {
+    [(2, 2), (2, 0), (0, 2)]
+        .into_iter()
+        .filter_map(|(blue, black)| spending_at_least(pips, generic, blue, black))
+        .collect()
+}
+
+/// `pips` and `generic` rewritten to spend at least `blue` {U} and `black`
+/// {B}, or `None` when the cost cannot, or needs no rewrite to.
+fn spending_at_least(
+    pips: &[Pip],
+    generic: u32,
+    blue: usize,
+    black: usize,
+) -> Option<(Vec<Pip>, u32)> {
+    let mut pips = pips.to_vec();
+    let mut needed = [(ManaColor::U, blue), (ManaColor::B, black)];
+    for (color, count) in &mut needed {
+        let printed = pips
+            .iter()
+            .filter(|&&pip| pip == Pip::Colored(*color))
+            .count();
+        *count = count.saturating_sub(printed);
+    }
+    let mut rewritten = false;
+    for pip in &mut pips {
+        let Pip::Hybrid(first, second) = *pip else {
+            continue;
+        };
+        if let Some((color, count)) = needed
+            .iter_mut()
+            .find(|(color, count)| *count > 0 && (first == *color || second == *color))
+        {
+            *pip = Pip::Colored(*color);
+            *count -= 1;
+            rewritten = true;
+        }
+    }
+    let from_generic = needed.iter().map(|&(_, count)| count).sum::<usize>();
+    let generic = generic.checked_sub(u32::try_from(from_generic).ok()?)?;
+    if !rewritten && from_generic == 0 {
+        return None;
+    }
+    for (color, count) in needed {
+        pips.extend(std::iter::repeat_n(Pip::Colored(color), count));
+    }
+    Some((pips, generic))
 }
 
 // ---- Theorix Charm ---------------------------------------------------------------

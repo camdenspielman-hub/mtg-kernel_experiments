@@ -2576,3 +2576,211 @@ fn spider_man_copying_enduring_curiosity_returns_as_a_noncreature_enchantment() 
         CardType::Enchantment
     ));
 }
+
+// ---- Paying Deceit's colors from dual lands ------------------------------------------
+
+/// Superior Spider-Man paid from basics and then Watery Graves. Its pips tap
+/// the Island and the Swamp; paying the generic mana with each Grave's first
+/// color would spend {U}{U}{U}{B} and miss the discard. It spends
+/// {U}{U}{B}{B}.
+#[test]
+fn spider_man_copying_deceit_paid_from_basics_and_watery_graves_gets_both_triggers() {
+    let (state, board, spider, deceit, run) =
+        spider_man_copies_deceit(P0, &["Island", "Swamp", "Watery Grave", "Watery Grave"]);
+    mind_swapped(&state, spider, deceit);
+    both_deceit_triggers(&state, &board, spider, &run);
+}
+
+#[test]
+fn spider_man_copying_deceit_paid_from_four_watery_graves_gets_both_triggers() {
+    let (state, board, spider, deceit, run) = spider_man_copies_deceit(P1, &["Watery Grave"; 4]);
+    mind_swapped(&state, spider, deceit);
+    both_deceit_triggers(&state, &board, spider, &run);
+}
+
+/// With no Deceit card in a graveyard, Superior Spider-Man pays as before:
+/// its pips tap the first Island and the Swamp, its generic mana the other
+/// Islands, and the Watery Grave stays untapped.
+#[test]
+fn spider_man_without_a_deceit_card_in_a_graveyard_pays_as_before() {
+    let mut state = plains();
+    let paid = lands(&mut state, &["Island", "Island", "Island", "Swamp"]);
+    let grave = put(&mut state, P0, "Watery Grave", Zone::Battlefield);
+    let spider = put(&mut state, P0, SPIDER_MAN, Zone::Hand);
+    cast(&mut state, spider);
+    settled(&mut state);
+    assert_eq!(zone(&state, spider), Zone::Battlefield);
+    paid_with(&state, &paid);
+    assert!(!state.objects.get(grave).tapped);
+}
+
+/// The deck's line: Deceit evoked from two Watery Graves spends {U}{U},
+/// returns a permanent and is sacrificed. Superior Spider-Man, paid from a
+/// Swamp, an Island and two more Graves, then enters as a copy of it from
+/// the graveyard and gets both triggers.
+#[test]
+fn spider_man_copying_an_evoked_deceit_gets_both_triggers() {
+    let mut state = plains();
+    let board = copy_board(&mut state);
+    let first = lands(&mut state, &["Watery Grave", "Watery Grave"]);
+    let (deceit, _) = cast_deceit(&mut state, &[], 0, true);
+    let evoked = run_deceit(
+        &mut state,
+        deceit,
+        DeceitPlan {
+            bounce: Some(board.endurance),
+            ..Default::default()
+        },
+    );
+    paid_with(&state, &first);
+    assert!(evoked.ordered, "the bounce and the evoke sacrifice");
+    assert!(
+        evoked.bounce.is_some() && evoked.opponent.is_none(),
+        "{evoked:?}"
+    );
+    assert!(state.players[1].hand.contains(&board.endurance));
+    assert_eq!(zone(&state, deceit), Zone::Graveyard, "evoked");
+    let second = lands(
+        &mut state,
+        &["Swamp", "Watery Grave", "Island", "Watery Grave"],
+    );
+    let stone = put(&mut state, P1, STONE, Zone::Battlefield);
+    let spider = put(&mut state, P0, SPIDER_MAN, Zone::Hand);
+    cast(&mut state, spider);
+    answer_mind_swap(&mut state, spider, deceit);
+    let run = run_deceit(
+        &mut state,
+        spider,
+        DeceitPlan {
+            bounce: Some(stone),
+            discard: Some(board.inspector),
+            ..Default::default()
+        },
+    );
+    paid_with(&state, &second);
+    assert!(run.bounce.is_some(), "{{U}}{{U}} was spent: {run:?}");
+    assert_eq!(
+        run.opponent,
+        Some(vec![Target::Player(P1)]),
+        "{{B}}{{B}} was spent: {run:?}"
+    );
+    mind_swapped(&state, spider, deceit);
+    assert!(state.players[1].hand.contains(&stone));
+    assert!(state.players[1].graveyard.contains(&board.inspector));
+}
+
+/// Control: Deceit hard-cast from an Island, a Swamp and four Watery Graves
+/// spends {U}{U}{B}{B} among its mana and gets both triggers.
+#[test]
+fn copy_control_deceit_hard_cast_from_basics_and_watery_graves_gets_both_triggers() {
+    let mut state = plains();
+    let board = copy_board(&mut state);
+    let paid = lands(
+        &mut state,
+        &[
+            "Island",
+            "Swamp",
+            "Watery Grave",
+            "Watery Grave",
+            "Watery Grave",
+            "Watery Grave",
+        ],
+    );
+    let (deceit, offered) = cast_deceit(&mut state, &[], 0, false);
+    assert!(offered);
+    let run = run_deceit(
+        &mut state,
+        deceit,
+        DeceitPlan {
+            bounce: Some(board.endurance),
+            discard: Some(board.inspector),
+            ..Default::default()
+        },
+    );
+    paid_with(&state, &paid);
+    assert!(run.ordered, "both triggers, no evoke sacrifice");
+    both_deceit_triggers(&state, &board, deceit, &run);
+    assert_eq!(zone(&state, deceit), Zone::Battlefield);
+}
+
+/// Control: Deceit evoked from a Swamp and a Watery Grave. Paying each
+/// hybrid pip with the first land that can would spend {B} from the Swamp
+/// and {U} from the Grave, which fires neither trigger. {U}{U} cannot be
+/// paid, so it spends {B}{B}.
+#[test]
+fn copy_control_deceit_evoked_from_a_swamp_and_a_watery_grave_spends_two_black() {
+    let mut state = plains();
+    let board = copy_board(&mut state);
+    let paid = lands(&mut state, &["Swamp", "Watery Grave"]);
+    let (deceit, _) = cast_deceit(&mut state, &[], 0, true);
+    let run = run_deceit(
+        &mut state,
+        deceit,
+        DeceitPlan {
+            discard: Some(board.inspector),
+            ..Default::default()
+        },
+    );
+    paid_with(&state, &paid);
+    assert!(run.ordered, "the discard and the evoke sacrifice");
+    assert!(run.bounce.is_none(), "{run:?}");
+    assert_eq!(run.opponent, Some(vec![Target::Player(P1)]), "{run:?}");
+    assert!(state.players[1].graveyard.contains(&board.inspector));
+    assert_eq!(zone(&state, board.endurance), Zone::Battlefield);
+    assert_eq!(zone(&state, deceit), Zone::Graveyard);
+}
+
+/// Control: Deceit evoked from two Watery Graves spends {U}{U} by default.
+/// Its controller chooses {B}{B} instead by floating black from the Graves
+/// first: the payment spends the floating mana and leaves the Islands
+/// untapped.
+#[test]
+fn copy_control_deceit_evoked_from_watery_graves_spends_blue_unless_black_is_floated() {
+    let mut state = plains();
+    let board = copy_board(&mut state);
+    let graves = lands(&mut state, &["Watery Grave", "Watery Grave"]);
+    let (deceit, _) = cast_deceit(&mut state, &[], 0, true);
+    let run = run_deceit(
+        &mut state,
+        deceit,
+        DeceitPlan {
+            bounce: Some(board.endurance),
+            ..Default::default()
+        },
+    );
+    paid_with(&state, &graves);
+    assert!(
+        run.bounce.is_some() && run.opponent.is_none(),
+        "default {{U}}{{U}}: {run:?}"
+    );
+
+    let mut state = plains();
+    let board = copy_board(&mut state);
+    let graves = lands(&mut state, &["Watery Grave", "Watery Grave"]);
+    let islands = lands(&mut state, &["Island", "Island"]);
+    for &grave in &graves {
+        act(
+            &mut state,
+            Action::ActivateManaAbilityChoice(grave, ManaColor::B),
+        );
+    }
+    let (deceit, _) = cast_deceit(&mut state, &[], 0, true);
+    let run = run_deceit(
+        &mut state,
+        deceit,
+        DeceitPlan {
+            discard: Some(board.inspector),
+            ..Default::default()
+        },
+    );
+    assert!(
+        run.bounce.is_none() && run.opponent.is_some(),
+        "floated {{B}}{{B}}: {run:?}"
+    );
+    assert_eq!(state.players[0].mana_pool, [0; 6]);
+    for island in islands {
+        assert!(!state.objects.get(island).tapped, "{island:?}");
+    }
+    assert!(state.players[1].graveyard.contains(&board.inspector));
+    assert_eq!(zone(&state, deceit), Zone::Graveyard);
+}

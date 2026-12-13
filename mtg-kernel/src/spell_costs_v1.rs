@@ -219,6 +219,10 @@ pub(super) struct SelectedSpellManaCostsV1 {
     /// cost by generic mana equal to that creature's power. The creature is
     /// not a mana source for the payment.
     pub(super) harmonize: bool,
+    /// Lane w16: the automatic payment tries to spend Deceit's {U}{U} and
+    /// {B}{B} first (`popular_w16_v1::prefers_deceit_colors`).
+    #[cfg(feature = "popular-202612-fixtures")]
+    pub(super) deceit_colors: bool,
 }
 
 impl SelectedSpellManaCostsV1 {
@@ -777,12 +781,10 @@ impl SelectedSpellManaCostsV1 {
         } else {
             Vec::new()
         };
-        // Preserve deterministic minimum-exile, oldest-first Delve payment.
-        let max_exiled = graveyard.len().min(generic as usize);
-        for exiled in 0..=max_exiled {
-            if let Some(mana) = mana::plan_spell_mana_total_with_restrictions_with_grant_v72(
-                &pips,
-                generic - exiled as u32,
+        let solve = |pips: &[mana::Pip], generic: u32| {
+            mana::plan_spell_mana_total_with_restrictions_with_grant_v72(
+                pips,
+                generic,
                 player,
                 state,
                 self.types.contains(&CardType::Creature),
@@ -799,7 +801,26 @@ impl SelectedSpellManaCostsV1 {
                 self.types
                     .iter()
                     .any(|ty| matches!(ty, CardType::Instant | CardType::Sorcery)),
-            ) {
+            )
+        };
+        // Preserve deterministic minimum-exile, oldest-first Delve payment.
+        let max_exiled = graveyard.len().min(generic as usize);
+        for exiled in 0..=max_exiled {
+            let generic = generic - exiled as u32;
+            // Deceit, and Superior Spider-Man that may copy it: a payment
+            // spending Deceit's colors first, else the ordinary one (lane
+            // w16).
+            #[cfg(feature = "popular-202612-fixtures")]
+            let preferred = if self.deceit_colors {
+                crate::popular_w16_v1::deceit_color_payments(&pips, generic)
+                    .into_iter()
+                    .find_map(|(pips, generic)| solve(&pips, generic))
+            } else {
+                None
+            };
+            #[cfg(not(feature = "popular-202612-fixtures"))]
+            let preferred = None;
+            if let Some(mana) = preferred.or_else(|| solve(&pips, generic)) {
                 return Some(SpellManaPaymentV1 {
                     mana,
                     delve_exiled: graveyard[..exiled].to_vec(),
@@ -986,6 +1007,8 @@ fn selected_spell_mana_costs_with_escape(
             && method == CastMethodV4::Alternative
             && crate::eternal_cube_c9a_v1::is_emerge_artifact(definition.name),
         harmonize: false,
+        #[cfg(feature = "popular-202612-fixtures")]
+        deceit_colors: crate::popular_w16_v1::prefers_deceit_colors(definition.name, player, state),
     };
     match method {
         CastMethodV4::Normal => {
