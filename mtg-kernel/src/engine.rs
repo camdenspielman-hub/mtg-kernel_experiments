@@ -43313,6 +43313,10 @@ fn finalize_owned_cast_in_scope(
     }
     #[cfg(feature = "eternal-fixtures")]
     crate::eternal_cards_v1::e3::note_cast(state, stack_item_id);
+    // Momo, Friendly Flier counts the first non-Lemur creature spell with
+    // flying each player casts during their turn, Momo or not.
+    #[cfg(feature = "popular-202612-fixtures")]
+    crate::popular_w13_v1::note_cast(state, stack_item_id);
     crate::faebloom_trick_v43::publish_spell(state, stack_item_id)?;
     crate::fake_your_own_death_v50::spell_custody::publish_spell(state, stack_item_id)?;
     if crate::step_bound_v1::work_exceeded_v1(state) {

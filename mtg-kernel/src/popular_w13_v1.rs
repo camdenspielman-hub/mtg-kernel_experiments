@@ -30,18 +30,44 @@
 //!   other "dies" replacements). The record names the exact battlefield
 //!   incarnation, ends before the turn's cleanup step (514.2) and is cleared
 //!   as the next turn begins.
+//! - Momo, Friendly Flier: flying. Its static ability reduces the generic
+//!   cost of the first non-Lemur creature spell with flying its controller
+//!   casts during each of their turns by {1} (`spell_cost_reduction`, read
+//!   by every spell cost quote). Whether a spell is the first is game
+//!   history: every such spell the active player casts is recorded as the
+//!   cast completes (`note_cast`), whether or not a Momo was around, so a
+//!   flier cast before Momo entered uses up that turn's discount. Its
+//!   trigger (`TriggerV1::AnotherControlledCreatureWithFlyingEnters`)
+//!   gives Momo +1/+1 until end of turn whenever another creature its
+//!   controller controls enters with flying.
+//! - Nurturing Pixie: flying. Its entry trigger targets up to one
+//!   non-Faerie, nonland permanent its controller controls
+//!   (`TargetV1::UpToOneControlledNonFaerieNonlandPermanent`) and returns it
+//!   to its owner's hand; if that move happened, the Pixie that put the
+//!   trigger on the stack gets a +1/+1 counter if it is still on the
+//!   battlefield.
+//! - Starfield Shepherd: flying. Its entry trigger searches its
+//!   controller's library for a basic Plains card or a creature card with
+//!   mana value 1 or less, reveals it and puts it into their hand, then
+//!   shuffles (`LibraryCardFilter::BasicLandSubtypeOrCreatureManaValueAtMostV1`;
+//!   a stated quality, so the search may fail to find). Warp {1}{W} is the
+//!   shared warp alternative cost and end-step exile.
 
-use crate::card_def::{OptionalAdditionalCostDef, TargetSpec};
+use crate::card_def::{
+    AltCostCondition, CardDef, CardType, Keywords, OptionalAdditionalCostDef, Subtype, TargetSpec,
+    CARD_DEFS,
+};
 use crate::effect::{
-    EffectCond, EffectContinuation, EffectObjectBinding, EffectOp, ExecCtx, PlayerRef, TargetRef,
+    EffectCond, EffectContinuation, EffectObjectBinding, EffectOp, ExecCtx, LibraryCardFilter,
+    PlayerRef, TargetRef,
 };
 use crate::eternal_cards_v1::e3::E3ChoiceV1;
-use crate::eternal_cards_v1::EternalOpV1;
+use crate::eternal_cards_v1::{EternalOpV1, EternalTriggerV1};
 use crate::event::{self, CommittedEvent, ProposedEvent, ZoneChangeProposed};
-use crate::ids::{ObjectId, PlayerId};
-use crate::standard_cards_v1::StandardOpV1;
-use crate::state::{GameState, ObjectLinkV4, Step, Target, Zone};
-use crate::trigger::TriggeredAbilityDef;
+use crate::ids::{ObjectId, PlayerId, StackItemId};
+use crate::standard_cards_v1::{StandardOpV1, StandardTargetV1, StandardTriggerV1};
+use crate::state::{CastMethodV4, GameState, ObjectLinkV4, StackItemKind, Step, Target, Zone};
+use crate::trigger::{TriggerCondition, TriggeredAbilityDef};
 use serde::{Deserialize, Serialize};
 
 /// Effect leaves owned by this lane, carried as `EternalOpV1::PopularW13V1`.
@@ -51,12 +77,14 @@ pub enum OpV1 {
     DaydreamV1,
     /// Torch the Tower's damage and its exile-instead record.
     TorchTheTowerDamageV1,
+    /// Nurturing Pixie's return and its +1/+1 counter.
+    NurturingPixieReturnV1,
 }
 
 impl OpV1 {
     pub(crate) fn contains_player_choice(&self) -> bool {
         match self {
-            OpV1::DaydreamV1 | OpV1::TorchTheTowerDamageV1 => false,
+            OpV1::DaydreamV1 | OpV1::TorchTheTowerDamageV1 | OpV1::NurturingPixieReturnV1 => false,
         }
     }
 }
@@ -72,7 +100,7 @@ pub(crate) fn drive(
     _path: Vec<u16>,
 ) -> Result<bool, String> {
     match leaf {
-        OpV1::DaydreamV1 | OpV1::TorchTheTowerDamageV1 => {
+        OpV1::DaydreamV1 | OpV1::TorchTheTowerDamageV1 | OpV1::NurturingPixieReturnV1 => {
             let ctx = continuation.ctx.clone();
             execute(leaf, &ctx, state);
             Ok(false)
@@ -84,15 +112,193 @@ pub(crate) fn execute(leaf: &OpV1, ctx: &ExecCtx, state: &mut GameState) {
     match leaf {
         OpV1::DaydreamV1 => daydream_resolve(ctx, state),
         OpV1::TorchTheTowerDamageV1 => torch_damage(ctx, state),
+        OpV1::NurturingPixieReturnV1 => pixie_resolve(ctx, state),
     }
 }
 
-pub(crate) fn triggers_for(_name: &str) -> &'static [TriggeredAbilityDef] {
-    &[]
+// ---- Triggers --------------------------------------------------------------------------
+
+const MOMO: &str = "Momo, Friendly Flier";
+const PIXIE: &str = "Nurturing Pixie";
+const SHEPHERD: &str = "Starfield Shepherd";
+
+/// Trigger conditions owned by this lane, carried as
+/// `EternalTriggerV1::PopularW13V1`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TriggerV1 {
+    /// Momo, Friendly Flier: "Whenever another creature you control with
+    /// flying enters". The entrant's characteristics are read as it is on
+    /// the battlefield; a creature entering together with Momo counts.
+    AnotherControlledCreatureWithFlyingEnters,
 }
 
-pub(crate) fn trigger_target_spec(_name: &str, _effect: &EffectOp) -> Option<TargetSpec> {
-    None
+const fn condition(kind: TriggerV1) -> TriggerCondition {
+    TriggerCondition::StandardV1(StandardTriggerV1::EternalV1(
+        EternalTriggerV1::PopularW13V1(kind),
+    ))
+}
+
+const fn triggered(condition: TriggerCondition, effect: fn() -> EffectOp) -> TriggeredAbilityDef {
+    TriggeredAbilityDef {
+        condition,
+        home_zone: Zone::Battlefield,
+        intervening_if_kicked: false,
+        intervening_if_controls_another_source_card: false,
+        face_index: 0,
+        effect,
+    }
+}
+
+/// Momo: "Momo gets +1/+1 until end of turn." Bound to the Momo
+/// incarnation that triggered.
+fn momo_pump() -> EffectOp {
+    EffectOp::BindTemporaryBoostToTriggerSource {
+        power: 1,
+        toughness: 1,
+    }
+}
+
+/// Nurturing Pixie: "return up to one target non-Faerie, nonland permanent
+/// you control to its owner's hand. If a permanent was returned this way,
+/// put a +1/+1 counter on this creature."
+fn pixie_return() -> EffectOp {
+    op(OpV1::NurturingPixieReturnV1)
+}
+
+/// Starfield Shepherd: "search your library for a basic Plains card or a
+/// creature card with mana value 1 or less, reveal it, put it into your
+/// hand, then shuffle."
+fn shepherd_search() -> EffectOp {
+    EffectOp::SearchLibraryToHand {
+        player: PlayerRef::Controller,
+        filter: LibraryCardFilter::BasicLandSubtypeOrCreatureManaValueAtMostV1(Subtype::Plains, 1),
+    }
+}
+
+/// Warp: "Exile this creature at the beginning of the next end step."
+fn warp_exile() -> EffectOp {
+    EffectOp::BindWarpExileToTriggerSource
+}
+
+const MOMO_TRIGGERS: [TriggeredAbilityDef; 1] = [triggered(
+    condition(TriggerV1::AnotherControlledCreatureWithFlyingEnters),
+    momo_pump,
+)];
+
+const PIXIE_TRIGGERS: [TriggeredAbilityDef; 1] = [triggered(TriggerCondition::Etb, pixie_return)];
+
+const SHEPHERD_TRIGGERS: [TriggeredAbilityDef; 2] = [
+    triggered(TriggerCondition::Etb, shepherd_search),
+    triggered(TriggerCondition::BeginningEndStepAfterWarp, warp_exile),
+];
+
+pub(crate) fn triggers_for(name: &str) -> &'static [TriggeredAbilityDef] {
+    match name {
+        MOMO => &MOMO_TRIGGERS,
+        PIXIE => &PIXIE_TRIGGERS,
+        SHEPHERD => &SHEPHERD_TRIGGERS,
+        _ => &[],
+    }
+}
+
+pub(crate) fn trigger_target_spec(name: &str, effect: &EffectOp) -> Option<TargetSpec> {
+    match name {
+        PIXIE if *effect == pixie_return() => Some(PIXIE_TARGET),
+        _ => None,
+    }
+}
+
+pub(crate) fn trigger_matches(
+    condition: TriggerV1,
+    events: &[CommittedEvent],
+    index: usize,
+    source: ObjectId,
+    state: &GameState,
+) -> bool {
+    match condition {
+        TriggerV1::AnotherControlledCreatureWithFlyingEnters => {
+            let Some(entrant) = crate::trigger::battlefield_entry_object(&events[index]) else {
+                return false;
+            };
+            let (Some(momo), Some(live)) = (
+                state.objects.try_get(source),
+                state.objects.try_get(entrant),
+            ) else {
+                return false;
+            };
+            entrant != source
+                && live.controller == momo.controller
+                && crate::engine::object_has_type(state, entrant, CardType::Creature)
+                && crate::engine::has_effective_keyword(state, entrant, Keywords::FLYING)
+        }
+    }
+}
+
+// ---- Targets ---------------------------------------------------------------------------
+
+/// Target filters owned by this lane, carried as
+/// `StandardTargetV1::PopularW13V1`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TargetV1 {
+    /// Nurturing Pixie: "up to one target non-Faerie, nonland permanent you
+    /// control". Not "another": a Pixie that stopped being a Faerie could
+    /// target itself.
+    UpToOneControlledNonFaerieNonlandPermanent,
+}
+
+impl TargetV1 {
+    pub(crate) const fn spec(self) -> TargetSpec {
+        TargetSpec::StandardV1(StandardTargetV1::PopularW13V1(self))
+    }
+
+    /// How many targets this filter takes, and how many at least.
+    pub(crate) fn counts(self) -> (u8, u8) {
+        match self {
+            Self::UpToOneControlledNonFaerieNonlandPermanent => (1, 0),
+        }
+    }
+
+    pub(crate) fn zone(self) -> Zone {
+        match self {
+            Self::UpToOneControlledNonFaerieNonlandPermanent => Zone::Battlefield,
+        }
+    }
+
+    pub(crate) fn matches(self, controller: PlayerId, object: ObjectId, state: &GameState) -> bool {
+        let Some(live) = state.objects.try_get(object) else {
+            return false;
+        };
+        match self {
+            Self::UpToOneControlledNonFaerieNonlandPermanent => {
+                live.zone == Zone::Battlefield
+                    && live.controller == controller
+                    && state.players[controller.index()]
+                        .battlefield
+                        .contains(&object)
+                    && !crate::engine::object_has_type(state, object, CardType::Land)
+                    && !crate::engine::has_effective_subtype(state, object, Subtype::Faerie)
+            }
+        }
+    }
+
+    pub(crate) fn legal(
+        self,
+        controller: PlayerId,
+        prefix: &[Target],
+        state: &GameState,
+    ) -> Vec<Target> {
+        if prefix.len() >= usize::from(self.counts().0) {
+            return Vec::new();
+        }
+        state.players[controller.index()]
+            .battlefield
+            .iter()
+            .copied()
+            .filter(|&object| !prefix.contains(&Target::Object(object)))
+            .filter(|&object| self.matches(controller, object, state))
+            .map(Target::Object)
+            .collect()
+    }
 }
 
 /// E3 resolution choices owned by this lane.
@@ -142,6 +348,15 @@ impl TorchedV1 {
     }
 }
 
+/// The turn in which its active player cast a non-Lemur creature spell
+/// with flying (Momo, Friendly Flier).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FlierCastV1 {
+    pub turn: u32,
+    pub active_player: PlayerId,
+}
+
 /// Per-game state of this lane.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -153,11 +368,15 @@ pub struct StateV1 {
     /// to that one zone change (popular lane w02's Persist shape).
     #[serde(skip)]
     returning: Option<ObjectLinkV4>,
+    /// Momo, Friendly Flier: the active player has cast a non-Lemur
+    /// creature spell with flying during this turn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    flier_cast: Option<FlierCastV1>,
 }
 
 impl StateV1 {
     pub(crate) fn is_empty(&self) -> bool {
-        self.torched.is_empty() && self.returning.is_none()
+        self.torched.is_empty() && self.returning.is_none() && self.flier_cast.is_none()
     }
 }
 
@@ -175,10 +394,14 @@ fn state_mut(state: &mut GameState) -> &mut StateV1 {
         .popular_w13
 }
 
-/// Each turn begins with no Torch the Tower record: "this turn" has ended.
+/// Each turn begins with no Torch the Tower record and no spell cast for
+/// Momo's count: "this turn" and "during each of your turns" have ended.
 pub(crate) fn begin_turn(state: &mut GameState, _player: PlayerId) {
     if read_state(state).is_some_and(|lane| !lane.torched.is_empty()) {
         state_mut(state).torched.clear();
+    }
+    if read_state(state).is_some_and(|lane| lane.flier_cast.is_some()) {
+        state_mut(state).flier_cast = None;
     }
 }
 
@@ -216,6 +439,22 @@ fn legal_object_target(
 
 fn stopped(state: &GameState) -> bool {
     state.engine.halted.is_some() || crate::step_bound_v1::crossed_v1(state).is_err()
+}
+
+/// The battlefield incarnation that put the resolving ability on the stack,
+/// if it is still there ("this creature").
+fn live_ability_source(ctx: &ExecCtx, state: &GameState) -> Option<ObjectId> {
+    let live = state.objects.try_get(ctx.source)?;
+    if live.zone != Zone::Battlefield
+        || !state.players[live.controller.index()]
+            .battlefield
+            .contains(&ctx.source)
+    {
+        return None;
+    }
+    let contract = ctx.ability_source_contract?;
+    (contract.source == ctx.source && contract.zone_change_count == live.zone_change_count)
+        .then_some(ctx.source)
 }
 
 // ---- Daydream --------------------------------------------------------------------------
@@ -409,5 +648,153 @@ pub(crate) fn replace_zone_change(state: &GameState, change: &mut ZoneChangeProp
     });
     if dealt_damage {
         change.to_zone = Zone::Exile;
+    }
+}
+
+// ---- Momo, Friendly Flier ---------------------------------------------------------------
+
+/// Whether a spell cast from `def` by `method` (spell mode `mode`) is a
+/// non-Lemur creature spell with flying. An Omen, Adventure or bestowed
+/// spell is not a creature spell, and a face-down (disguised) spell has no
+/// flying and no creature types; a changeling is a Lemur.
+pub(crate) fn non_lemur_flying_creature_spell(
+    def: &CardDef,
+    method: CastMethodV4,
+    mode: u8,
+) -> bool {
+    let other_form = matches!(method, CastMethodV4::Omen | CastMethodV4::Bestow)
+        || (method == CastMethodV4::Escape
+            && mode == 1
+            && crate::engine::escape_supports_second_form_v1(def));
+    let face_down = method == CastMethodV4::Alternative
+        && def
+            .alt_cost
+            .is_some_and(|alt| alt.condition == AltCostCondition::DisguiseFromHand);
+    !other_form
+        && !face_down
+        && def.has_type(CardType::Creature)
+        && def.keywords.has(Keywords::FLYING)
+        && !def.changeling
+        && !def
+            .subtypes
+            .iter()
+            .any(|subtype| subtype.same_subtype_as(Subtype::Lemur))
+}
+
+/// Whether the active player has cast a non-Lemur creature spell with
+/// flying during this turn.
+fn flier_cast_this_turn(state: &GameState) -> bool {
+    let (turn, active_player) = state.turn_id_v1();
+    read_state(state)
+        .and_then(|lane| lane.flier_cast)
+        .is_some_and(|cast| cast.turn == turn && cast.active_player == active_player)
+}
+
+/// Momo, Friendly Flier: "The first non-Lemur creature spell with flying
+/// you cast during each of your turns costs {1} less to cast." The generic
+/// reduction for a spell `player` is casting from `definition` by `method`:
+/// {1} for each Momo they control whose abilities apply, during their own
+/// turn, while they have cast no such spell yet this turn.
+pub(crate) fn spell_cost_reduction(
+    state: &GameState,
+    definition: &CardDef,
+    method: CastMethodV4,
+    mode: u8,
+    player: PlayerId,
+) -> u32 {
+    if player != state.active_player
+        || !non_lemur_flying_creature_spell(definition, method, mode)
+        || flier_cast_this_turn(state)
+    {
+        return 0;
+    }
+    let momos = crate::eternal_legacy_e9a_v1::active_permanents(state, MOMO, Some(player)).count();
+    u32::try_from(momos).unwrap_or(u32::MAX)
+}
+
+/// Records a completed cast: a non-Lemur creature spell with flying the
+/// active player cast spends their turn's Momo discount, whether or not a
+/// Momo was on the battlefield.
+pub(crate) fn note_cast(state: &mut GameState, stack_item: StackItemId) {
+    let Some(item) = state
+        .stack
+        .iter()
+        .find(|item| item.v4.stack_item_id == stack_item && item.kind == StackItemKind::Spell)
+    else {
+        return;
+    };
+    if item.controller != state.active_player {
+        return;
+    }
+    let Some(live) = state.objects.try_get(item.source) else {
+        return;
+    };
+    let Some(def) = CARD_DEFS.get(usize::from(live.card_def)) else {
+        return;
+    };
+    let method = item.v4.cast_method.unwrap_or(CastMethodV4::Normal);
+    if live.v4.face_down_v1.is_some()
+        || !non_lemur_flying_creature_spell(def, method, item.mode_chosen)
+        || flier_cast_this_turn(state)
+    {
+        return;
+    }
+    let (turn, active_player) = state.turn_id_v1();
+    state_mut(state).flier_cast = Some(FlierCastV1 {
+        turn,
+        active_player,
+    });
+}
+
+// ---- Nurturing Pixie -------------------------------------------------------------------
+
+const PIXIE_TARGET: TargetSpec = TargetV1::UpToOneControlledNonFaerieNonlandPermanent.spec();
+
+fn pixie_resolve(ctx: &ExecCtx, state: &mut GameState) {
+    // "Up to one target": with no target chosen, or its only target gone,
+    // nothing is returned and no counter is put.
+    let Some(permanent) = legal_object_target(ctx, state, 0, PIXIE_TARGET) else {
+        return;
+    };
+    let start = state.engine.event_history.len();
+    if event::try_propose_and_commit(state, ProposedEvent::zone_change(permanent, Zone::Hand))
+        .is_err()
+        || stopped(state)
+    {
+        return;
+    }
+    // "If a permanent was returned this way": it moved from the battlefield
+    // to its owner's hand (a token too, before it ceases to exist).
+    let returned = state
+        .engine
+        .event_history
+        .get_range_v2(start..)
+        .map(|events| {
+            events.iter().any(|committed| {
+                matches!(
+                    committed,
+                    CommittedEvent::ZoneChange {
+                        object,
+                        from: Zone::Battlefield,
+                        to: Zone::Hand,
+                        ..
+                    } if *object == permanent
+                )
+            })
+        })
+        .unwrap_or(false);
+    if !returned {
+        return;
+    }
+    // "Put a +1/+1 counter on this creature": the Pixie incarnation whose
+    // trigger this is, if it is still on the battlefield.
+    let Some(pixie) = live_ability_source(ctx, state) else {
+        return;
+    };
+    if event::add_plus_one_counters(state, pixie, ctx.controller, 1).is_err() {
+        state.engine.halted = Some((
+            crate::engine::UnsupportedMechanic::InvalidEffectContinuation,
+            ctx.source,
+        ));
     }
 }

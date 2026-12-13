@@ -632,6 +632,8 @@ pub enum EternalTriggerV1 {
     PopularW15V1(crate::popular_w15_v1::TriggerV1),
     #[cfg(feature = "popular-202612-fixtures")]
     PopularW14V1(crate::popular_w14_v1::TriggerV1),
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW13V1(crate::popular_w13_v1::TriggerV1),
 }
 
 /// Effect leaves owned by this module, carried as
@@ -3480,6 +3482,10 @@ pub(crate) fn trigger_matches(
         #[cfg(feature = "popular-202612-fixtures")]
         EternalTriggerV1::PopularW15V1(condition) => {
             crate::popular_w15_v1::trigger_matches(condition, events, index, source, state)
+        }
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalTriggerV1::PopularW13V1(condition) => {
+            crate::popular_w13_v1::trigger_matches(condition, events, index, source, state)
         }
         // Dispatched before the battlefield-source check above.
         #[cfg(feature = "popular-202612-fixtures")]

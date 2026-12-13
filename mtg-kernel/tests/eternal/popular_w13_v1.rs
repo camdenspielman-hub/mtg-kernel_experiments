@@ -3,10 +3,11 @@
 #![cfg(feature = "popular-202612-fixtures")]
 
 use mtg_kernel::card_def::{
-    card_id_by_name, CardCapability, CardDef, CardType, ManaAbilityConditionDef,
-    ManaAbilityCostDef, OptionalAdditionalCostDef, TargetSpec, CARD_DEFS,
+    card_id_by_name, AltCostCondition, CardCapability, CardDef, CardType, Keywords,
+    ManaAbilityConditionDef, ManaAbilityCostDef, OptionalAdditionalCostDef, Subtype, Supertype,
+    TargetSpec, CARD_DEFS,
 };
-use mtg_kernel::engine::{self, Action, Decision};
+use mtg_kernel::engine::{self, Action, CastMode, Decision};
 use mtg_kernel::event::{self, ProposedEvent};
 use mtg_kernel::ids::{ObjectId, PlayerId};
 use mtg_kernel::mana::ManaColor::{self, B, C, G, R, U, W};
@@ -34,6 +35,13 @@ const DAYDREAM: &str = "Daydream";
 const BASTION: &str = "Gleaming Bastion";
 const DRUM: &str = "Springleaf Drum";
 const TORCH: &str = "Torch the Tower";
+const MOMO: &str = "Momo, Friendly Flier";
+const PIXIE: &str = "Nurturing Pixie";
+const SHEPHERD: &str = "Starfield Shepherd";
+/// A {1}{U} non-Lemur Faerie with flash and flying and no enter trigger.
+const MASTERMIND: &str = "Faerie Mastermind";
+/// A {5} changeling with flying: every creature type, so a Lemur.
+const PERCHER: &str = "Rooftop Percher";
 
 #[test]
 fn w13_cards_are_registered() {
@@ -74,6 +82,10 @@ fn plains() -> GameState {
 
 fn mountains() -> GameState {
     game(&["Mountain"; 30])
+}
+
+fn islands() -> GameState {
+    game(&["Island"; 30])
 }
 
 fn put(state: &mut GameState, player: PlayerId, name: &str, zone: Zone) -> ObjectId {
@@ -1055,4 +1067,616 @@ fn torch_the_tower_cast_by_the_opponent_bargains_and_scries_their_library() {
     assert_eq!(state.players[0].library, p0_library);
     assert_eq!(zone(&state, elves), Zone::Exile);
     assert!(state.players[P1.index()].graveyard.contains(&torch));
+}
+
+// ---------------------------------------------------------------------------
+// Batch two: Momo, Friendly Flier, Nurturing Pixie, Starfield Shepherd
+// ---------------------------------------------------------------------------
+
+/// Casts `spell` without targets for its mana cost (answering a warp or
+/// other cast-mode prompt with `mode` if one comes) and stops with it on
+/// the stack.
+fn cast_mode(state: &mut GameState, spell: ObjectId, mode: Option<CastMode>) {
+    assert!(
+        castable(state, spell),
+        "{} not castable",
+        state.objects.get(spell).name
+    );
+    act(state, Action::CastSpell(spell));
+    loop {
+        match next(state) {
+            Decision::ChooseCastMode { options, .. } => {
+                let mode = mode.expect("an unexpected cast mode prompt");
+                assert!(options.contains(&mode), "{mode:?} not in {options:?}");
+                act(state, Action::ChooseCastMode(mode));
+            }
+            Decision::CastSpellOrPass { .. } => break,
+            other => panic!("expected priority, got {other:?}"),
+        }
+    }
+    assert_eq!(state.stack.last().map(|item| item.source), Some(spell));
+}
+
+fn cast_untargeted(state: &mut GameState, spell: ObjectId) {
+    cast_mode(state, spell, None);
+}
+
+/// Settles, answering every target prompt by choosing nothing and every
+/// library search by finding nothing.
+fn settled_choosing_nothing(state: &mut GameState) {
+    while let Some(decision) = settle(state) {
+        match decision {
+            Decision::ChooseTargets { can_finish, .. }
+            | Decision::ChooseEffectTargets { can_finish, .. } => {
+                assert!(can_finish);
+                act(state, Action::FinishEffectSelection);
+            }
+            other => panic!("unexpected choice: {other:?}"),
+        }
+    }
+}
+
+/// Whether `spell` is castable with exactly `colored` and `colorless` in an
+/// otherwise empty pool, probed on a clone.
+fn castable_with(state: &GameState, spell: ObjectId, colored: &[ManaColor], colorless: u8) -> bool {
+    let mut probe = state.clone();
+    probe.players[0].mana_pool = Default::default();
+    probe.players[1].mana_pool = Default::default();
+    let player = probe.objects.get(spell).owner;
+    pool(&mut probe, player, colored, colorless);
+    castable(&mut probe, spell)
+}
+
+/// Advances to `player`'s next first main phase.
+fn to_main_phase_of(state: &mut GameState, player: PlayerId) {
+    let turn = state.turn;
+    let active = state.active_player;
+    for _ in 0..600 {
+        let decision = engine::advance_until_decision(state);
+        if (state.turn != turn || state.active_player != active)
+            && state.active_player == player
+            && state.step == Step::Main1
+        {
+            return;
+        }
+        let action = match decision {
+            Decision::CastSpellOrPass { .. } => Action::Pass,
+            Decision::DeclareAttackers { .. } => Action::DeclareAttackers(vec![]),
+            Decision::DeclareBlockers { .. } => Action::DeclareBlockers(vec![]),
+            Decision::Discard { count, choices, .. } => {
+                Action::Discard(choices.into_iter().take(count as usize).collect())
+            }
+            Decision::OrderTriggers { pending, .. } => {
+                Action::OrderTriggers((0..pending.len()).collect())
+            }
+            other => panic!("unexpected {other:?}"),
+        };
+        engine::step(state, action).unwrap();
+    }
+    panic!("did not reach {player:?}'s main phase");
+}
+
+#[test]
+fn w13_batch_two_definitions_are_full() {
+    for name in [MOMO, PIXIE, SHEPHERD] {
+        let card = def(name);
+        assert_eq!(card.capability, CardCapability::Full, "{name}");
+        assert!(card.keywords.has(Keywords::FLYING), "{name} flies");
+        assert_eq!(card.types, [CardType::Creature], "{name}");
+        assert_eq!(card.colors, [W], "{name}");
+    }
+
+    let momo = def(MOMO);
+    assert_eq!(momo.supertypes, [Supertype::Legendary]);
+    assert_eq!(momo.subtypes, [Subtype::Lemur, Subtype::Bat, Subtype::Ally]);
+    assert_eq!((momo.power, momo.toughness), (Some(1), Some(1)));
+    assert_eq!(momo.mana_value, 1);
+
+    let pixie = def(PIXIE);
+    assert_eq!(pixie.subtypes, [Subtype::Faerie, Subtype::Rogue]);
+    assert_eq!((pixie.power, pixie.toughness), (Some(1), Some(1)));
+
+    let shepherd = def(SHEPHERD);
+    assert_eq!(shepherd.subtypes, [Subtype::Angel]);
+    assert_eq!((shepherd.power, shepherd.toughness), (Some(3), Some(2)));
+    assert_eq!(shepherd.mana_value, 5);
+    assert_eq!(
+        shepherd.alt_cost.map(|alt| alt.condition),
+        Some(AltCostCondition::WarpFromHand)
+    );
+
+    // The probes the tests below rely on.
+    let mastermind = def(MASTERMIND);
+    assert!(mastermind.keywords.has(Keywords::FLYING));
+    assert!(mastermind.keywords.has(Keywords::FLASH));
+    assert!(!mastermind.changeling);
+    let percher = def(PERCHER);
+    assert!(percher.keywords.has(Keywords::FLYING));
+    assert!(percher.changeling);
+}
+
+// ---------------------------------------------------------------------------
+// Momo, Friendly Flier
+// ---------------------------------------------------------------------------
+
+#[test]
+fn momo_makes_the_first_flier_you_cast_each_turn_cost_one_less() {
+    let mut state = islands();
+    let momo = put(&mut state, P0, MOMO, Zone::Battlefield);
+    let first = put(&mut state, P0, MASTERMIND, Zone::Hand);
+    let second = put(&mut state, P0, MASTERMIND, Zone::Hand);
+    // {1}{U} costs {U}, with Momo only.
+    assert!(castable_with(&state, first, &[U], 0));
+    let mut without = state.clone();
+    move_to(&mut without, momo, Zone::Graveyard);
+    assert!(!castable_with(&without, first, &[U], 0));
+
+    pool(&mut state, P0, &[U], 0);
+    cast_untargeted(&mut state, first);
+    assert!(empty_pool(&state, P0));
+    // Only the first: the second costs {1}{U} again, on the stack or not.
+    assert!(!castable_with(&state, second, &[U], 0));
+    assert!(castable_with(&state, second, &[U], 1));
+    settled(&mut state);
+    assert_eq!(zone(&state, first), Zone::Battlefield);
+    assert!(!castable_with(&state, second, &[U], 0));
+    assert!(castable_with(&state, second, &[U], 1));
+
+    // Each of your turns: the next one has its own first flier.
+    to_main_phase_of(&mut state, P0);
+    assert!(castable_with(&state, second, &[U], 0));
+}
+
+#[test]
+fn momo_counts_a_flier_cast_before_momo_arrived() {
+    let mut state = islands();
+    let first = put(&mut state, P0, MASTERMIND, Zone::Hand);
+    let second = put(&mut state, P0, MASTERMIND, Zone::Hand);
+    pool(&mut state, P0, &[U], 1);
+    cast_untargeted(&mut state, first);
+    settled(&mut state);
+    let momo = put(&mut state, P0, MOMO, Zone::Hand);
+    move_to(&mut state, momo, Zone::Battlefield);
+    settled(&mut state);
+    // The first non-Lemur flier of this turn was already cast.
+    assert!(!castable_with(&state, second, &[U], 0));
+    to_main_phase_of(&mut state, P0);
+    assert!(castable_with(&state, second, &[U], 0));
+}
+
+#[test]
+fn momo_discount_skips_lemurs_noncreatures_and_creatures_without_flying() {
+    let mut state = islands();
+    // Momo itself is a Lemur: casting it uses nothing up.
+    let momo = put(&mut state, P0, MOMO, Zone::Hand);
+    pool(&mut state, P0, &[W], 0);
+    cast_untargeted(&mut state, momo);
+    settled(&mut state);
+    assert_eq!(zone(&state, momo), Zone::Battlefield);
+    let mastermind = put(&mut state, P0, MASTERMIND, Zone::Hand);
+    // A noncreature spell: Springleaf Drum still costs {1}.
+    let drum = put(&mut state, P0, DRUM, Zone::Hand);
+    assert!(!castable_with(&state, drum, &[], 0));
+    // A creature without flying: Ranger-Captain of Eos still costs
+    // {1}{W}{W}, and casting one doesn't use the discount up.
+    let ranger = put(&mut state, P0, "Ranger-Captain of Eos", Zone::Hand);
+    assert!(!castable_with(&state, ranger, &[W, W], 0));
+    assert!(castable_with(&state, ranger, &[W, W], 1));
+    let elves = put(&mut state, P0, "Llanowar Elves", Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::G], 0);
+    cast_untargeted(&mut state, elves);
+    settled(&mut state);
+    // A changeling is a Lemur: Rooftop Percher gets no discount and
+    // doesn't use it up either.
+    let percher = put(&mut state, P0, PERCHER, Zone::Hand);
+    assert!(!castable_with(&state, percher, &[], 4));
+    pool(&mut state, P0, &[], 5);
+    cast_untargeted(&mut state, percher);
+    settled_choosing_nothing(&mut state);
+    assert_eq!(zone(&state, percher), Zone::Battlefield);
+    // Momo saw the Percher, a creature with flying, enter.
+    assert_eq!(power_toughness(&state, momo), (2, 2));
+    assert!(castable_with(&state, mastermind, &[U], 0));
+}
+
+#[test]
+fn momo_discount_applies_only_during_its_controllers_turn() {
+    // An opponent's Momo does nothing for you.
+    let mut state = islands();
+    put(&mut state, P1, MOMO, Zone::Battlefield);
+    let mastermind = put(&mut state, P0, MASTERMIND, Zone::Hand);
+    assert!(!castable_with(&state, mastermind, &[U], 0));
+
+    // Your Momo does nothing during the opponent's turn, and a flier you
+    // cast then doesn't use up your next turn's discount.
+    let mut state = islands();
+    put(&mut state, P0, MOMO, Zone::Battlefield);
+    let first = put(&mut state, P0, MASTERMIND, Zone::Hand);
+    let second = put(&mut state, P0, MASTERMIND, Zone::Hand);
+    to_opponents_main_phase(&mut state);
+    assert!(!castable_with(&state, first, &[U], 0));
+    pool(&mut state, P0, &[U], 1);
+    cast_untargeted(&mut state, first);
+    settled(&mut state);
+    assert_eq!(zone(&state, first), Zone::Battlefield);
+    to_main_phase_of(&mut state, P0);
+    assert!(castable_with(&state, second, &[U], 0));
+}
+
+#[test]
+fn momo_discount_reduces_a_warp_cost() {
+    let mut state = plains();
+    let momo = put(&mut state, P0, MOMO, Zone::Battlefield);
+    let shepherd = put(&mut state, P0, SHEPHERD, Zone::Hand);
+    // Warp {1}{W} costs {W}; the mana cost {3}{W}{W} costs {2}{W}{W}.
+    let mut without = state.clone();
+    move_to(&mut without, momo, Zone::Graveyard);
+    assert!(!castable_with(&without, shepherd, &[W], 0));
+    assert!(castable_with(&state, shepherd, &[W], 0));
+    pool(&mut state, P0, &[W], 0);
+    cast_untargeted(&mut state, shepherd);
+    assert!(empty_pool(&state, P0));
+    settled_choosing_nothing(&mut state);
+    assert_eq!(zone(&state, shepherd), Zone::Battlefield);
+    assert!(state.objects.get(shepherd).v4.warped_v1);
+    // Momo saw it enter.
+    assert_eq!(power_toughness(&state, momo), (2, 2));
+}
+
+#[test]
+fn momo_discount_takes_one_generic_off_a_mana_cost() {
+    let mut state = plains();
+    put(&mut state, P0, MOMO, Zone::Battlefield);
+    let shepherd = put(&mut state, P0, SHEPHERD, Zone::Hand);
+    pool(&mut state, P0, &[W, W], 2);
+    cast_mode(&mut state, shepherd, Some(CastMode::Normal));
+    assert!(empty_pool(&state, P0));
+    settled_choosing_nothing(&mut state);
+    assert_eq!(zone(&state, shepherd), Zone::Battlefield);
+    assert!(!state.objects.get(shepherd).v4.warped_v1);
+}
+
+#[test]
+fn momo_gets_plus_one_until_end_of_turn_when_another_flier_you_control_enters() {
+    let mut state = islands();
+    let momo = put(&mut state, P0, MOMO, Zone::Battlefield);
+    let mine = put(&mut state, P0, MASTERMIND, Zone::Hand);
+    let another = put(&mut state, P0, MASTERMIND, Zone::Hand);
+    let theirs = put(&mut state, P1, MASTERMIND, Zone::Hand);
+    let walker = put(&mut state, P0, "Thraben Inspector", Zone::Hand);
+
+    // Neither a creature without flying nor an opponent's flier.
+    move_to(&mut state, walker, Zone::Battlefield);
+    settled(&mut state);
+    move_to(&mut state, theirs, Zone::Battlefield);
+    priority(&mut state);
+    assert!(state.stack.is_empty());
+    assert_eq!(power_toughness(&state, momo), (1, 1));
+
+    move_to(&mut state, mine, Zone::Battlefield);
+    priority(&mut state);
+    assert_eq!(state.stack.len(), 1);
+    settled(&mut state);
+    assert_eq!(power_toughness(&state, momo), (2, 2));
+    // Each flier is another trigger. Putting one onto the battlefield is
+    // not casting it: this is the turn's first flier spell.
+    pool(&mut state, P0, &[U], 0);
+    cast_untargeted(&mut state, another);
+    assert!(empty_pool(&state, P0));
+    settled(&mut state);
+    assert_eq!(power_toughness(&state, momo), (3, 3));
+
+    to_opponents_main_phase(&mut state);
+    assert_eq!(power_toughness(&state, momo), (1, 1));
+}
+
+#[test]
+fn momo_does_not_trigger_on_itself_and_its_bonus_stays_with_that_momo() {
+    let mut state = islands();
+    let momo = put(&mut state, P0, MOMO, Zone::Hand);
+    move_to(&mut state, momo, Zone::Battlefield);
+    priority(&mut state);
+    assert!(state.stack.is_empty(), "\"another\" creature");
+
+    let flier = put(&mut state, P0, MASTERMIND, Zone::Hand);
+    move_to(&mut state, flier, Zone::Battlefield);
+    priority(&mut state);
+    assert_eq!(state.stack.len(), 1);
+    // Momo leaves and returns before the trigger resolves: the new Momo is
+    // a new object and gets nothing.
+    move_to(&mut state, momo, Zone::Hand);
+    move_to(&mut state, momo, Zone::Battlefield);
+    settled(&mut state);
+    assert_eq!(power_toughness(&state, momo), (1, 1));
+}
+
+// ---------------------------------------------------------------------------
+// Nurturing Pixie
+// ---------------------------------------------------------------------------
+
+/// Casts Nurturing Pixie from P0's hand with {W} and stops at its enter
+/// trigger's target prompt, returning the offered targets.
+fn pixie_enters(state: &mut GameState, pixie: ObjectId) -> Vec<Target> {
+    pool(state, P0, &[W], 0);
+    cast_untargeted(state, pixie);
+    match settle(state) {
+        Some(Decision::ChooseTargets {
+            player,
+            spell,
+            remaining,
+            legal_targets,
+            can_finish,
+        }) => {
+            assert_eq!((player, spell, remaining), (P0, pixie, 1));
+            assert!(can_finish, "up to one target");
+            legal_targets
+        }
+        other => panic!("expected Pixie targets, got {other:?}"),
+    }
+}
+
+#[test]
+fn nurturing_pixie_returns_a_permanent_you_control_and_gets_a_counter() {
+    let mut state = plains();
+    let inspector = put(&mut state, P0, "Thraben Inspector", Zone::Battlefield);
+    let pixie = put(&mut state, P0, PIXIE, Zone::Hand);
+    let offered = pixie_enters(&mut state, pixie);
+    assert!(offered.contains(&Target::Object(inspector)));
+    act(&mut state, Action::ChooseTarget(Target::Object(inspector)));
+    settled(&mut state);
+    assert_eq!(zone(&state, inspector), Zone::Hand);
+    assert!(state.players[0].hand.contains(&inspector));
+    assert_eq!(plus_one_counters(&state, pixie), 1);
+    assert_eq!(power_toughness(&state, pixie), (2, 2));
+}
+
+#[test]
+fn nurturing_pixie_targets_only_non_faerie_nonland_permanents_you_control() {
+    let mut state = plains();
+    let inspector = put(&mut state, P0, "Thraben Inspector", Zone::Battlefield);
+    let artifact = put(&mut state, P0, "Sol Ring", Zone::Battlefield);
+    let clue = put_token(&mut state, P0, "Clue Token");
+    let land = put(&mut state, P0, "Plains", Zone::Battlefield);
+    let faerie = put(&mut state, P0, MASTERMIND, Zone::Battlefield);
+    // The Pauper registry spells this one "FAERIE": the same creature type.
+    let sprite = put(&mut state, P0, "Spellstutter Sprite", Zone::Battlefield);
+    let theirs = put(&mut state, P1, "Thraben Inspector", Zone::Battlefield);
+    let pixie = put(&mut state, P0, PIXIE, Zone::Hand);
+    let mut offered = pixie_enters(&mut state, pixie);
+    offered.sort_by_key(|target| format!("{target:?}"));
+    let mut expected = vec![
+        Target::Object(inspector),
+        Target::Object(artifact),
+        Target::Object(clue),
+    ];
+    expected.sort_by_key(|target| format!("{target:?}"));
+    assert_eq!(offered, expected);
+    for excluded in [land, faerie, sprite, theirs, pixie] {
+        assert!(!offered.contains(&Target::Object(excluded)));
+    }
+}
+
+#[test]
+fn nurturing_pixie_returning_nothing_gets_no_counter() {
+    // No target chosen.
+    let mut state = plains();
+    let inspector = put(&mut state, P0, "Thraben Inspector", Zone::Battlefield);
+    let pixie = put(&mut state, P0, PIXIE, Zone::Hand);
+    pixie_enters(&mut state, pixie);
+    act(&mut state, Action::FinishEffectSelection);
+    settled(&mut state);
+    assert_eq!(zone(&state, inspector), Zone::Battlefield);
+    assert_eq!(plus_one_counters(&state, pixie), 0);
+
+    // Nothing to target.
+    let mut state = plains();
+    let pixie = put(&mut state, P0, PIXIE, Zone::Hand);
+    assert!(pixie_enters(&mut state, pixie).is_empty());
+    act(&mut state, Action::FinishEffectSelection);
+    settled(&mut state);
+    assert_eq!(plus_one_counters(&state, pixie), 0);
+    assert_eq!(power_toughness(&state, pixie), (1, 1));
+}
+
+#[test]
+fn nurturing_pixie_returns_the_permanent_to_its_owners_hand() {
+    let mut state = plains();
+    // P0 controls a creature P1 owns.
+    let borrowed = put(&mut state, P0, "Thraben Inspector", Zone::Battlefield);
+    state.objects.get_mut(borrowed).owner = P1;
+    let pixie = put(&mut state, P0, PIXIE, Zone::Hand);
+    let offered = pixie_enters(&mut state, pixie);
+    assert!(offered.contains(&Target::Object(borrowed)));
+    act(&mut state, Action::ChooseTarget(Target::Object(borrowed)));
+    settled(&mut state);
+    assert!(state.players[1].hand.contains(&borrowed));
+    assert!(!state.players[0].hand.contains(&borrowed));
+    assert_eq!(plus_one_counters(&state, pixie), 1);
+}
+
+#[test]
+fn nurturing_pixie_returning_a_token_still_gets_a_counter() {
+    let mut state = plains();
+    let clue = put_token(&mut state, P0, "Clue Token");
+    let pixie = put(&mut state, P0, PIXIE, Zone::Hand);
+    pixie_enters(&mut state, pixie);
+    act(&mut state, Action::ChooseTarget(Target::Object(clue)));
+    settled(&mut state);
+    // The token went to its owner's hand, then ceased to exist.
+    assert!(battlefield_named(&state, P0, "Clue Token").is_empty());
+    assert!(!state.players[0].hand.contains(&clue));
+    assert_eq!(plus_one_counters(&state, pixie), 1);
+}
+
+#[test]
+fn nurturing_pixie_does_nothing_when_its_target_is_gone() {
+    let mut state = plains();
+    let inspector = put(&mut state, P0, "Thraben Inspector", Zone::Battlefield);
+    let pixie = put(&mut state, P0, PIXIE, Zone::Hand);
+    pixie_enters(&mut state, pixie);
+    act(&mut state, Action::ChooseTarget(Target::Object(inspector)));
+    priority(&mut state);
+    assert_eq!(state.stack.len(), 1);
+    // In response the target dies: no permanent is returned, no counter.
+    move_to(&mut state, inspector, Zone::Graveyard);
+    settled(&mut state);
+    assert_eq!(zone(&state, inspector), Zone::Graveyard);
+    assert_eq!(plus_one_counters(&state, pixie), 0);
+}
+
+#[test]
+fn nurturing_pixie_counter_goes_only_on_the_pixie_that_triggered() {
+    let mut state = plains();
+    let inspector = put(&mut state, P0, "Thraben Inspector", Zone::Battlefield);
+    let pixie = put(&mut state, P0, PIXIE, Zone::Hand);
+    pixie_enters(&mut state, pixie);
+    act(&mut state, Action::ChooseTarget(Target::Object(inspector)));
+    priority(&mut state);
+    // The Pixie is flickered in response: a new object, whose own trigger
+    // targets nothing.
+    move_to(&mut state, pixie, Zone::Exile);
+    move_to(&mut state, pixie, Zone::Battlefield);
+    settled_choosing_nothing(&mut state);
+    // The first trigger still returns its target, but "this creature" is
+    // gone.
+    assert_eq!(zone(&state, inspector), Zone::Hand);
+    assert_eq!(zone(&state, pixie), Zone::Battlefield);
+    assert_eq!(plus_one_counters(&state, pixie), 0);
+}
+
+// ---------------------------------------------------------------------------
+// Starfield Shepherd
+// ---------------------------------------------------------------------------
+
+/// Puts Starfield Shepherd onto P0's battlefield from the hand and stops at
+/// its search, returning the offered cards.
+fn shepherd_search_offers(state: &mut GameState) -> (ObjectId, Vec<Target>) {
+    let shepherd = put(state, P0, SHEPHERD, Zone::Hand);
+    move_to(state, shepherd, Zone::Battlefield);
+    match settle(state) {
+        Some(Decision::ChooseEffectTargets {
+            legal_targets,
+            can_finish,
+            ..
+        }) => {
+            assert!(can_finish, "a stated quality may fail to find");
+            (shepherd, legal_targets)
+        }
+        other => panic!("expected the search, got {other:?}"),
+    }
+}
+
+#[test]
+fn starfield_shepherd_searches_for_a_basic_plains_or_a_creature_with_mana_value_one_or_less() {
+    let mut state = islands();
+    let plains = put(&mut state, P0, "Plains", Zone::Library);
+    let snow = put(&mut state, P0, "Snow-Covered Plains", Zone::Library);
+    let elves = put(&mut state, P0, "Llanowar Elves", Zone::Library);
+    let arbor = put(&mut state, P0, "Dryad Arbor", Zone::Library);
+    let ballista = put(&mut state, P0, "Walking Ballista", Zone::Library);
+    // Not: a nonbasic Plains, a basic of another type, a two-drop creature,
+    // a one-mana noncreature, or a card in the opponent's library.
+    let fountain = put(&mut state, P0, "Hallowed Fountain", Zone::Library);
+    let skyfisher = put(&mut state, P0, "Kor Skyfisher", Zone::Library);
+    let drum = put(&mut state, P0, DRUM, Zone::Library);
+    let theirs = put(&mut state, P1, "Llanowar Elves", Zone::Library);
+    let (_, offered) = shepherd_search_offers(&mut state);
+    for found in [plains, snow, elves, arbor, ballista] {
+        assert!(offered.contains(&Target::Object(found)), "{found:?}");
+    }
+    for excluded in [fountain, skyfisher, drum, theirs] {
+        assert!(!offered.contains(&Target::Object(excluded)), "{excluded:?}");
+    }
+    assert!(offered
+        .iter()
+        .all(|target| !matches!(target, Target::Object(card) if state.objects.get(*card).card_def == id("Island"))));
+    assert_eq!(offered.len(), 5);
+}
+
+#[test]
+fn starfield_shepherd_puts_the_found_card_into_your_hand() {
+    for name in ["Plains", "Llanowar Elves"] {
+        let mut state = islands();
+        let card = put(&mut state, P0, name, Zone::Library);
+        let library = state.players[0].library.len();
+        let (shepherd, _) = shepherd_search_offers(&mut state);
+        act(&mut state, Action::ChooseEffectTarget(Target::Object(card)));
+        settled(&mut state);
+        assert_eq!(zone(&state, card), Zone::Hand, "{name}");
+        assert!(state.players[0].hand.contains(&card));
+        assert_eq!(state.players[0].library.len(), library - 1);
+        assert_eq!(zone(&state, shepherd), Zone::Battlefield);
+    }
+}
+
+#[test]
+fn starfield_shepherd_may_find_nothing() {
+    let mut state = islands();
+    let plains = put(&mut state, P0, "Plains", Zone::Library);
+    let hand = state.players[0].hand.len();
+    let (_, offered) = shepherd_search_offers(&mut state);
+    assert_eq!(offered, vec![Target::Object(plains)]);
+    act(&mut state, Action::FinishEffectSelection);
+    settled(&mut state);
+    assert_eq!(zone(&state, plains), Zone::Library);
+    assert_eq!(state.players[0].hand.len(), hand);
+}
+
+#[test]
+fn starfield_shepherd_cast_for_its_mana_cost_stays() {
+    let mut state = plains();
+    let shepherd = put(&mut state, P0, SHEPHERD, Zone::Hand);
+    // Without Momo, {3}{W}{W}; warp {1}{W} is offered too.
+    assert!(!castable_with(&state, shepherd, &[W], 0));
+    pool(&mut state, P0, &[W, W], 3);
+    cast_mode(&mut state, shepherd, Some(CastMode::Normal));
+    assert!(empty_pool(&state, P0));
+    settled_choosing_nothing(&mut state);
+    assert_eq!(zone(&state, shepherd), Zone::Battlefield);
+    assert!(!state.objects.get(shepherd).v4.warped_v1);
+    to_opponents_main_phase(&mut state);
+    assert_eq!(zone(&state, shepherd), Zone::Battlefield);
+}
+
+#[test]
+fn starfield_shepherd_warps_then_is_cast_normally_from_exile_on_a_later_turn() {
+    let mut state = plains();
+    let elves = put(&mut state, P0, "Llanowar Elves", Zone::Library);
+    let shepherd = put(&mut state, P0, SHEPHERD, Zone::Hand);
+    // {1}{W} pays only the warp cost.
+    pool(&mut state, P0, &[W], 1);
+    cast_untargeted(&mut state, shepherd);
+    assert!(empty_pool(&state, P0));
+    // Its enter trigger still searches.
+    match settle(&mut state) {
+        Some(Decision::ChooseEffectTargets { legal_targets, .. }) => {
+            assert!(legal_targets.contains(&Target::Object(elves)));
+        }
+        other => panic!("expected the search, got {other:?}"),
+    }
+    act(
+        &mut state,
+        Action::ChooseEffectTarget(Target::Object(elves)),
+    );
+    settled(&mut state);
+    assert_eq!(zone(&state, elves), Zone::Hand);
+    assert_eq!(zone(&state, shepherd), Zone::Battlefield);
+    assert!(state.objects.get(shepherd).v4.warped_v1);
+
+    // Exiled at the beginning of the next end step.
+    to_opponents_main_phase(&mut state);
+    assert_eq!(zone(&state, shepherd), Zone::Exile);
+    // Not castable in the opponent's turn (no flash), nor from exile for
+    // its warp cost later: warp is from the hand.
+    assert!(!castable_with(&state, shepherd, &[W, W], 3));
+    to_main_phase_of(&mut state, P0);
+    assert!(!castable_with(&state, shepherd, &[W], 1));
+    assert!(castable_with(&state, shepherd, &[W, W], 3));
+    pool(&mut state, P0, &[W, W], 3);
+    cast_untargeted(&mut state, shepherd);
+    settled_choosing_nothing(&mut state);
+    assert_eq!(zone(&state, shepherd), Zone::Battlefield);
+    assert!(!state.objects.get(shepherd).v4.warped_v1);
+    to_opponents_main_phase(&mut state);
+    assert_eq!(zone(&state, shepherd), Zone::Battlefield);
 }

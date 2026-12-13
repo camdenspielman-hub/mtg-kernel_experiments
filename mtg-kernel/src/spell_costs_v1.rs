@@ -1042,6 +1042,13 @@ fn selected_spell_mana_costs_with_escape(
             selected.own_generic_reduction = selected.own_generic_reduction.saturating_add(
                 crate::popular_w03_v1::spell_cost_reduction(state, definition, player),
             );
+            // Momo, Friendly Flier: the first non-Lemur creature spell with
+            // flying its controller casts during each of their turns.
+            selected.own_generic_reduction = selected.own_generic_reduction.saturating_add(
+                crate::popular_w13_v1::spell_cost_reduction(
+                    state, definition, method, mode, player,
+                ),
+            );
         }
         // Sailors' Bane costs {1} less per instant, sorcery and Adventure
         // card in its owner's graveyard and exile (wave S1b).

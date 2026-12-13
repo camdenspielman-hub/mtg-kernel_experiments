@@ -729,6 +729,15 @@ pub(crate) fn library_card_filter(filter: LibraryCardFilter, out: &mut Collector
             out.atoms.push(Atom::Opaque);
             ObjF::AnyCard
         }
+        #[cfg(feature = "popular-202612-fixtures")]
+        LibraryCardFilter::BasicLandSubtypeOrCreatureManaValueAtMostV1(subtype, maximum) => {
+            let _ = (subtype, maximum);
+            // A basic land card with the subtype, or a creature card with a
+            // mana-value ceiling (Starfield Shepherd). The vocabulary lacks
+            // the disjunction of types, a subtype class and a mana-value bound.
+            out.atoms.push(Atom::Opaque);
+            ObjF::AnyCard
+        }
     }
 }
 

@@ -58,7 +58,7 @@
   },
   {
    "name": "Momo, Friendly Flier",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{W}",
    "mana_value": 1,
    "colors": [
@@ -84,12 +84,16 @@
     "standard-top10-boros-momo"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "flying",
+    "first_flier_each_turn_cost_reduction",
+    "other_flier_enters_pump"
+   ]
   },
   {
    "name": "Nurturing Pixie",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{W}",
    "mana_value": 1,
    "colors": [
@@ -112,8 +116,14 @@
     "standard-top10-boros-momo"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "flying",
+    "etb",
+    "up_to_one_target",
+    "bounce",
+    "conditional_counter"
+   ]
   },
   {
    "name": "Springleaf Drum",
@@ -151,7 +161,7 @@
   },
   {
    "name": "Starfield Shepherd",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{3}{W}{W}",
    "mana_value": 5,
    "colors": [
@@ -173,8 +183,13 @@
     "standard-top10-boros-momo"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "flying",
+    "etb",
+    "tutor",
+    "warp"
+   ]
   },
   {
    "name": "Steamcore Scholar",

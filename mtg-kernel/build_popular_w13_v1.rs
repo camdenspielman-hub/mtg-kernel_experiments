@@ -33,8 +33,12 @@ pub(super) fn special_for(name: &str) -> Option<Special> {
     }
 }
 
-pub(super) fn keywords_for(_name: &str) -> &'static [&'static str] {
-    &[]
+/// Momo, Friendly Flier, Nurturing Pixie and Starfield Shepherd: "Flying".
+pub(super) fn keywords_for(name: &str) -> &'static [&'static str] {
+    match name {
+        "Momo, Friendly Flier" | "Nurturing Pixie" | "Starfield Shepherd" => &["Keywords::FLYING"],
+        _ => &[],
+    }
 }
 
 pub(super) fn activated_ability_recipes_for(_name: &str) -> &'static [ActivatedAbilityRecipe] {
@@ -50,6 +54,18 @@ pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
         "Gleaming Bastion" => {
             "mana:c;mana:w_or_u:only_if_entered_this_turn_or_controls_basic_land"
         }
+        "Momo, Friendly Flier" => concat!(
+            "flying;static:first_non_lemur_flying_creature_spell_you_cast_during_each_of_your_turns:",
+            "costs_1_less;another_controlled_flying_creature_enters:source_plus_1_plus_1_until_eot"
+        ),
+        "Nurturing Pixie" => concat!(
+            "flying;etb:return_up_to_one_target_non_faerie_nonland_controlled_permanent_to_owners_hand:",
+            "if_returned_plus_one_counter_on_this"
+        ),
+        "Starfield Shepherd" => concat!(
+            "flying;etb:search_basic_plains_or_creature_mv_at_most_1:reveal_to_hand_shuffle;",
+            "warp_1W:beginning_next_end_step_exile:cast_from_exile_later_turn"
+        ),
         "Springleaf Drum" => "mana:tap_self_and_untapped_controlled_creature:any_color",
         "Torch the Tower" => concat!(
             "bargain;spell:2_damage_target_creature_or_planeswalker:",
@@ -60,8 +76,13 @@ pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
     }
 }
 
-pub(super) fn alt_cost_for(_name: &str) -> &'static str {
-    "None"
+/// Starfield Shepherd: "Warp {1}{W}" (Haliya's and Mightform Harmonizer's
+/// shape: the warp cost is paid from the hand instead of the mana cost).
+pub(super) fn alt_cost_for(name: &str) -> &'static str {
+    match name {
+        "Starfield Shepherd" => "Some(AltCostDef { components: &[CostComponent::Mana(Cost { pips: &[Pip::Colored(ManaColor::W)], generic: 1, x_count: 0 })], condition: AltCostCondition::WarpFromHand })",
+        _ => "None",
+    }
 }
 
 pub(super) fn mode2_for(_name: &str) -> &'static str {

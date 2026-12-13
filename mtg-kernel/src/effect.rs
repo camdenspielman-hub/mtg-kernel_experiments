@@ -1193,6 +1193,12 @@ pub enum LibraryCardFilter {
     /// (Spellseeker: "mana value 2 or less"). Appended for Vintage Cube wave
     /// C3b.
     InstantOrSorceryManaValueAtMostV1(u16),
+    /// A basic land card with this effective subtype, or a creature card
+    /// whose printed mana value does not exceed the bound (Starfield
+    /// Shepherd: "a basic Plains card or a creature card with mana value 1
+    /// or less"). Appended for December lane w13.
+    #[cfg(feature = "popular-202612-fixtures")]
+    BasicLandSubtypeOrCreatureManaValueAtMostV1(Subtype, u16),
 }
 
 impl LibraryCardFilter {
@@ -21313,6 +21319,13 @@ fn library_filter_matches(
             (def.has_type(CardType::Instant) || def.has_type(CardType::Sorcery))
                 && def.mana_value <= maximum
         }
+        #[cfg(feature = "popular-202612-fixtures")]
+        LibraryCardFilter::BasicLandSubtypeOrCreatureManaValueAtMostV1(subtype, maximum) => {
+            (def.has_type(CardType::Land)
+                && def.supertypes.contains(&crate::card_def::Supertype::Basic)
+                && subtype.is_in_subtype_ids(subtype_ids))
+                || (is_creature && def.mana_value <= maximum)
+        }
     })
 }
 
@@ -21375,6 +21388,18 @@ fn library_filter_fingerprint(filter: LibraryCardFilter) -> u64 {
         LibraryCardFilter::GreenCreatureV1 => fnv1a_u64(0xcbf2_9ce4_8422_2325, 66),
         LibraryCardFilter::InstantOrSorceryManaValueAtMostV1(maximum) => {
             fnv1a_u64(fnv1a_u64(0xcbf2_9ce4_8422_2325, 67), u64::from(maximum))
+        }
+        // Tag 1301: December lane w13's own range, clear of the shared
+        // sequence other lanes append to.
+        #[cfg(feature = "popular-202612-fixtures")]
+        LibraryCardFilter::BasicLandSubtypeOrCreatureManaValueAtMostV1(subtype, maximum) => {
+            fnv1a_u64(
+                fnv1a_u64(
+                    fnv1a_u64(0xcbf2_9ce4_8422_2325, 1301),
+                    u64::from(subtype.stable_id()),
+                ),
+                u64::from(maximum),
+            )
         }
     }
 }
