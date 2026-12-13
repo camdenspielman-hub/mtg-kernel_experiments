@@ -652,9 +652,13 @@ pub(crate) fn trigger_matches(
 
 // ---- Engine hooks -------------------------------------------------------------------
 
-/// Records per-color mana spent to cast Vibrance or Wistfulness on the stack.
+/// Records per-color mana spent to cast Vibrance or Wistfulness (or the
+/// December catalog's Deceit, lane w16) on the stack.
 pub(crate) fn note_mana_by_color(state: &mut GameState, spell: ObjectId, counts: [u8; 6]) {
-    if !matches!(definition_name(state, spell), Some(VIBRANCE | WISTFULNESS)) {
+    let name = definition_name(state, spell);
+    if !(matches!(name, Some(VIBRANCE | WISTFULNESS))
+        || cfg!(feature = "popular-202612-fixtures") && name == Some("Deceit"))
+    {
         return;
     }
     let Some(live) = state.objects.try_get(spell) else {
@@ -873,7 +877,8 @@ fn note_evoked_casts(state: &mut GameState, events: &[CommittedEvent]) {
         };
         let name = definition_name(state, spell);
         if !(matches!(name, Some(VIBRANCE | WISTFULNESS))
-            || cfg!(feature = "popular-202612-fixtures") && name == Some("Ingot Chewer"))
+            || cfg!(feature = "popular-202612-fixtures") && name == Some("Ingot Chewer")
+            || cfg!(feature = "popular-202612-fixtures") && name == Some("Deceit"))
         {
             continue;
         }

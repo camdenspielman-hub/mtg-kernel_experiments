@@ -21,20 +21,38 @@
 //! creature its caster controls to tap, and `spell_costs_v1` reduces the
 //! total cost by generic mana equal to that creature's power. That creature
 //! is not a mana source for the rest of the payment.
+//!
+//! Deceit reuses Vibrance's and Wistfulness's machinery (Vintage Cube wave
+//! C7c). Its evoke cost {U/B}{U/B} is an `AltCostDef`; casting for it is
+//! recorded in wave E7b's `evoked_casts` table (`eternal_cube_c7c_v1::
+//! note_evoked_casts`), and E7b's `EvokedEntersV1` trigger sacrifices it. The
+//! mana of each color spent to cast it is recorded at payment finalization
+//! (`eternal_cube_c7c_v1::note_mana_by_color`, `SpellManaByColorV1`), so the
+//! intervening-if "if {U}{U} was spent to cast it" is C7c's
+//! `EntersIfColorSpentAtLeastV1 { U, 2 }`. That counts every blue mana spent
+//! on the whole cost, generic included. A permanent that was not cast had no
+//! mana spent on it, so neither color trigger fires when Deceit is put onto
+//! the battlefield from a graveyard. What was spent cannot change after the
+//! cast, so the resolution-time half of the intervening-if always holds,
+//! even after an evoked Deceit has been sacrificed.
 
 use crate::card_def::{CardDef, CardType, DynamicValueDef, TargetSpec, CARD_DEFS};
 use crate::effect::{
-    EffectContinuation, EffectFrame, EffectObjectBinding, EffectOp, ExecCtx, PlayerRef,
-    TargetRef,
+    EffectCond, EffectContinuation, EffectFrame, EffectObjectBinding, EffectOp, ExecCtx, ObjectRef,
+    PlayerRef, TargetRef,
 };
 use crate::eternal_cards_v1::e3::{self, E3ChoiceKindV1, E3ChoiceV1};
-use crate::eternal_cards_v1::EternalOpV1;
+use crate::eternal_cards_v1::{EternalOpV1, EternalTriggerV1};
+use crate::eternal_cube_c7c_v1::C7cTriggerV1;
+use crate::eternal_vintage_e7b_v1::E7bTriggerV1;
 use crate::ids::{ObjectId, PlayerId};
-use crate::standard_cards_v1::StandardOpV1;
+use crate::mana::ManaColor;
+use crate::standard_cards_v1::{StandardOpV1, StandardTargetV1, StandardTriggerV1};
 use crate::state::{GameState, Target, Zone};
-use crate::trigger::TriggeredAbilityDef;
+use crate::trigger::{TriggerCondition, TriggeredAbilityDef};
 use serde::{Deserialize, Serialize};
 
+pub const DECEIT: &str = "Deceit";
 pub const THEORIX_CHARM: &str = "Theorix Charm";
 pub const WINTERNIGHT_STORIES: &str = "Winternight Stories";
 
@@ -116,12 +134,88 @@ pub(crate) fn execute(leaf: &OpV1, ctx: &ExecCtx, state: &mut GameState) {
     }
 }
 
-pub(crate) fn triggers_for(_name: &str) -> &'static [TriggeredAbilityDef] {
-    &[]
+pub(crate) fn triggers_for(name: &str) -> &'static [TriggeredAbilityDef] {
+    match name {
+        DECEIT => &DECEIT_TRIGGERS,
+        _ => &[],
+    }
 }
 
-pub(crate) fn trigger_target_spec(_name: &str, _effect: &EffectOp) -> Option<TargetSpec> {
-    None
+pub(crate) fn trigger_target_spec(name: &str, effect: &EffectOp) -> Option<TargetSpec> {
+    match name {
+        DECEIT if *effect == deceit_bounce() => Some(DECEIT_BOUNCE_TARGET),
+        DECEIT if *effect == deceit_discard() => Some(TargetSpec::TargetOpponent),
+        DECEIT if *effect == evoke_sacrifice() => Some(TargetSpec::None),
+        _ => None,
+    }
+}
+
+// ---- Deceit ----------------------------------------------------------------------
+
+const fn trigger(condition: TriggerCondition, effect: fn() -> EffectOp) -> TriggeredAbilityDef {
+    TriggeredAbilityDef {
+        condition,
+        home_zone: Zone::Battlefield,
+        intervening_if_kicked: false,
+        intervening_if_controls_another_source_card: false,
+        face_index: 0,
+        effect,
+    }
+}
+
+/// "When this creature enters, if {C}{C} was spent to cast it": at least two
+/// mana of `color` was spent on its whole cost (wave C7c's record).
+const fn two_spent(color: ManaColor) -> TriggerCondition {
+    TriggerCondition::StandardV1(StandardTriggerV1::EternalV1(EternalTriggerV1::C7cV1(
+        C7cTriggerV1::EntersIfColorSpentAtLeastV1 { color, amount: 2 },
+    )))
+}
+
+/// Evoke (702.74a): "When this permanent enters, if its evoke cost was paid,
+/// its controller sacrifices it" (wave E7b's condition).
+const EVOKED: TriggerCondition = TriggerCondition::StandardV1(StandardTriggerV1::EternalV1(
+    EternalTriggerV1::E7bV1(E7bTriggerV1::EvokedEntersV1),
+));
+
+const DECEIT_TRIGGERS: [TriggeredAbilityDef; 3] = [
+    trigger(two_spent(ManaColor::U), deceit_bounce),
+    trigger(two_spent(ManaColor::B), deceit_discard),
+    trigger(EVOKED, evoke_sacrifice),
+];
+
+/// "Up to one other target nonland permanent": any controller's, never
+/// Deceit itself.
+const DECEIT_BOUNCE_TARGET: TargetSpec =
+    TargetSpec::StandardV1(StandardTargetV1::UpToOneOtherNonlandPermanentV1);
+
+/// Deceit's {U}{U} trigger: "return up to one other target nonland permanent
+/// to its owner's hand." With no target chosen, or the target no longer
+/// legal, it does nothing.
+pub fn deceit_bounce() -> EffectOp {
+    EffectOp::Conditional {
+        cond: EffectCond::TargetIsLegalForAbility {
+            index: 0,
+            spec: DECEIT_BOUNCE_TARGET,
+        },
+        then: Box::new(EffectOp::MoveObject {
+            object: ObjectRef::Target(0),
+            to_zone: Zone::Hand,
+        }),
+        else_: Box::new(EffectOp::Sequence(Vec::new())),
+    }
+}
+
+/// Deceit's {B}{B} trigger: "target opponent reveals their hand. You choose a
+/// nonland card from it. That player discards that card." Grief's program.
+pub fn deceit_discard() -> EffectOp {
+    EffectOp::RevealTargetHandChooseNonlandDiscard {
+        player: PlayerRef::Target(0),
+    }
+}
+
+/// Evoke's sacrifice of the evoked permanent.
+pub fn evoke_sacrifice() -> EffectOp {
+    EffectOp::StandardV1(StandardOpV1::EternalV1(EternalOpV1::SacrificeSourceV1))
 }
 
 // ---- Theorix Charm ---------------------------------------------------------------

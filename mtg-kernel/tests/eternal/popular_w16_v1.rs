@@ -2,10 +2,14 @@
 //! Dimir Reanimator.
 #![cfg(feature = "popular-202612-fixtures")]
 
-use mtg_kernel::card_def::{card_id_by_name, CardCapability, CardType, CARD_DEFS};
-use mtg_kernel::engine::{self, Action, Decision, OptionalCostChoice};
+use mtg_kernel::card_def::{
+    card_id_by_name, AltCostCondition, CardCapability, CardType, CostComponent, Subtype, CARD_DEFS,
+};
+use mtg_kernel::engine::{self, Action, CastMode, Decision, OptionalCostChoice};
+use mtg_kernel::event::{self, ProposedEvent};
 use mtg_kernel::ids::{ObjectId, PlayerId};
-use mtg_kernel::mana::ManaColor;
+use mtg_kernel::mana::{ManaColor, Pip};
+use mtg_kernel::popular_w16_v1;
 use mtg_kernel::state::{GameObject, GameState, ObjectStateV4, Step, Target, Zone};
 
 const CARDS: &[&str] = &[
@@ -16,6 +20,7 @@ const CARDS: &[&str] = &[
     "Doomsday Excruciator",
 ];
 
+const DECEIT: &str = "Deceit";
 const CHARM: &str = "Theorix Charm";
 const STORIES: &str = "Winternight Stories";
 /// A creature card for "unless you discard a creature card" (1/2).
@@ -263,7 +268,10 @@ fn w16_batch_one_cards_are_full_with_their_printed_characteristics() {
     let charm = &CARD_DEFS[usize::from(id(CHARM))];
     assert_eq!(charm.types, &[CardType::Instant]);
     assert_eq!(charm.mana_value, 2);
-    assert!(charm.mode2.is_some() && charm.mode3.is_some(), "three modes");
+    assert!(
+        charm.mode2.is_some() && charm.mode3.is_some(),
+        "three modes"
+    );
     let stories = &CARD_DEFS[usize::from(id(STORIES))];
     assert_eq!(stories.types, &[CardType::Sorcery]);
     assert_eq!(stories.mana_value, 3);
@@ -403,7 +411,11 @@ fn theorix_charm_mills_three_cards_then_draws_one() {
     assert_eq!(state.players[0].hand, vec![drawn]);
     assert_eq!(state.players[0].library.len(), 20);
     assert_eq!(zone(&state, charm), Zone::Graveyard);
-    assert_eq!(state.players[1].graveyard.len(), 0, "only its controller mills");
+    assert_eq!(
+        state.players[1].graveyard.len(),
+        0,
+        "only its controller mills"
+    );
 }
 
 // ---- Winternight Stories: the spell -------------------------------------------
@@ -437,7 +449,10 @@ fn winternight_stories_discards_a_creature_card_instead_of_two() {
     };
     assert_eq!(state.players[0].hand.len(), 5, "drew three first");
     assert_eq!(legal_targets, vec![Target::Object(inspector)]);
-    act(&mut state, Action::ChooseEffectTarget(Target::Object(inspector)));
+    act(
+        &mut state,
+        Action::ChooseEffectTarget(Target::Object(inspector)),
+    );
     settled(&mut state);
     assert_eq!(zone(&state, inspector), Zone::Graveyard);
     assert_eq!(zone(&state, stone), Zone::Hand);
@@ -510,7 +525,10 @@ fn winternight_stories_drawing_a_creature_card_offers_it() {
         panic!("may discard the drawn creature card");
     };
     assert_eq!(legal_targets, vec![Target::Object(drawn)]);
-    act(&mut state, Action::ChooseEffectTarget(Target::Object(drawn)));
+    act(
+        &mut state,
+        Action::ChooseEffectTarget(Target::Object(drawn)),
+    );
     settled(&mut state);
     assert_eq!(zone(&state, drawn), Zone::Graveyard);
     assert_eq!(state.players[0].hand.len(), 2);
@@ -603,7 +621,10 @@ fn discard_two(state: &mut GameState) {
     else {
         panic!("discard two");
     };
-    act(state, Action::Discard(choices.into_iter().take(2).collect()));
+    act(
+        state,
+        Action::Discard(choices.into_iter().take(2).collect()),
+    );
     settled(state);
 }
 
@@ -707,4 +728,449 @@ fn harmonized_spell_that_is_countered_is_exiled() {
     assert_eq!(zone(&state, charm), Zone::Graveyard);
     assert_eq!(zone(&state, stories), Zone::Exile, "exiled, not graveyard");
     assert!(state.players[0].hand.is_empty());
+}
+
+// ---- Deceit --------------------------------------------------------------------------
+
+const UB: Pip = Pip::Hybrid(ManaColor::U, ManaColor::B);
+
+#[test]
+fn deceit_is_full_with_its_printed_characteristics() {
+    let def = &CARD_DEFS[usize::from(id(DECEIT))];
+    assert_eq!(def.capability, CardCapability::Full);
+    assert!(def.is_executable() && def.has_full_support());
+    assert_eq!(def.types, &[CardType::Creature]);
+    assert_eq!(def.subtypes, &[Subtype::Elemental, Subtype::Incarnation]);
+    assert_eq!((def.power, def.toughness), (Some(5), Some(5)));
+    assert_eq!(def.mana_value, 6);
+    assert_eq!(def.cost.generic, 4);
+    assert_eq!(def.cost.pips, &[UB, UB]);
+    // Evoke {U/B}{U/B}.
+    let evoke = def.alt_cost.as_ref().expect("evoke");
+    assert_eq!(evoke.condition, AltCostCondition::Always);
+    let [CostComponent::Mana(cost)] = evoke.components else {
+        panic!("evoke is a mana cost: {:?}", evoke.components);
+    };
+    assert_eq!((cost.generic, cost.x_count), (0, 0));
+    assert_eq!(cost.pips, &[UB, UB]);
+}
+
+/// Casts Deceit from P0's hand with this floating mana, for its evoke cost
+/// when `evoke`. Returns Deceit and whether both casting modes were offered.
+fn cast_deceit(
+    state: &mut GameState,
+    colored: &[ManaColor],
+    colorless: u8,
+    evoke: bool,
+) -> (ObjectId, bool) {
+    let deceit = put(state, P0, DECEIT, Zone::Hand);
+    pool(state, P0, colored, colorless);
+    cast(state, deceit);
+    let mut offered = false;
+    if let Decision::ChooseCastMode { options, .. } = next(state) {
+        assert_eq!(options.len(), 2, "{options:?}");
+        assert!(options.contains(&CastMode::Normal) && options.contains(&CastMode::Alternative));
+        offered = true;
+        let mode = if evoke {
+            CastMode::Alternative
+        } else {
+            CastMode::Normal
+        };
+        act(state, Action::ChooseCastMode(mode));
+    }
+    (deceit, offered)
+}
+
+/// How Deceit's controller answers its triggers.
+#[derive(Clone, Copy, Default)]
+struct DeceitPlan {
+    /// Order the evoke sacrifice to resolve before the other trigger.
+    sacrifice_first: bool,
+    /// The bounce trigger's target; `None` chooses no target.
+    bounce: Option<ObjectId>,
+    /// The nonland card to choose from the revealed hand.
+    discard: Option<ObjectId>,
+    /// Return once Deceit's triggers are on the stack, before any resolves.
+    stop_on_stack: bool,
+}
+
+/// What Deceit's triggers offered.
+#[derive(Debug, Default)]
+struct DeceitRun {
+    /// The bounce trigger's legal targets and whether it may take none.
+    bounce: Option<(Vec<Target>, bool)>,
+    /// The discard trigger's legal targets.
+    opponent: Option<Vec<Target>>,
+    /// The revealed hand's cards offered to Deceit's controller.
+    discard: Option<Vec<Target>>,
+    /// Whether two or more triggers had to be ordered.
+    ordered: bool,
+}
+
+/// Resolves Deceit and its enters triggers following `plan`.
+fn run_deceit(state: &mut GameState, deceit: ObjectId, plan: DeceitPlan) -> DeceitRun {
+    let mut run = DeceitRun::default();
+    for _ in 0..200 {
+        match next(state) {
+            Decision::OrderTriggers { player, pending } => {
+                assert_eq!(player, P0);
+                run.ordered = true;
+                // Triggers are put on the stack in this order, so the last
+                // resolves first.
+                let sacrifice = popular_w16_v1::evoke_sacrifice();
+                let mut order: Vec<usize> = (0..pending.len()).collect();
+                order.sort_by_key(|&i| (pending[i].effect == sacrifice) == plan.sacrifice_first);
+                act(state, Action::OrderTriggers(order));
+            }
+            Decision::ChooseTargets {
+                player,
+                legal_targets,
+                can_finish,
+                ..
+            } => {
+                assert_eq!(player, P0);
+                if legal_targets.iter().any(|t| matches!(t, Target::Player(_))) {
+                    run.opponent = Some(legal_targets);
+                    act(state, Action::ChooseTarget(Target::Player(P1)));
+                } else {
+                    run.bounce = Some((legal_targets, can_finish));
+                    match plan.bounce {
+                        Some(target) => act(state, Action::ChooseTarget(Target::Object(target))),
+                        None => act(state, Action::FinishEffectSelection),
+                    }
+                }
+            }
+            Decision::ChooseEffectTargets {
+                player,
+                legal_targets,
+                ..
+            } => {
+                assert_eq!(player, P0, "Deceit's controller chooses the card");
+                run.discard = Some(legal_targets);
+                let card = plan.discard.expect("a card to choose");
+                act(state, Action::ChooseEffectTarget(Target::Object(card)));
+            }
+            Decision::CastSpellOrPass { .. }
+                if state.stack.is_empty() && state.engine.pending_triggers.is_empty() =>
+            {
+                return run
+            }
+            Decision::CastSpellOrPass { .. }
+                if plan.stop_on_stack
+                    && zone(state, deceit) == Zone::Battlefield
+                    && state.engine.pending_triggers.is_empty() =>
+            {
+                return run
+            }
+            Decision::CastSpellOrPass { .. } => act(state, Action::Pass),
+            other => panic!("unexpected choice: {other:?}"),
+        }
+    }
+    panic!("Deceit did not resolve");
+}
+
+/// P1's 3/4 creature and land, and P0's own artifact.
+fn deceit_board(state: &mut GameState) -> (ObjectId, ObjectId, ObjectId) {
+    let endurance = put(state, P1, ENDURANCE, Zone::Battlefield);
+    let land = put(state, P1, "Plains", Zone::Battlefield);
+    let stone = put(state, P0, STONE, Zone::Battlefield);
+    (endurance, land, stone)
+}
+
+#[test]
+fn deceit_cast_with_two_blue_returns_another_nonland_permanent_to_its_owners_hand() {
+    let mut state = plains();
+    let (endurance, land, stone) = deceit_board(&mut state);
+    let (deceit, offered) = cast_deceit(&mut state, &[ManaColor::U, ManaColor::U], 4, false);
+    assert!(offered, "evoke is offered beside the printed cost");
+    let run = run_deceit(
+        &mut state,
+        deceit,
+        DeceitPlan {
+            bounce: Some(endurance),
+            ..Default::default()
+        },
+    );
+    let (targets, can_finish) = run.bounce.expect("the {U}{U} trigger");
+    assert!(can_finish, "up to one");
+    assert!(targets.contains(&Target::Object(endurance)));
+    assert!(targets.contains(&Target::Object(stone)), "any controller's");
+    assert!(
+        !targets.contains(&Target::Object(deceit)),
+        "another permanent"
+    );
+    assert!(
+        !targets.contains(&Target::Object(land)),
+        "a nonland permanent"
+    );
+    assert!(run.opponent.is_none(), "{{B}}{{B}} was not spent");
+    assert!(!run.ordered, "one trigger, and no evoke sacrifice");
+    assert_eq!(zone(&state, endurance), Zone::Hand);
+    assert!(state.players[1].hand.contains(&endurance));
+    assert_eq!(zone(&state, deceit), Zone::Battlefield);
+    assert_eq!(zone(&state, stone), Zone::Battlefield);
+}
+
+#[test]
+fn deceit_cast_with_two_black_makes_the_opponent_discard_a_nonland_card_of_your_choice() {
+    let mut state = plains();
+    let (endurance, _, _) = deceit_board(&mut state);
+    let land = put(&mut state, P1, "Plains", Zone::Hand);
+    let stone = put(&mut state, P1, STONE, Zone::Hand);
+    let inspector = put(&mut state, P1, INSPECTOR, Zone::Hand);
+    let (deceit, _) = cast_deceit(&mut state, &[ManaColor::B, ManaColor::B], 4, false);
+    let run = run_deceit(
+        &mut state,
+        deceit,
+        DeceitPlan {
+            discard: Some(inspector),
+            ..Default::default()
+        },
+    );
+    assert_eq!(
+        run.opponent,
+        Some(vec![Target::Player(P1)]),
+        "target opponent"
+    );
+    let offered = run.discard.expect("a nonland card is chosen");
+    assert_eq!(offered.len(), 2, "{offered:?}");
+    assert!(
+        offered.contains(&Target::Object(stone)) && offered.contains(&Target::Object(inspector))
+    );
+    assert!(run.bounce.is_none(), "{{U}}{{U}} was not spent");
+    assert_eq!(zone(&state, inspector), Zone::Graveyard);
+    assert!(state.players[1].graveyard.contains(&inspector));
+    assert_eq!(state.players[1].hand, vec![land, stone]);
+    assert_eq!(zone(&state, endurance), Zone::Battlefield);
+    assert_eq!(zone(&state, deceit), Zone::Battlefield);
+}
+
+/// Only two hybrid pips exist, so both triggers prove the mana spent on the
+/// generic part counts too.
+#[test]
+fn deceit_counts_every_blue_and_black_mana_spent_to_cast_it() {
+    let mut state = plains();
+    let (endurance, _, _) = deceit_board(&mut state);
+    let inspector = put(&mut state, P1, INSPECTOR, Zone::Hand);
+    let (deceit, _) = cast_deceit(
+        &mut state,
+        &[ManaColor::U, ManaColor::U, ManaColor::B, ManaColor::B],
+        2,
+        false,
+    );
+    let run = run_deceit(
+        &mut state,
+        deceit,
+        DeceitPlan {
+            bounce: Some(endurance),
+            discard: Some(inspector),
+            ..Default::default()
+        },
+    );
+    assert!(run.ordered, "both triggers");
+    assert!(run.bounce.is_some() && run.opponent.is_some());
+    assert_eq!(zone(&state, endurance), Zone::Hand);
+    assert_eq!(zone(&state, inspector), Zone::Graveyard);
+    assert_eq!(zone(&state, deceit), Zone::Battlefield);
+}
+
+#[test]
+fn deceit_with_one_blue_and_one_black_spent_has_no_enters_trigger() {
+    let mut state = plains();
+    let (endurance, _, _) = deceit_board(&mut state);
+    let inspector = put(&mut state, P1, INSPECTOR, Zone::Hand);
+    let (deceit, _) = cast_deceit(&mut state, &[ManaColor::U, ManaColor::B], 4, false);
+    settled(&mut state);
+    assert_eq!(zone(&state, deceit), Zone::Battlefield);
+    assert_eq!(zone(&state, endurance), Zone::Battlefield);
+    assert_eq!(zone(&state, inspector), Zone::Hand);
+}
+
+#[test]
+fn deceit_evoke_needs_blue_or_black_mana() {
+    let mut state = plains();
+    let deceit = put(&mut state, P0, DECEIT, Zone::Hand);
+    pool(&mut state, P0, &[], 2);
+    assert!(!castable(&mut state, deceit));
+    pool(&mut state, P0, &[ManaColor::U], 0);
+    assert!(
+        !castable(&mut state, deceit),
+        "{{U/B}}{{U/B}} with one colored mana"
+    );
+    empty_pool(&mut state, P0);
+    pool(&mut state, P0, &[ManaColor::U, ManaColor::B], 0);
+    assert!(castable(&mut state, deceit));
+}
+
+#[test]
+fn deceit_evoked_for_two_blue_returns_a_permanent_and_is_sacrificed() {
+    let mut state = plains();
+    let (endurance, _, _) = deceit_board(&mut state);
+    let (deceit, _) = cast_deceit(&mut state, &[ManaColor::U, ManaColor::U], 0, true);
+    let run = run_deceit(
+        &mut state,
+        deceit,
+        DeceitPlan {
+            bounce: Some(endurance),
+            ..Default::default()
+        },
+    );
+    assert!(run.ordered, "the bounce and the evoke sacrifice");
+    assert!(run.opponent.is_none());
+    assert_eq!(zone(&state, endurance), Zone::Hand);
+    assert_eq!(zone(&state, deceit), Zone::Graveyard);
+    assert!(state.players[0].graveyard.contains(&deceit));
+}
+
+#[test]
+fn deceit_evoked_for_two_black_makes_the_opponent_discard_and_is_sacrificed() {
+    let mut state = plains();
+    let stone = put(&mut state, P1, STONE, Zone::Hand);
+    let (deceit, _) = cast_deceit(&mut state, &[ManaColor::B, ManaColor::B], 0, true);
+    let run = run_deceit(
+        &mut state,
+        deceit,
+        DeceitPlan {
+            discard: Some(stone),
+            ..Default::default()
+        },
+    );
+    assert!(run.ordered);
+    assert!(run.bounce.is_none());
+    assert_eq!(run.discard, Some(vec![Target::Object(stone)]));
+    assert_eq!(zone(&state, stone), Zone::Graveyard);
+    assert_eq!(zone(&state, deceit), Zone::Graveyard);
+}
+
+#[test]
+fn deceit_evoked_for_blue_and_black_is_only_sacrificed() {
+    let mut state = plains();
+    let (endurance, _, _) = deceit_board(&mut state);
+    let inspector = put(&mut state, P1, INSPECTOR, Zone::Hand);
+    let (deceit, _) = cast_deceit(&mut state, &[ManaColor::U, ManaColor::B], 0, true);
+    settled(&mut state);
+    assert_eq!(zone(&state, deceit), Zone::Graveyard);
+    assert_eq!(zone(&state, endurance), Zone::Battlefield);
+    assert_eq!(zone(&state, inspector), Zone::Hand);
+}
+
+/// The intervening-if is about the cast, so it still holds when the trigger
+/// resolves after the evoked Deceit is gone.
+#[test]
+fn deceit_sacrificed_first_still_returns_its_target() {
+    let mut state = plains();
+    let (endurance, _, _) = deceit_board(&mut state);
+    let (deceit, _) = cast_deceit(&mut state, &[ManaColor::U, ManaColor::U], 0, true);
+    let run = run_deceit(
+        &mut state,
+        deceit,
+        DeceitPlan {
+            sacrifice_first: true,
+            bounce: Some(endurance),
+            stop_on_stack: true,
+            ..Default::default()
+        },
+    );
+    assert!(run.ordered);
+    assert_eq!(state.stack.len(), 2);
+    // Both players pass: the sacrifice, on top, resolves first.
+    act(&mut state, Action::Pass);
+    act(&mut state, Action::Pass);
+    let _ = next(&mut state);
+    assert_eq!(state.stack.len(), 1);
+    assert_eq!(zone(&state, deceit), Zone::Graveyard);
+    assert_eq!(zone(&state, endurance), Zone::Battlefield);
+    settled(&mut state);
+    assert_eq!(zone(&state, endurance), Zone::Hand);
+}
+
+#[test]
+fn deceit_may_return_no_permanent() {
+    let mut state = plains();
+    let (endurance, _, stone) = deceit_board(&mut state);
+    let (deceit, _) = cast_deceit(&mut state, &[ManaColor::U, ManaColor::U], 4, false);
+    let run = run_deceit(&mut state, deceit, DeceitPlan::default());
+    assert!(run.bounce.is_some_and(|(_, can_finish)| can_finish));
+    assert_eq!(zone(&state, endurance), Zone::Battlefield);
+    assert_eq!(zone(&state, stone), Zone::Battlefield);
+    assert_eq!(zone(&state, deceit), Zone::Battlefield);
+    assert!(state.players[0].hand.is_empty() && state.players[1].hand.is_empty());
+}
+
+#[test]
+fn deceit_returns_a_permanent_to_its_owners_hand_not_its_controllers() {
+    let mut state = plains();
+    // P0 controls P1's Mind Stone.
+    let stone = put(&mut state, P1, STONE, Zone::Battlefield);
+    state.players[1].battlefield.retain(|&id| id != stone);
+    state.players[0].battlefield.push(stone);
+    state.objects.get_mut(stone).controller = P0;
+    let (deceit, _) = cast_deceit(&mut state, &[ManaColor::U, ManaColor::U], 4, false);
+    run_deceit(
+        &mut state,
+        deceit,
+        DeceitPlan {
+            bounce: Some(stone),
+            ..Default::default()
+        },
+    );
+    assert_eq!(zone(&state, stone), Zone::Hand);
+    assert!(state.players[1].hand.contains(&stone));
+    assert!(!state.players[0].hand.contains(&stone));
+}
+
+#[test]
+fn deceit_returns_nothing_when_its_target_has_left() {
+    let mut state = plains();
+    let (endurance, _, stone) = deceit_board(&mut state);
+    let (deceit, _) = cast_deceit(&mut state, &[ManaColor::U, ManaColor::U], 4, false);
+    run_deceit(
+        &mut state,
+        deceit,
+        DeceitPlan {
+            bounce: Some(endurance),
+            stop_on_stack: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(state.stack.len(), 1, "the bounce trigger");
+    event::propose_and_commit(
+        &mut state,
+        ProposedEvent::zone_change(endurance, Zone::Exile),
+    );
+    settled(&mut state);
+    assert_eq!(zone(&state, endurance), Zone::Exile);
+    assert_eq!(zone(&state, stone), Zone::Battlefield);
+    assert_eq!(zone(&state, deceit), Zone::Battlefield);
+}
+
+#[test]
+fn deceit_reveals_a_hand_without_nonland_cards_and_discards_nothing() {
+    let mut state = plains();
+    let plains_card = put(&mut state, P1, "Plains", Zone::Hand);
+    let island = put(&mut state, P1, "Island", Zone::Hand);
+    let (deceit, _) = cast_deceit(&mut state, &[ManaColor::B, ManaColor::B], 4, false);
+    let run = run_deceit(&mut state, deceit, DeceitPlan::default());
+    assert!(run.opponent.is_some(), "the trigger still targets");
+    assert!(run.discard.is_none(), "no nonland card to choose");
+    assert_eq!(state.players[1].hand, vec![plains_card, island]);
+    assert!(state.players[1].graveyard.is_empty());
+}
+
+/// Reanimated, Deceit was not cast: no mana was spent and its evoke cost was
+/// not paid.
+#[test]
+fn deceit_put_onto_the_battlefield_without_being_cast_triggers_nothing() {
+    let mut state = plains();
+    let (endurance, _, _) = deceit_board(&mut state);
+    let inspector = put(&mut state, P1, INSPECTOR, Zone::Hand);
+    let deceit = put(&mut state, P0, DECEIT, Zone::Graveyard);
+    event::propose_and_commit(
+        &mut state,
+        ProposedEvent::zone_change(deceit, Zone::Battlefield),
+    );
+    settled(&mut state);
+    assert_eq!(zone(&state, deceit), Zone::Battlefield);
+    assert_eq!(zone(&state, endurance), Zone::Battlefield);
+    assert_eq!(zone(&state, inspector), Zone::Hand);
 }

@@ -37,14 +37,20 @@ pub(super) fn activated_ability_recipes_for(_name: &str) -> &'static [ActivatedA
 
 pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
     match name {
+        "Deceit" => "evoke:ub_ub;etb_if_uu_spent:up_to_one_other_target_nonland_permanent:return_to_owners_hand;etb_if_bb_spent:target_opponent:reveal_hand_choose_nonland_discard;etb_if_evoked:sacrifice_source",
         "Theorix Charm" => "spell:choose_one:counter_noncreature_spell_unless_pays_2|target_creature_minus_2_minus_2_eot|mill_3_then_draw_1",
         "Winternight Stories" => "spell:draw_3_then_discard_2_unless_discard_creature_card;harmonize:4U_tap_up_to_one_creature_reduce_generic_by_power",
         _ => "",
     }
 }
 
-pub(super) fn alt_cost_for(_name: &str) -> &'static str {
-    "None"
+/// Deceit's Evoke {U/B}{U/B} (Vibrance's and Wistfulness's hybrid evoke
+/// shape).
+pub(super) fn alt_cost_for(name: &str) -> &'static str {
+    match name {
+        "Deceit" => "Some(AltCostDef { components: &[CostComponent::Mana(Cost { pips: &[Pip::Hybrid(ManaColor::U, ManaColor::B), Pip::Hybrid(ManaColor::U, ManaColor::B)], generic: 0, x_count: 0 })], condition: AltCostCondition::Always })",
+        _ => "None",
+    }
 }
 
 pub(super) fn mode2_for(name: &str) -> &'static str {

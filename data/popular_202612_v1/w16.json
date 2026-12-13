@@ -3,7 +3,7 @@
  "cards": [
   {
    "name": "Deceit",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{4}{U/B}{U/B}",
    "mana_value": 6,
    "colors": [
@@ -26,8 +26,14 @@
     "standard-top10-dimir-reanimator"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "evoke_color_spent",
+   "mechanics": [
+    "evoke",
+    "etb_trigger",
+    "mana_spent_condition",
+    "bounce",
+    "hand_reveal_discard"
+   ]
   },
   {
    "name": "Theorix Charm",
