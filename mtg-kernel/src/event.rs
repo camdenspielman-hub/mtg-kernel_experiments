@@ -10218,7 +10218,9 @@ fn materialize_zone_change_v1(
     #[cfg(feature = "popular-202612-fixtures")]
     let card_copy_token = from_zone == Zone::Stack
         && to_zone == Zone::Battlefield
-        && crate::popular_w14_v1::is_card_copy(state, id);
+        && (crate::popular_w14_v1::is_card_copy(state, id)
+            // Lane w16: a copy Uldaros Theorix's trigger cast.
+            || crate::popular_w16_v1::is_card_copy(state, id));
     {
         let obj = state.objects.get_mut(id);
         obj.zone = to_zone;

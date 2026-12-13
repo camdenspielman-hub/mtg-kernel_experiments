@@ -291,6 +291,8 @@ fn standard_shape(filter: StandardTargetV1) -> TargetShape {
         S::PopularW07V1(_) => NoPermanentSlot,
         #[cfg(feature = "popular-202612-fixtures")]
         S::PopularW15V1(_) => NoPermanentSlot,
+        #[cfg(feature = "popular-202612-fixtures")]
+        S::PopularW16V1(_) => NoPermanentSlot,
         S::CreatureThenGraveyardCardsV1 => LeadingPermanentSlot,
         S::PlayerThenPlayerV1
         | S::PlayerThenGraveyardCardsV1

@@ -900,6 +900,11 @@ pub(crate) fn resolution_cast_card(
         E3ChoiceKindV1::PopularW14V1(_) => {
             return crate::popular_w14_v1::resolution_cast_card(choice, selected);
         }
+        // Uldaros Theorix's free cast of a card copy (lane w16).
+        #[cfg(feature = "popular-202612-fixtures")]
+        E3ChoiceKindV1::PopularW16V1(_) => {
+            return crate::popular_w16_v1::resolution_cast_card(choice, selected);
+        }
         _ => return None,
     }
     selected
@@ -910,6 +915,11 @@ pub(crate) fn resolution_cast_card(
 /// The largest mana value the spell a resolution cast answer casts may have,
 /// if it is limited (cascade).
 pub(crate) fn resolution_cast_limit(choice: &E3ChoiceV1) -> Option<u16> {
+    // Uldaros Theorix: what is left of the total mana value of 6 (lane w16).
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let E3ChoiceKindV1::PopularW16V1(_) = choice.kind {
+        return crate::popular_w16_v1::resolution_cast_limit(choice);
+    }
     crate::eternal_legacy_e5b_v1::resolution_cast_limit(choice)
 }
 
@@ -938,6 +948,12 @@ pub(crate) fn validate_resolution_cast(
     #[cfg(feature = "popular-202612-fixtures")]
     if let E3ChoiceKindV1::PopularW14V1(_) = choice.kind {
         return crate::popular_w14_v1::validate_resolution_cast(
+            suspended, choice, selected, permission,
+        );
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let E3ChoiceKindV1::PopularW16V1(_) = choice.kind {
+        return crate::popular_w16_v1::validate_resolution_cast(
             suspended, choice, selected, permission,
         );
     }

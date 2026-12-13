@@ -1,6 +1,9 @@
 //! Card hooks for the December 2026 Standard top-10 lane w16: Dimir Reanimator.
 //! Cards: Deceit, Theorix Charm, Uldaros Theorix, Winternight Stories, Doomsday Excruciator.
 //!
+//! Uldaros Theorix has only flying here; its entry trigger is runtime-only
+//! (`popular_w16_v1::triggers_for`).
+//!
 //! `build_standard_top10_v1` consults every function here for every card,
 //! so each function answers only for this lane's cards and returns its
 //! default for every other name. Edit only this lane's cards.
@@ -27,8 +30,11 @@ pub(super) fn special_for(name: &str) -> Option<Special> {
     }
 }
 
-pub(super) fn keywords_for(_name: &str) -> &'static [&'static str] {
-    &[]
+pub(super) fn keywords_for(name: &str) -> &'static [&'static str] {
+    match name {
+        "Uldaros Theorix" => &["Keywords::FLYING"],
+        _ => &[],
+    }
 }
 
 pub(super) fn activated_ability_recipes_for(_name: &str) -> &'static [ActivatedAbilityRecipe] {
@@ -40,6 +46,7 @@ pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
         "Deceit" => "evoke:ub_ub;etb_if_uu_spent:up_to_one_other_target_nonland_permanent:return_to_owners_hand;etb_if_bb_spent:target_opponent:reveal_hand_choose_nonland_discard;etb_if_evoked:sacrifice_source",
         "Theorix Charm" => "spell:choose_one:counter_noncreature_spell_unless_pays_2|target_creature_minus_2_minus_2_eot|mill_3_then_draw_1",
         "Winternight Stories" => "spell:draw_3_then_discard_2_unless_discard_creature_card;harmonize:4U_tap_up_to_one_creature_reduce_generic_by_power",
+        "Uldaros Theorix" => "flying;etb_if_cast:up_to_one_target_nonland_card_of_each_card_type_in_your_graveyard:exile_then_copy:cast_any_copies_free_total_mana_value_6:permanent_copies_become_tokens",
         _ => "",
     }
 }

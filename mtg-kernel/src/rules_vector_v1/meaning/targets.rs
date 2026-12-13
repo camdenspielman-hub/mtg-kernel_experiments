@@ -825,6 +825,8 @@ fn standard_target_obj(filter: crate::standard_cards_v1::StandardTargetV1) -> Ob
         S::PopularW07V1(_) => ObjF::AnyCard,
         #[cfg(feature = "popular-202612-fixtures")]
         S::PopularW15V1(_) => ObjF::AnyCard,
+        #[cfg(feature = "popular-202612-fixtures")]
+        S::PopularW16V1(_) => ObjF::AnyCard,
         S::SpellOrPermanentV1 => ObjF::Permanent,
     }
 }
@@ -982,6 +984,8 @@ pub(super) fn standard_target_origin(
         S::PopularW07V1(_) => (Some(ZoneF::Graveyard), Some(RelF::You)),
         #[cfg(feature = "popular-202612-fixtures")]
         S::PopularW15V1(_) => (Some(ZoneF::Graveyard), None),
+        #[cfg(feature = "popular-202612-fixtures")]
+        S::PopularW16V1(_) => (Some(ZoneF::Graveyard), Some(RelF::You)),
         S::SpellOrPermanentV1 => (Some(ZoneF::Battlefield), None),
     }
 }
@@ -1544,6 +1548,14 @@ fn standard_target_spec(filter: crate::standard_cards_v1::StandardTargetV1, out:
         // Pit of Offerings: up to three cards from either graveyard.
         #[cfg(feature = "popular-202612-fixtures")]
         S::PopularW15V1(_) => {
+            object(out, ObjF::AnyCard, relation, zone);
+            out.target(TargetAtom::MultipleTargets);
+            out.target(TargetAtom::UpTo);
+        }
+        // Uldaros Theorix: up to one nonland card of each card type from
+        // your graveyard.
+        #[cfg(feature = "popular-202612-fixtures")]
+        S::PopularW16V1(_) => {
             object(out, ObjF::AnyCard, relation, zone);
             out.target(TargetAtom::MultipleTargets);
             out.target(TargetAtom::UpTo);

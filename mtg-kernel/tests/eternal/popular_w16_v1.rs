@@ -3,7 +3,8 @@
 #![cfg(feature = "popular-202612-fixtures")]
 
 use mtg_kernel::card_def::{
-    card_id_by_name, AltCostCondition, CardCapability, CardType, CostComponent, Subtype, CARD_DEFS,
+    card_id_by_name, AltCostCondition, CardCapability, CardType, CostComponent, Keywords, Subtype,
+    Supertype, CARD_DEFS,
 };
 use mtg_kernel::engine::{self, Action, CastMode, Decision, OptionalCostChoice};
 use mtg_kernel::event::{self, ProposedEvent};
@@ -1173,4 +1174,629 @@ fn deceit_put_onto_the_battlefield_without_being_cast_triggers_nothing() {
     assert_eq!(zone(&state, deceit), Zone::Battlefield);
     assert_eq!(zone(&state, endurance), Zone::Battlefield);
     assert_eq!(zone(&state, inspector), Zone::Hand);
+}
+
+// ---- Uldaros Theorix ------------------------------------------------------------------
+
+const ULDAROS: &str = "Uldaros Theorix";
+/// The most targets: one per nonland card type (Battle has no card type
+/// here).
+const ULDAROS_TARGETS: usize = 7;
+/// A 2/2 flying creature card with mana value 3.
+const SPECTER: &str = "Hypnotic Specter";
+/// A sorcery with mana value 2: draw two cards and lose 2 life.
+const WHISPER: &str = "Night's Whisper";
+/// An instant with mana value 1 and a target.
+const BOLT: &str = "Lightning Bolt";
+/// A Kindred instant with mana value 1 and a target.
+const TARFIRE: &str = "Tarfire";
+/// An enchantment with mana value 1.
+const SEAL: &str = "Seal of Fire";
+/// A planeswalker with mana value 2.
+const WRENN: &str = "Wrenn and Six";
+/// An artifact creature with mana value 1.
+const GINGERBRUTE: &str = "Gingerbrute";
+/// An artifact creature with {X} in its mana cost (mana value 0) that enters
+/// with X +1/+1 counters.
+const STONECOIL: &str = "Stonecoil Serpent";
+
+fn life(state: &GameState, player: PlayerId) -> i32 {
+    state.players[player.index()].life
+}
+
+/// Whether `object` is listed in any zone or on the stack.
+fn exists(state: &GameState, object: ObjectId) -> bool {
+    state.exile.contains(&object)
+        || state.stack.iter().any(|item| item.source == object)
+        || [P0, P1].into_iter().any(|seat| {
+            let zones = &state.players[seat.index()];
+            zones.hand.contains(&object)
+                || zones.library.contains(&object)
+                || zones.graveyard.contains(&object)
+                || zones.battlefield.contains(&object)
+        })
+}
+
+/// Casts Uldaros Theorix from P0's hand with exactly {3}{U}{B}{B}. The spell
+/// is left on the stack.
+fn cast_uldaros(state: &mut GameState) -> ObjectId {
+    let uldaros = put(state, P0, ULDAROS, Zone::Hand);
+    pool(state, P0, &[ManaColor::U, ManaColor::B, ManaColor::B], 3);
+    cast(state, uldaros);
+    uldaros
+}
+
+/// The open target choice of Uldaros's entry trigger: how many targets are
+/// left and the legal ones. It may always stop ("up to").
+fn uldaros_target_choice(state: &mut GameState, uldaros: ObjectId) -> (usize, Vec<Target>) {
+    match settle(state) {
+        Some(Decision::ChooseTargets {
+            player,
+            spell,
+            remaining,
+            legal_targets,
+            can_finish,
+        }) => {
+            assert_eq!((player, spell), (P0, uldaros));
+            assert!(can_finish, "up to one of each");
+            (usize::from(remaining), legal_targets)
+        }
+        other => panic!("expected Uldaros's targets, got {other:?}"),
+    }
+}
+
+/// Targets `targets` with Uldaros's entry trigger, in order, and finishes
+/// the choice. The trigger is left on the stack.
+fn target_uldaros(state: &mut GameState, uldaros: ObjectId, targets: &[ObjectId]) {
+    for (index, &target) in targets.iter().enumerate() {
+        let (remaining, legal) = uldaros_target_choice(state, uldaros);
+        assert_eq!(remaining, ULDAROS_TARGETS - index);
+        assert!(
+            legal.contains(&Target::Object(target)),
+            "{target:?} not in {legal:?}"
+        );
+        act(state, Action::ChooseTarget(Target::Object(target)));
+    }
+    if targets.len() < ULDAROS_TARGETS {
+        uldaros_target_choice(state, uldaros);
+        act(state, Action::FinishEffectSelection);
+    }
+    assert!(matches!(
+        next(state),
+        Decision::CastSpellOrPass { player: P0, .. }
+    ));
+    assert_eq!(state.stack.len(), 1, "the trigger is on the stack");
+}
+
+/// Resolves to the offer to cast a copy and returns the copies offered.
+fn cast_offer(state: &mut GameState) -> Vec<ObjectId> {
+    match settle(state) {
+        Some(Decision::ChooseEffectTargets {
+            player: P0,
+            min_targets: 0,
+            max_targets: 1,
+            can_finish: true,
+            legal_targets,
+            ..
+        }) => legal_targets
+            .into_iter()
+            .map(|target| match target {
+                Target::Object(copy) => copy,
+                other => panic!("a copy is offered, not {other:?}"),
+            })
+            .collect(),
+        other => panic!("expected Uldaros's cast offer, got {other:?}"),
+    }
+}
+
+/// The copy of `card` among `copies`: an exiled copy owned and controlled
+/// by P0 with `card`'s definition, which is not a token yet.
+fn copy_of(state: &GameState, copies: &[ObjectId], card: ObjectId) -> ObjectId {
+    let card_def = state.objects.get(card).card_def;
+    let found: Vec<ObjectId> = copies
+        .iter()
+        .copied()
+        .filter(|&copy| state.objects.get(copy).card_def == card_def)
+        .collect();
+    let [copy] = found[..] else {
+        panic!("one copy of {card:?} in {copies:?}");
+    };
+    assert_ne!(copy, card);
+    let live = state.objects.get(copy);
+    assert_eq!(live.zone, Zone::Exile);
+    assert!(state.exile.contains(&copy));
+    assert_eq!((live.owner, live.controller), (P0, P0));
+    assert!(!live.v4.is_token);
+    copy
+}
+
+fn cast_copy(state: &mut GameState, copy: ObjectId) {
+    act(state, Action::ChooseEffectTarget(Target::Object(copy)));
+}
+
+#[test]
+fn w16_batch_three_uldaros_is_full_with_its_printed_characteristics() {
+    let def = &CARD_DEFS[usize::from(id(ULDAROS))];
+    assert_eq!(def.capability, CardCapability::Full);
+    assert!(def.is_executable() && def.has_full_support());
+    assert_eq!(def.types, &[CardType::Creature]);
+    assert_eq!(def.subtypes, &[Subtype::Elder, Subtype::Sphinx]);
+    assert_eq!(def.supertypes, &[Supertype::Legendary]);
+    assert_eq!((def.power, def.toughness), (Some(5), Some(5)));
+    assert_eq!(def.mana_value, 6);
+    assert_eq!(def.cost.generic, 3);
+    assert_eq!(
+        def.cost.pips,
+        &[
+            Pip::Colored(ManaColor::U),
+            Pip::Colored(ManaColor::B),
+            Pip::Colored(ManaColor::B)
+        ]
+    );
+    assert!(def.alt_cost.is_none());
+    let mut state = plains();
+    let uldaros = put(&mut state, P0, ULDAROS, Zone::Battlefield);
+    assert!(engine::has_effective_keyword(
+        &state,
+        uldaros,
+        Keywords::FLYING
+    ));
+    // {3}{U}{B}{B}: two blue and one black is not enough.
+    let card = put(&mut state, P0, ULDAROS, Zone::Hand);
+    pool(
+        &mut state,
+        P0,
+        &[ManaColor::U, ManaColor::U, ManaColor::B],
+        3,
+    );
+    assert!(!castable(&mut state, card));
+    empty_pool(&mut state, P0);
+    pool(
+        &mut state,
+        P0,
+        &[ManaColor::U, ManaColor::B, ManaColor::B],
+        3,
+    );
+    assert!(castable(&mut state, card));
+}
+
+/// The full sequence: one target of each type, then three casts within the
+/// total of 6. The game is also saved at the first offer and restored, and
+/// both copies of the game end the same.
+#[test]
+fn uldaros_exiles_one_card_of_each_type_and_casts_copies_free_with_total_mana_value_six() {
+    let mut state = plains();
+    let specter = put(&mut state, P0, SPECTER, Zone::Graveyard);
+    let whisper = put(&mut state, P0, WHISPER, Zone::Graveyard);
+    let bolt = put(&mut state, P0, BOLT, Zone::Graveyard);
+    let stone = put(&mut state, P0, STONE, Zone::Graveyard);
+    let seal = put(&mut state, P0, SEAL, Zone::Graveyard);
+    let wrenn = put(&mut state, P0, WRENN, Zone::Graveyard);
+    let island = put(&mut state, P0, "Island", Zone::Graveyard);
+    let theirs = put(&mut state, P1, BOLT, Zone::Graveyard);
+    let uldaros = cast_uldaros(&mut state);
+    let (remaining, legal) = uldaros_target_choice(&mut state, uldaros);
+    assert_eq!(remaining, ULDAROS_TARGETS);
+    // Nonland cards in its controller's graveyard only.
+    let mut expected: Vec<Target> = [specter, whisper, bolt, stone, seal, wrenn]
+        .into_iter()
+        .map(Target::Object)
+        .collect();
+    let mut offered = legal.clone();
+    expected.sort_by_key(|t| format!("{t:?}"));
+    offered.sort_by_key(|t| format!("{t:?}"));
+    assert_eq!(offered, expected);
+    assert!(!legal.contains(&Target::Object(island)));
+    assert!(!legal.contains(&Target::Object(theirs)));
+    target_uldaros(
+        &mut state,
+        uldaros,
+        &[specter, whisper, bolt, stone, seal, wrenn],
+    );
+    let copies = cast_offer(&mut state);
+    // The six cards are exiled and each is copied.
+    for card in [specter, whisper, bolt, stone, seal, wrenn] {
+        assert_eq!(zone(&state, card), Zone::Exile);
+    }
+    assert_eq!(copies.len(), 6);
+    let [specter_copy, whisper_copy, bolt_copy, stone_copy, seal_copy, wrenn_copy] =
+        [specter, whisper, bolt, stone, seal, wrenn].map(|card| copy_of(&state, &copies, card));
+    let saved = serde_json::to_vec(&state).unwrap();
+    let mut restored: GameState = serde_json::from_slice(&saved).unwrap();
+    let mut live = state;
+    for branch in [&mut live, &mut restored] {
+        let hand = branch.players[0].hand.len();
+        // Hypnotic Specter (3): 3 left.
+        cast_copy(branch, specter_copy);
+        let mut offered = cast_offer(branch);
+        offered.sort();
+        let mut expected = vec![whisper_copy, bolt_copy, stone_copy, seal_copy, wrenn_copy];
+        expected.sort();
+        assert_eq!(offered, expected);
+        // Night's Whisper (2): 1 left, so only the mana value 1 copies.
+        cast_copy(branch, whisper_copy);
+        let mut offered = cast_offer(branch);
+        offered.sort();
+        let mut expected = vec![bolt_copy, seal_copy];
+        expected.sort();
+        assert_eq!(offered, expected);
+        // Lightning Bolt (1): nothing is left, so the casting ends.
+        cast_copy(branch, bolt_copy);
+        choose_target(branch, Target::Player(P1));
+        assert!(matches!(
+            next(branch),
+            Decision::CastSpellOrPass { player: P0, .. }
+        ));
+        // The trigger has finished resolving; the three copies are spells.
+        assert_eq!(branch.stack.len(), 3);
+        settled(branch);
+        // Nothing was paid: the pool was emptied by Uldaros himself.
+        assert_eq!(branch.players[0].mana_pool, [0; 6]);
+        assert_eq!(life(branch, P1), 17);
+        assert_eq!(life(branch, P0), 18);
+        assert_eq!(branch.players[0].hand.len(), hand + 2);
+        // The creature copy became a token; the cast instant and sorcery
+        // copies and the copies not cast no longer exist.
+        assert_eq!(zone(branch, specter_copy), Zone::Battlefield);
+        assert!(branch.objects.get(specter_copy).v4.is_token, "608.3f");
+        assert_eq!(branch.objects.get(specter_copy).controller, P0);
+        assert!(engine::has_effective_keyword(
+            branch,
+            specter_copy,
+            Keywords::FLYING
+        ));
+        for copy in [whisper_copy, bolt_copy, stone_copy, seal_copy, wrenn_copy] {
+            assert!(!exists(branch, copy), "{copy:?}");
+        }
+        assert!(branch.players[0]
+            .graveyard
+            .iter()
+            .all(|&card| card == island));
+        // The cards themselves stay in exile.
+        for card in [specter, whisper, bolt, stone, seal, wrenn] {
+            assert_eq!(zone(branch, card), Zone::Exile);
+        }
+        assert_eq!(zone(branch, island), Zone::Graveyard);
+        assert_eq!(zone(branch, theirs), Zone::Graveyard);
+        assert_eq!(zone(branch, uldaros), Zone::Battlefield);
+    }
+    assert_eq!(live.state_hash(), restored.state_hash());
+}
+
+/// "Up to one target nonland card of each card type": every target fills a
+/// different card type it has, and a card with two types fills either.
+#[test]
+fn uldaros_targets_at_most_one_card_of_each_card_type() {
+    let mut state = plains();
+    let elves = put(&mut state, P0, ELVES, Zone::Graveyard);
+    let inspector = put(&mut state, P0, INSPECTOR, Zone::Graveyard);
+    let gingerbrute = put(&mut state, P0, GINGERBRUTE, Zone::Graveyard);
+    let stone = put(&mut state, P0, STONE, Zone::Graveyard);
+    let bolt = put(&mut state, P0, BOLT, Zone::Graveyard);
+    let tarfire = put(&mut state, P0, TARFIRE, Zone::Graveyard);
+    let uldaros = cast_uldaros(&mut state);
+    let (_, legal) = uldaros_target_choice(&mut state, uldaros);
+    assert_eq!(legal.len(), 6);
+    act(
+        &mut state,
+        Action::ChooseTarget(Target::Object(gingerbrute)),
+    );
+    // The artifact creature is the artifact or the creature: either kind of
+    // card still fits.
+    let (_, legal) = uldaros_target_choice(&mut state, uldaros);
+    for card in [elves, inspector, stone, bolt, tarfire] {
+        assert!(legal.contains(&Target::Object(card)), "{card:?}");
+    }
+    assert!(!legal.contains(&Target::Object(gingerbrute)), "distinct");
+    act(&mut state, Action::ChooseTarget(Target::Object(stone)));
+    // Mind Stone is the artifact, so Gingerbrute is the creature.
+    let (_, legal) = uldaros_target_choice(&mut state, uldaros);
+    let mut legal_sorted = legal.clone();
+    legal_sorted.sort_by_key(|t| format!("{t:?}"));
+    let mut expected = vec![Target::Object(bolt), Target::Object(tarfire)];
+    expected.sort_by_key(|t| format!("{t:?}"));
+    assert_eq!(legal_sorted, expected);
+    act(&mut state, Action::ChooseTarget(Target::Object(tarfire)));
+    // Tarfire is a Kindred instant: it leaves the instant to Lightning Bolt.
+    let (_, legal) = uldaros_target_choice(&mut state, uldaros);
+    assert_eq!(legal, vec![Target::Object(bolt)]);
+    act(&mut state, Action::ChooseTarget(Target::Object(bolt)));
+    let (remaining, legal) = uldaros_target_choice(&mut state, uldaros);
+    assert_eq!(remaining, ULDAROS_TARGETS - 4);
+    assert!(legal.is_empty(), "{legal:?}");
+    act(&mut state, Action::FinishEffectSelection);
+    let copies = cast_offer(&mut state);
+    assert_eq!(copies.len(), 4);
+    for card in [gingerbrute, stone, tarfire, bolt] {
+        assert_eq!(zone(&state, card), Zone::Exile);
+        copy_of(&state, &copies, card);
+    }
+    assert_eq!(zone(&state, elves), Zone::Graveyard);
+    assert_eq!(zone(&state, inspector), Zone::Graveyard);
+}
+
+/// Declining casts nothing: the cards stay exiled and the copies cease to
+/// exist.
+#[test]
+fn uldaros_may_cast_no_copy() {
+    let mut state = plains();
+    let specter = put(&mut state, P0, SPECTER, Zone::Graveyard);
+    let bolt = put(&mut state, P0, BOLT, Zone::Graveyard);
+    let uldaros = cast_uldaros(&mut state);
+    target_uldaros(&mut state, uldaros, &[specter, bolt]);
+    let copies = cast_offer(&mut state);
+    assert_eq!(copies.len(), 2);
+    act(&mut state, Action::FinishEffectSelection);
+    settled(&mut state);
+    for copy in copies {
+        assert!(!exists(&state, copy), "{copy:?}");
+    }
+    assert_eq!(zone(&state, specter), Zone::Exile);
+    assert_eq!(zone(&state, bolt), Zone::Exile);
+    assert_eq!(life(&state, P1), 20);
+    assert_eq!(state.players[0].battlefield, vec![uldaros]);
+}
+
+/// Declining after a cast ends the casting with the rest uncast.
+#[test]
+fn uldaros_may_stop_after_casting_some_copies() {
+    let mut state = plains();
+    let elves = put(&mut state, P0, ELVES, Zone::Graveyard);
+    let bolt = put(&mut state, P0, BOLT, Zone::Graveyard);
+    let uldaros = cast_uldaros(&mut state);
+    target_uldaros(&mut state, uldaros, &[elves, bolt]);
+    let copies = cast_offer(&mut state);
+    let elves_copy = copy_of(&state, &copies, elves);
+    let bolt_copy = copy_of(&state, &copies, bolt);
+    cast_copy(&mut state, elves_copy);
+    assert_eq!(cast_offer(&mut state), vec![bolt_copy]);
+    act(&mut state, Action::FinishEffectSelection);
+    settled(&mut state);
+    assert!(!exists(&state, bolt_copy));
+    assert_eq!(life(&state, P1), 20);
+    assert_eq!(zone(&state, elves_copy), Zone::Battlefield);
+    assert!(state.objects.get(elves_copy).v4.is_token);
+    assert_eq!(state.players[0].battlefield, vec![uldaros, elves_copy]);
+}
+
+/// A token copy is a token: it ceases to exist once it leaves the
+/// battlefield, and the card it copied stays in exile.
+#[test]
+fn uldaros_creature_copy_is_a_token_that_ceases_to_exist_when_it_dies() {
+    let mut state = plains();
+    let specter = put(&mut state, P0, SPECTER, Zone::Graveyard);
+    let uldaros = cast_uldaros(&mut state);
+    target_uldaros(&mut state, uldaros, &[specter]);
+    let copies = cast_offer(&mut state);
+    let copy = copy_of(&state, &copies, specter);
+    cast_copy(&mut state, copy);
+    settled(&mut state);
+    assert_eq!(zone(&state, copy), Zone::Battlefield);
+    assert!(state.objects.get(copy).v4.is_token);
+    event::propose_and_commit(
+        &mut state,
+        ProposedEvent::zone_change(copy, Zone::Graveyard),
+    );
+    settled(&mut state);
+    assert!(!exists(&state, copy));
+    assert!(state.players[0].graveyard.is_empty());
+    assert_eq!(zone(&state, specter), Zone::Exile);
+}
+
+/// "If you cast him": put onto the battlefield from a graveyard, Uldaros
+/// does not trigger.
+#[test]
+fn uldaros_put_onto_the_battlefield_without_being_cast_does_not_trigger() {
+    let mut state = plains();
+    let bolt = put(&mut state, P0, BOLT, Zone::Graveyard);
+    let uldaros = put(&mut state, P0, ULDAROS, Zone::Graveyard);
+    event::propose_and_commit(
+        &mut state,
+        ProposedEvent::zone_change(uldaros, Zone::Battlefield),
+    );
+    settled(&mut state);
+    assert_eq!(zone(&state, uldaros), Zone::Battlefield);
+    assert_eq!(zone(&state, bolt), Zone::Graveyard);
+    assert!(state.exile.is_empty());
+}
+
+/// With nothing in its controller's graveyard the trigger has no target and
+/// does nothing.
+#[test]
+fn uldaros_with_no_nonland_card_in_the_graveyard_exiles_nothing() {
+    let mut state = plains();
+    let island = put(&mut state, P0, "Island", Zone::Graveyard);
+    let theirs = put(&mut state, P1, SPECTER, Zone::Graveyard);
+    let uldaros = cast_uldaros(&mut state);
+    let (_, legal) = uldaros_target_choice(&mut state, uldaros);
+    assert!(legal.is_empty(), "{legal:?}");
+    act(&mut state, Action::FinishEffectSelection);
+    settled(&mut state);
+    assert!(state.exile.is_empty());
+    assert_eq!(zone(&state, island), Zone::Graveyard);
+    assert_eq!(zone(&state, theirs), Zone::Graveyard);
+    assert_eq!(zone(&state, uldaros), Zone::Battlefield);
+}
+
+/// A target that left the graveyard is not exiled or copied; the legal ones
+/// are.
+#[test]
+fn uldaros_skips_a_target_that_left_the_graveyard() {
+    let mut state = plains();
+    let specter = put(&mut state, P0, SPECTER, Zone::Graveyard);
+    let bolt = put(&mut state, P0, BOLT, Zone::Graveyard);
+    let uldaros = cast_uldaros(&mut state);
+    target_uldaros(&mut state, uldaros, &[specter, bolt]);
+    // The Bolt leaves and returns: a new object, no longer the target.
+    event::propose_and_commit(&mut state, ProposedEvent::zone_change(bolt, Zone::Hand));
+    event::propose_and_commit(
+        &mut state,
+        ProposedEvent::zone_change(bolt, Zone::Graveyard),
+    );
+    let copies = cast_offer(&mut state);
+    assert_eq!(copies.len(), 1);
+    copy_of(&state, &copies, specter);
+    assert_eq!(zone(&state, specter), Zone::Exile);
+    assert_eq!(zone(&state, bolt), Zone::Graveyard);
+}
+
+/// A copy of Deceit cast without paying its mana cost was not evoked and no
+/// mana was spent on it: it stays, and neither color trigger fires.
+#[test]
+fn uldaros_copy_of_deceit_is_neither_evoked_nor_paid_with_mana() {
+    let mut state = plains();
+    let (endurance, _, _) = deceit_board(&mut state);
+    let inspector = put(&mut state, P1, INSPECTOR, Zone::Hand);
+    let deceit = put(&mut state, P0, DECEIT, Zone::Graveyard);
+    let uldaros = cast_uldaros(&mut state);
+    target_uldaros(&mut state, uldaros, &[deceit]);
+    let copies = cast_offer(&mut state);
+    let copy = copy_of(&state, &copies, deceit);
+    cast_copy(&mut state, copy);
+    settled(&mut state);
+    assert_eq!(zone(&state, copy), Zone::Battlefield);
+    assert!(state.objects.get(copy).v4.is_token);
+    assert_eq!(zone(&state, endurance), Zone::Battlefield);
+    assert_eq!(zone(&state, inspector), Zone::Hand);
+    assert_eq!(zone(&state, deceit), Zone::Exile);
+}
+
+/// A spell with {X} cast without paying its mana cost has X = 0, so its
+/// mana value is 0: it fits after a copy of mana value 6.
+#[test]
+fn uldaros_casts_an_x_copy_with_x_zero_after_spending_all_six() {
+    let mut state = plains();
+    let deceit = put(&mut state, P0, DECEIT, Zone::Graveyard);
+    let stonecoil = put(&mut state, P0, STONECOIL, Zone::Graveyard);
+    let uldaros = cast_uldaros(&mut state);
+    target_uldaros(&mut state, uldaros, &[deceit, stonecoil]);
+    let copies = cast_offer(&mut state);
+    let deceit_copy = copy_of(&state, &copies, deceit);
+    let stonecoil_copy = copy_of(&state, &copies, stonecoil);
+    cast_copy(&mut state, deceit_copy);
+    assert_eq!(cast_offer(&mut state), vec![stonecoil_copy]);
+    cast_copy(&mut state, stonecoil_copy);
+    settled(&mut state);
+    // Stonecoil Serpent entered with no counters as a 0/0 and died; as a
+    // token it then ceased to exist.
+    assert!(!exists(&state, stonecoil_copy));
+    assert_eq!(zone(&state, deceit_copy), Zone::Battlefield);
+    assert_eq!(zone(&state, stonecoil), Zone::Exile);
+    assert!(state.players[0].graveyard.is_empty());
+}
+
+/// A copy whose mana value is more than what is left is not offered.
+#[test]
+fn uldaros_does_not_offer_a_copy_over_the_mana_value_left() {
+    let mut state = plains();
+    let deceit = put(&mut state, P0, DECEIT, Zone::Graveyard);
+    let bolt = put(&mut state, P0, BOLT, Zone::Graveyard);
+    let uldaros = cast_uldaros(&mut state);
+    target_uldaros(&mut state, uldaros, &[bolt, deceit]);
+    let copies = cast_offer(&mut state);
+    let deceit_copy = copy_of(&state, &copies, deceit);
+    let bolt_copy = copy_of(&state, &copies, bolt);
+    // Lightning Bolt first: 5 left, and Deceit's mana value is 6.
+    cast_copy(&mut state, bolt_copy);
+    choose_target(&mut state, Target::Player(P1));
+    settled(&mut state);
+    assert_eq!(life(&state, P1), 17);
+    assert!(!exists(&state, deceit_copy));
+    assert!(!exists(&state, bolt_copy));
+    assert_eq!(state.players[0].battlefield, vec![uldaros]);
+}
+
+/// Plays a deck of Uldaros Theorix and cheap black spells through the public
+/// JSONL session. Each seat casts and targets whenever it can and casts the
+/// copies it is offered; the trigger's targets and the cast offer are
+/// encoded, and the game reaches a natural end.
+#[test]
+fn uldaros_plays_through_the_public_session() {
+    use mtg_kernel::limited_session_v1::{CustomCardCountV1, CustomDeckV1, LimitedJsonlServerV1};
+    use serde_json::{json, Value};
+
+    let deck = CustomDeckV1 {
+        cards: [
+            (ULDAROS, 4),
+            (WHISPER, 8),
+            (STONE, 8),
+            (SPECTER, 4),
+            ("Island", 18),
+            ("Swamp", 18),
+        ]
+        .into_iter()
+        .map(|(name, count)| CustomCardCountV1 {
+            name: name.into(),
+            count,
+        })
+        .collect(),
+        companion: None,
+    };
+    let uldaros_id = u64::from(id(ULDAROS));
+    let rank = |action: &Value| -> u8 {
+        let semantic = &action["semantic"];
+        match semantic["action_kind"].as_str().unwrap() {
+            "choose_target" | "choose_effect_target" => 0,
+            "play_land" => 1,
+            "cast_spell" => 2,
+            "choose_attacker_inclusion" | "choose_blocker_inclusion"
+                if semantic["include"] == true =>
+            {
+                3
+            }
+            "pass" => 10,
+            "activate_mana_ability" | "activate_ability" => 11,
+            _ => 5,
+        }
+    };
+    let (mut targets, mut casts) = (0, 0);
+    for seed in [0x5160_0001_u64, 0x5160_0002] {
+        let mut server = LimitedJsonlServerV1::new_with_public_shroud_v1();
+        let mut request = json!({"schema_version":5,"request_type":"reset","request_id":"reset",
+            "decks":[deck.clone(), deck.clone()],"episode_id":seed,"env_seed":seed,
+            "max_physical_decisions":65536,"max_policy_steps":65536})
+        .to_string();
+        let mut random = seed;
+        let mut finished = false;
+        for index in 0..65536 {
+            let reply: Value = serde_json::from_str(&server.handle_line(&request)).unwrap();
+            assert_ne!(
+                reply["response_type"], "error",
+                "seed={seed} step={index}: {reply}"
+            );
+            if reply["response_type"] == "terminal" {
+                assert_eq!(
+                    reply["terminal"]["terminal_code"], "natural_game_over",
+                    "seed={seed}: {reply}"
+                );
+                finished = true;
+                break;
+            }
+            let decision = &reply["decision"];
+            let actions = decision["legal_actions"].as_array().unwrap();
+            let best = actions.iter().map(rank).min().unwrap();
+            let tied: Vec<&Value> = actions.iter().filter(|a| rank(a) == best).collect();
+            random = random
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let action = tied[((random >> 33) % tied.len() as u64) as usize];
+            let semantic = &action["semantic"];
+            // Uldaros's trigger targets and its cast offers are sourced by
+            // Uldaros on the battlefield.
+            let from_uldaros = semantic["source"]["card_db_id"] == uldaros_id
+                && semantic["source"]["zone"] == "Battlefield";
+            targets += usize::from(semantic["action_kind"] == "choose_target" && from_uldaros);
+            casts += usize::from(semantic["action_kind"] == "choose_effect_target" && from_uldaros);
+            request = json!({"schema_version":5,"request_type":"step",
+                "request_id":format!("step-{index}"),"episode_id":decision["episode_id"],
+                "expected_step":decision["step"],"selected_index":action["selected_index"],
+                "selected_action_id":action["stable_id"]})
+            .to_string();
+        }
+        assert!(finished, "seed={seed} did not reach a natural end");
+    }
+    assert!(
+        targets > 0 && casts > 0,
+        "targets {targets}, copy casts {casts}"
+    );
 }
