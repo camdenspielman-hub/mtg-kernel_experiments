@@ -3,15 +3,18 @@
 #![cfg(feature = "popular-202612-fixtures")]
 
 use mtg_kernel::card_def::{
-    card_id_by_name, AltCostCondition, CardCapability, CardType, EntersTappedUnlessControllerDef,
-    Keywords, Supertype, CARD_DEFS,
+    card_id_by_name, AltCostCondition, AttachmentDef, AuraCreatureStaticDef, CardCapability,
+    CardDef, CardType, DynamicCountDef, EntersTappedUnlessControllerDef, GenericCostReductionDef,
+    Keywords, Subtype, Supertype, TargetSpec, CARD_DEFS,
 };
 use mtg_kernel::engine::{self, Action, CastMode, Decision};
 use mtg_kernel::event::{self, ProposedEvent};
 use mtg_kernel::ids::{ObjectId, PlayerId};
 use mtg_kernel::mana::ManaColor;
 use mtg_kernel::popular_counters_v1::{counter_count, CounterV1};
+use mtg_kernel::rl::legal_action_candidates_v1;
 use mtg_kernel::state::{GameObject, GameState, ObjectStateV4, Step, Target, Zone};
+use mtg_kernel::surface_v2::{HarnessSurfaceV2, SurfaceAction, SurfaceDecision};
 
 const CARDS: &[&str] = &[
     "Ba Sing Se",
@@ -1374,4 +1377,659 @@ fn elven_passage_fetch_is_a_landfall() {
     let land = passage_fetch(&mut state, passage, true, Some((2, 1))).unwrap();
     assert!(!state.objects.get(land).tapped);
     assert_eq!(plus_one_counters(&state, chocobo), 1);
+}
+
+// ---------------------------------------------------------------------------
+// Batch 3 helpers
+// ---------------------------------------------------------------------------
+
+const NURSERY: &str = "Sapling Nursery";
+const TREEFOLK: &str = "Treefolk Token";
+const WORLDWAGON: &str = "Lumbering Worldwagon";
+const RESOLVE: &str = "Meltstrider's Resolve";
+
+fn def(name: &str) -> &'static CardDef {
+    &CARD_DEFS[id(name) as usize]
+}
+
+/// Puts `count` tapped `name` lands onto `player`'s battlefield (they add no
+/// mana).
+fn tapped_lands(state: &mut GameState, player: PlayerId, name: &str, count: usize) -> Vec<ObjectId> {
+    (0..count)
+        .map(|_| {
+            let land = put(state, player, name, Zone::Battlefield);
+            state.objects.get_mut(land).tapped = true;
+            land
+        })
+        .collect()
+}
+
+fn damage(state: &GameState, object: ObjectId) -> i32 {
+    state.objects.get(object).damage as i32
+}
+
+fn attached_to(state: &GameState, aura: ObjectId) -> Option<ObjectId> {
+    state.objects.get(aura).v4.attached_to.map(|link| link.object)
+}
+
+/// Crews `vehicle` with `members`, then lets the animation resolve.
+fn crew(state: &mut GameState, vehicle: ObjectId, members: &[ObjectId]) {
+    assert!(activatable(state, vehicle, 0), "crew not activatable");
+    act(state, Action::ActivateAbility(vehicle, 0));
+    for &member in members {
+        match next(state) {
+            Decision::ChooseEffectTargets { legal_targets, .. } => {
+                assert!(legal_targets.contains(&Target::Object(member)));
+                act(state, Action::ChooseEffectTarget(Target::Object(member)));
+            }
+            other => panic!("expected a crew choice, got {other:?}"),
+        }
+    }
+    if let Decision::ChooseEffectTargets {
+        can_finish: true, ..
+    } = next(state)
+    {
+        act(state, Action::FinishEffectSelection);
+    }
+    settled(state);
+}
+
+/// P0 attacks with `attackers`; the game plays on to P0's second main phase
+/// with an empty stack. `answer` answers other choices.
+fn attack_with(
+    state: &mut GameState,
+    attackers: Vec<ObjectId>,
+    answer: impl FnMut(&GameState, &Decision) -> Option<Action>,
+) {
+    run_until(state, |s| s.step == Step::DeclareAttackers, |_, _| None);
+    act(state, Action::DeclareAttackers(attackers));
+    run_until(
+        state,
+        |s| {
+            s.step == Step::Main2
+                && s.stack.is_empty()
+                && s.engine.pending_triggers.is_empty()
+                && s.engine.pending_effect.is_none()
+        },
+        answer,
+    );
+}
+
+/// P0 attacks with `attackers`; returns each attacker's legal blockers at
+/// P1's declare-blockers decision.
+fn to_blocks(state: &mut GameState, attackers: Vec<ObjectId>) -> Vec<(ObjectId, Vec<ObjectId>)> {
+    run_until(state, |s| s.step == Step::DeclareAttackers, |_, _| None);
+    act(state, Action::DeclareAttackers(attackers));
+    for _ in 0..50 {
+        match next(state) {
+            Decision::DeclareBlockers { legal_blockers, .. } => return legal_blockers,
+            Decision::CastSpellOrPass { .. } => act(state, Action::Pass),
+            Decision::OrderTriggers { pending, .. } => {
+                act(state, Action::OrderTriggers((0..pending.len()).collect()))
+            }
+            other => panic!("expected blockers, got {other:?}"),
+        }
+    }
+    panic!("no declare-blockers decision");
+}
+
+/// Forges a control change of the permanent `object` to `to`.
+fn give_control(state: &mut GameState, object: ObjectId, to: PlayerId) {
+    let from = state.objects.get(object).controller;
+    state.players[from.index()]
+        .battlefield
+        .retain(|&permanent| permanent != object);
+    state.players[to.index()].battlefield.push(object);
+    state.objects.get_mut(object).controller = to;
+}
+
+/// Casts Meltstrider's Resolve from P0's hand at `host` and resolves the
+/// Aura spell. Returns the Aura and the next choice (its enter trigger's
+/// target prompt, when it has one).
+fn enchant(state: &mut GameState, host: ObjectId) -> (ObjectId, Option<Decision>) {
+    let aura = put(state, P0, RESOLVE, Zone::Hand);
+    pool(state, P0, &[ManaColor::G], 0);
+    cast(state, aura, &[Target::Object(host)]);
+    let decision = settle(state);
+    (aura, decision)
+}
+
+/// `enchant`, answering the fight prompt with `target` (or declining).
+fn enchant_and_fight(state: &mut GameState, host: ObjectId, target: Option<ObjectId>) -> ObjectId {
+    let (aura, decision) = enchant(state, host);
+    match (decision, target) {
+        (Some(Decision::ChooseTargets { legal_targets, .. }), Some(target)) => {
+            assert!(legal_targets.contains(&Target::Object(target)));
+            act(state, Action::ChooseTarget(Target::Object(target)));
+        }
+        (
+            Some(Decision::ChooseTargets {
+                can_finish: true, ..
+            }),
+            None,
+        ) => act(state, Action::FinishEffectSelection),
+        (None, None) => {}
+        (other, _) => panic!("unexpected choice: {other:?}"),
+    }
+    settled(state);
+    aura
+}
+
+#[test]
+fn w11_batch_three_definitions_are_full() {
+    for name in [NURSERY, TREEFOLK, WORLDWAGON, RESOLVE] {
+        assert_eq!(def(name).capability, CardCapability::Full, "{name}");
+    }
+    let treefolk = def(TREEFOLK);
+    assert!(treefolk.is_token);
+    assert_eq!((treefolk.power, treefolk.toughness), (Some(3), Some(4)));
+    assert_eq!(treefolk.colors, [ManaColor::G]);
+    assert_eq!(treefolk.subtypes, [Subtype::Treefolk]);
+    assert_eq!(treefolk.keywords, Keywords::REACH);
+    let nursery = def(NURSERY);
+    assert_eq!(
+        nursery.generic_cost_reduction,
+        Some(GenericCostReductionDef {
+            generic_per_count: 1,
+            count: DynamicCountDef::ControllerBattlefieldSubtype(Subtype::Forest),
+        })
+    );
+    assert_eq!(nursery.activated_abilities.len(), 1);
+    assert!(!nursery.activated_abilities[0].sorcery_speed_only);
+    let wagon = def(WORLDWAGON);
+    assert_eq!(wagon.activated_abilities.len(), 1);
+    assert_eq!((wagon.power, wagon.toughness), (Some(0), Some(4)));
+    let resolve = def(RESOLVE);
+    assert_eq!(resolve.target_spec, TargetSpec::ControlledCreature);
+    assert_eq!(
+        resolve.attachment,
+        Some(AttachmentDef::AuraCreatureStatic(AuraCreatureStaticDef {
+            power: 0,
+            toughness: 2,
+            keywords: Keywords::NONE,
+            per_controlled_subtype: None,
+        }))
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Sapling Nursery and its Treefolk token
+// ---------------------------------------------------------------------------
+
+#[test]
+fn sapling_nursery_costs_one_less_for_each_forest_you_control() {
+    let mut state = forests();
+    tapped_lands(&mut state, P0, "Forest", 5);
+    tapped_lands(&mut state, P0, "Plains", 2);
+    // An opponent's Forests don't count.
+    tapped_lands(&mut state, P1, "Forest", 3);
+    let nursery = put(&mut state, P0, NURSERY, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::G, ManaColor::G], 0);
+    assert!(!castable(&mut state, nursery), "five Forests leave {{1}}{{G}}{{G}}");
+    // A nonbasic land with the Forest type counts.
+    tapped_lands(&mut state, P0, "Overgrown Tomb", 1);
+    cast(&mut state, nursery, &[]);
+    settled(&mut state);
+    assert_eq!(zone(&state, nursery), Zone::Battlefield);
+    assert_eq!(mana(&state, P0, ManaColor::G), 0);
+}
+
+#[test]
+fn sapling_nursery_affinity_reduces_only_generic_mana() {
+    let mut state = forests();
+    tapped_lands(&mut state, P0, "Forest", 9);
+    let nursery = put(&mut state, P0, NURSERY, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::G], 3);
+    assert!(!castable(&mut state, nursery), "{{G}}{{G}} is still owed");
+    pool(&mut state, P0, &[ManaColor::G], 0);
+    cast(&mut state, nursery, &[]);
+    settled(&mut state);
+    assert_eq!(zone(&state, nursery), Zone::Battlefield);
+    assert_eq!(mana(&state, P0, ManaColor::G), 0);
+    assert_eq!(mana(&state, P0, ManaColor::C), 3);
+}
+
+#[test]
+fn sapling_nursery_landfall_creates_a_three_four_green_treefolk_with_reach() {
+    let mut state = forests();
+    put(&mut state, P0, NURSERY, Zone::Battlefield);
+    // An opponent's land doesn't trigger it.
+    lands_enter_together(&mut state, P1, "Forest", 1);
+    priority(&mut state);
+    assert!(state.stack.is_empty());
+    assert!(battlefield_named(&state, P0, TREEFOLK).is_empty());
+    assert!(battlefield_named(&state, P1, TREEFOLK).is_empty());
+    play(&mut state, "Forest");
+    settled(&mut state);
+    let tokens = battlefield_named(&state, P0, TREEFOLK);
+    assert_eq!(tokens.len(), 1);
+    let token = tokens[0];
+    assert!(is_creature(&state, token));
+    assert_eq!(power_toughness(&state, token), (3, 4));
+    assert!(has(&state, token, Keywords::REACH));
+    assert!(engine::has_effective_subtype(&state, token, Subtype::Treefolk));
+    assert_eq!(state.objects.get(token).controller, P0);
+    // Two lands entering together: one token each.
+    lands_enter_together(&mut state, P0, "Forest", 2);
+    settled(&mut state);
+    assert_eq!(battlefield_named(&state, P0, TREEFOLK).len(), 3);
+}
+
+#[test]
+fn sapling_nursery_exiles_itself_to_make_your_treefolk_and_forests_indestructible() {
+    let mut state = forests();
+    let nursery = put(&mut state, P0, NURSERY, Zone::Battlefield);
+    let treefolk = put(&mut state, P0, TREEFOLK, Zone::Battlefield);
+    let forest = put(&mut state, P0, "Forest", Zone::Battlefield);
+    let tomb = put(&mut state, P0, "Overgrown Tomb", Zone::Battlefield);
+    let plains = put(&mut state, P0, "Plains", Zone::Battlefield);
+    let elves = put(&mut state, P0, "Llanowar Elves", Zone::Battlefield);
+    let enemy_forest = put(&mut state, P1, "Forest", Zone::Battlefield);
+    let enemy_treefolk = put(&mut state, P1, TREEFOLK, Zone::Battlefield);
+    pool(&mut state, P0, &[ManaColor::G], 1);
+    activate(&mut state, nursery, 0, &[]);
+    // Exiling it is part of the cost.
+    assert_eq!(zone(&state, nursery), Zone::Exile);
+    settled(&mut state);
+    for object in [treefolk, forest, tomb] {
+        assert!(has(&state, object, Keywords::INDESTRUCTIBLE));
+    }
+    for object in [plains, elves, enemy_forest, enemy_treefolk] {
+        assert!(!has(&state, object, Keywords::INDESTRUCTIBLE));
+    }
+    // Lethal damage doesn't destroy the Treefolk.
+    opponent_casts(&mut state, "Lightning Bolt", ManaColor::R, treefolk);
+    opponent_casts(&mut state, "Lightning Bolt", ManaColor::R, treefolk);
+    assert_eq!(damage(&state, treefolk), 6);
+    assert_eq!(zone(&state, treefolk), Zone::Battlefield);
+    // Neither does "Destroy all creatures"; the others die.
+    state.priority_player = P0;
+    let wrath = put(&mut state, P0, "Wrath of God", Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::W, ManaColor::W], 2);
+    cast(&mut state, wrath, &[]);
+    settled(&mut state);
+    assert_eq!(zone(&state, treefolk), Zone::Battlefield);
+    assert_eq!(zone(&state, elves), Zone::Graveyard);
+    assert!(battlefield_named(&state, P1, TREEFOLK).is_empty());
+    // "Destroy target land" leaves the Forest.
+    let mine = put(&mut state, P0, "Strip Mine", Zone::Battlefield);
+    activate(&mut state, mine, 0, &[Target::Object(forest)]);
+    settled(&mut state);
+    assert_eq!(zone(&state, mine), Zone::Graveyard);
+    assert_eq!(zone(&state, forest), Zone::Battlefield);
+    // Until end of turn: its damage wears off at the same time (514.2).
+    to_next_turn(&mut state);
+    assert_eq!(zone(&state, treefolk), Zone::Battlefield);
+    assert_eq!(damage(&state, treefolk), 0);
+    for object in [treefolk, forest, tomb] {
+        assert!(!has(&state, object, Keywords::INDESTRUCTIBLE));
+    }
+}
+
+#[test]
+fn sapling_nursery_indestructible_reaches_only_what_it_saw_as_it_resolved() {
+    let mut state = forests();
+    let nursery = put(&mut state, P0, NURSERY, Zone::Battlefield);
+    put(&mut state, P0, NURSERY, Zone::Battlefield);
+    pool(&mut state, P0, &[ManaColor::G], 1);
+    activate(&mut state, nursery, 0, &[]);
+    settled(&mut state);
+    // The other Nursery's landfall makes a Treefolk after the resolution.
+    let forest = play(&mut state, "Forest");
+    settled(&mut state);
+    let tokens = battlefield_named(&state, P0, TREEFOLK);
+    assert_eq!(tokens.len(), 1);
+    assert!(!has(&state, tokens[0], Keywords::INDESTRUCTIBLE));
+    assert!(!has(&state, forest, Keywords::INDESTRUCTIBLE));
+}
+
+// ---------------------------------------------------------------------------
+// Lumbering Worldwagon
+// ---------------------------------------------------------------------------
+
+#[test]
+fn lumbering_worldwagon_power_is_the_number_of_lands_you_control() {
+    let mut state = forests();
+    let wagon = put(&mut state, P0, WORLDWAGON, Zone::Battlefield);
+    assert!(!is_creature(&state, wagon), "a Vehicle until crewed");
+    assert_eq!(power_toughness(&state, wagon), (0, 4));
+    put(&mut state, P0, "Forest", Zone::Battlefield);
+    put(&mut state, P0, "Overgrown Tomb", Zone::Battlefield);
+    tapped_lands(&mut state, P0, "Plains", 1);
+    // An opponent's lands don't count.
+    put(&mut state, P1, "Forest", Zone::Battlefield);
+    put(&mut state, P1, "Forest", Zone::Battlefield);
+    assert_eq!(power_toughness(&state, wagon), (3, 4));
+    let forest = play(&mut state, "Forest");
+    settled(&mut state);
+    assert_eq!(power_toughness(&state, wagon), (4, 4));
+    move_to(&mut state, forest, Zone::Graveyard);
+    assert_eq!(power_toughness(&state, wagon), (3, 4));
+}
+
+#[test]
+fn lumbering_worldwagon_enters_and_may_fetch_a_basic_tapped() {
+    let mut state = forests();
+    let wagon = put(&mut state, P0, WORLDWAGON, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::G], 2);
+    cast(&mut state, wagon, &[]);
+    let mut fetched = None;
+    settle_with(&mut state, |state, decision| match decision {
+        Decision::ChooseEffectOption {
+            player,
+            option_count,
+            ..
+        } => {
+            assert_eq!(player, P0);
+            assert_eq!(option_count, 2);
+            Action::ChooseEffectOption(1)
+        }
+        Decision::ChooseEffectTargets {
+            legal_targets,
+            selected_count: 0,
+            ..
+        } => {
+            let Target::Object(card) = legal_targets[0] else {
+                panic!("{legal_targets:?}")
+            };
+            let def = &CARD_DEFS[state.objects.get(card).card_def as usize];
+            assert!(def.is_land && def.supertypes.contains(&Supertype::Basic));
+            fetched = Some(card);
+            Action::ChooseEffectTarget(legal_targets[0])
+        }
+        other => panic!("unexpected choice: {other:?}"),
+    });
+    let fetched = fetched.expect("searched");
+    assert_eq!(zone(&state, wagon), Zone::Battlefield);
+    assert_eq!(zone(&state, fetched), Zone::Battlefield);
+    assert!(state.objects.get(fetched).tapped, "enters tapped");
+    assert_eq!(library_len(&state, P0), 19);
+    assert_eq!(power_toughness(&state, wagon), (1, 4));
+}
+
+#[test]
+fn lumbering_worldwagon_search_is_optional_and_declining_does_not_shuffle() {
+    let mut state = forests();
+    put(&mut state, P0, "Plains", Zone::Library);
+    let library = state.players[0].library.clone();
+    let wagon = put(&mut state, P0, WORLDWAGON, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::G], 2);
+    cast(&mut state, wagon, &[]);
+    settle_with(&mut state, |_, decision| match decision {
+        Decision::ChooseEffectOption { .. } => Action::ChooseEffectOption(0),
+        other => panic!("unexpected choice: {other:?}"),
+    });
+    assert_eq!(zone(&state, wagon), Zone::Battlefield);
+    assert_eq!(state.players[0].library, library);
+    assert_eq!(power_toughness(&state, wagon), (0, 4));
+}
+
+#[test]
+fn lumbering_worldwagon_crews_four_and_fetches_when_it_attacks() {
+    let mut state = forests();
+    let wagon = put(&mut state, P0, WORLDWAGON, Zone::Battlefield);
+    put(&mut state, P0, "Forest", Zone::Battlefield);
+    put(&mut state, P0, "Forest", Zone::Battlefield);
+    let first = put(&mut state, P0, TREEFOLK, Zone::Battlefield);
+    assert!(!activatable(&mut state, wagon, 0), "power 3 can't crew 4");
+    let second = put(&mut state, P0, TREEFOLK, Zone::Battlefield);
+    crew(&mut state, wagon, &[first, second]);
+    assert!(state.objects.get(first).tapped);
+    assert!(state.objects.get(second).tapped);
+    assert!(is_creature(&state, wagon));
+    assert!(engine::object_has_type(&state, wagon, CardType::Artifact));
+    assert_eq!(power_toughness(&state, wagon), (2, 4));
+    let mut fetched = None;
+    attack_with(&mut state, vec![wagon], |_, decision| match decision {
+        Decision::ChooseEffectOption { .. } => Some(Action::ChooseEffectOption(1)),
+        Decision::ChooseEffectTargets {
+            legal_targets,
+            selected_count: 0,
+            ..
+        } => {
+            fetched = Some(legal_targets[0]);
+            Some(Action::ChooseEffectTarget(legal_targets[0]))
+        }
+        _ => None,
+    });
+    let Some(Target::Object(fetched)) = fetched else {
+        panic!("the attack trigger searched")
+    };
+    assert_eq!(zone(&state, fetched), Zone::Battlefield);
+    assert!(state.objects.get(fetched).tapped);
+    // The fetched land counts before combat damage: three lands, three damage.
+    assert_eq!(life(&state, P1), 17);
+}
+
+// ---------------------------------------------------------------------------
+// Meltstrider's Resolve
+// ---------------------------------------------------------------------------
+
+#[test]
+fn meltstriders_resolve_enchants_only_a_creature_you_control_for_plus_zero_plus_two() {
+    let mut state = forests();
+    let harmonizer = put(&mut state, P0, HARMONIZER, Zone::Battlefield);
+    let enemy = put(&mut state, P1, "Thraben Inspector", Zone::Battlefield);
+    let aura = put(&mut state, P0, RESOLVE, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::G], 0);
+    let mut probe = state.clone();
+    assert!(castable(&mut probe, aura));
+    act(&mut probe, Action::CastSpell(aura));
+    match next(&mut probe) {
+        Decision::ChooseTargets { legal_targets, .. } => {
+            assert_eq!(legal_targets, vec![Target::Object(harmonizer)]);
+            assert!(!legal_targets.contains(&Target::Object(enemy)));
+        }
+        other => panic!("expected targets, got {other:?}"),
+    }
+    let aura = enchant_and_fight(&mut state, harmonizer, None);
+    assert_eq!(zone(&state, aura), Zone::Battlefield);
+    assert_eq!(attached_to(&state, aura), Some(harmonizer));
+    assert_eq!(power_toughness(&state, harmonizer), (4, 6));
+    assert_eq!(damage(&state, enemy), 0);
+}
+
+#[test]
+fn meltstriders_resolve_enchanted_creature_fights_up_to_one_opponent_creature() {
+    let mut state = forests();
+    let harmonizer = put(&mut state, P0, HARMONIZER, Zone::Battlefield);
+    let elves = put(&mut state, P0, "Llanowar Elves", Zone::Battlefield);
+    let enemy = put(&mut state, P1, "Thraben Inspector", Zone::Battlefield);
+    let (aura, decision) = enchant(&mut state, harmonizer);
+    match decision {
+        Some(Decision::ChooseTargets {
+            player,
+            legal_targets,
+            can_finish,
+            ..
+        }) => {
+            assert_eq!(player, P0);
+            // Only a creature an opponent controls, and the target is optional.
+            assert_eq!(legal_targets, vec![Target::Object(enemy)]);
+            assert!(!legal_targets.contains(&Target::Object(elves)));
+            assert!(can_finish);
+        }
+        other => panic!("expected the fight's target prompt, got {other:?}"),
+    }
+    act(&mut state, Action::ChooseTarget(Target::Object(enemy)));
+    settled(&mut state);
+    assert_eq!(zone(&state, enemy), Zone::Graveyard);
+    assert_eq!(damage(&state, harmonizer), 1);
+    assert_eq!(zone(&state, harmonizer), Zone::Battlefield);
+    assert_eq!(attached_to(&state, aura), Some(harmonizer));
+}
+
+#[test]
+fn meltstriders_resolve_fight_is_optional() {
+    // Declined.
+    let mut state = forests();
+    let harmonizer = put(&mut state, P0, HARMONIZER, Zone::Battlefield);
+    let enemy = put(&mut state, P1, "Thraben Inspector", Zone::Battlefield);
+    let aura = enchant_and_fight(&mut state, harmonizer, None);
+    assert_eq!(zone(&state, enemy), Zone::Battlefield);
+    assert_eq!(damage(&state, enemy), 0);
+    assert_eq!(damage(&state, harmonizer), 0);
+    assert_eq!(attached_to(&state, aura), Some(harmonizer));
+
+    // Nothing to fight.
+    let mut state = forests();
+    let harmonizer = put(&mut state, P0, HARMONIZER, Zone::Battlefield);
+    let (aura, decision) = enchant(&mut state, harmonizer);
+    match decision {
+        None => {}
+        Some(Decision::ChooseTargets {
+            legal_targets,
+            can_finish: true,
+            ..
+        }) if legal_targets.is_empty() => {
+            act(&mut state, Action::FinishEffectSelection);
+            settled(&mut state);
+        }
+        other => panic!("unexpected choice: {other:?}"),
+    }
+    assert_eq!(damage(&state, harmonizer), 0);
+    assert_eq!(attached_to(&state, aura), Some(harmonizer));
+    assert_eq!(power_toughness(&state, harmonizer), (4, 6));
+}
+
+#[test]
+fn meltstriders_resolve_gone_before_its_trigger_resolves_its_last_host_still_fights() {
+    let mut state = forests();
+    let harmonizer = put(&mut state, P0, HARMONIZER, Zone::Battlefield);
+    let enemy = put(&mut state, P1, "Thraben Inspector", Zone::Battlefield);
+    let (aura, decision) = enchant(&mut state, harmonizer);
+    assert!(matches!(decision, Some(Decision::ChooseTargets { .. })));
+    act(&mut state, Action::ChooseTarget(Target::Object(enemy)));
+    priority(&mut state);
+    assert_eq!(state.stack.len(), 1);
+    move_to(&mut state, aura, Zone::Graveyard);
+    settled(&mut state);
+    assert_eq!(zone(&state, enemy), Zone::Graveyard);
+    assert_eq!(damage(&state, harmonizer), 1);
+    assert_eq!(power_toughness(&state, harmonizer), (4, 4));
+}
+
+#[test]
+fn meltstriders_resolve_fight_deals_no_damage_when_either_creature_is_gone() {
+    // The enchanted creature left.
+    let mut state = forests();
+    let harmonizer = put(&mut state, P0, HARMONIZER, Zone::Battlefield);
+    let enemy = put(&mut state, P1, "Thraben Inspector", Zone::Battlefield);
+    let (aura, _) = enchant(&mut state, harmonizer);
+    act(&mut state, Action::ChooseTarget(Target::Object(enemy)));
+    priority(&mut state);
+    move_to(&mut state, harmonizer, Zone::Hand);
+    settled(&mut state);
+    assert_eq!(zone(&state, aura), Zone::Graveyard);
+    assert_eq!(zone(&state, enemy), Zone::Battlefield);
+    assert_eq!(damage(&state, enemy), 0);
+
+    // The target left.
+    let mut state = forests();
+    let harmonizer = put(&mut state, P0, HARMONIZER, Zone::Battlefield);
+    let enemy = put(&mut state, P1, "Thraben Inspector", Zone::Battlefield);
+    let (aura, _) = enchant(&mut state, harmonizer);
+    act(&mut state, Action::ChooseTarget(Target::Object(enemy)));
+    priority(&mut state);
+    move_to(&mut state, enemy, Zone::Hand);
+    settled(&mut state);
+    assert_eq!(damage(&state, harmonizer), 0);
+    assert_eq!(attached_to(&state, aura), Some(harmonizer));
+}
+
+#[test]
+fn meltstriders_resolve_enchanted_creature_cant_be_blocked_by_more_than_one_creature() {
+    let mut state = forests();
+    let harmonizer = put(&mut state, P0, HARMONIZER, Zone::Battlefield);
+    let treefolk = put(&mut state, P0, TREEFOLK, Zone::Battlefield);
+    let first = put(&mut state, P1, "Thraben Inspector", Zone::Battlefield);
+    let second = put(&mut state, P1, "Thraben Inspector", Zone::Battlefield);
+    enchant_and_fight(&mut state, harmonizer, None);
+    let legal = to_blocks(&mut state, vec![harmonizer, treefolk]);
+    for (attacker, blockers) in &legal {
+        assert!(blockers.contains(&first) && blockers.contains(&second), "{attacker}");
+    }
+    // Two blockers on the enchanted creature are refused; two on the other
+    // attacker are fine.
+    let error = engine::step(
+        &mut state.clone(),
+        Action::DeclareBlockers(vec![(first, harmonizer), (second, harmonizer)]),
+    )
+    .unwrap_err();
+    assert!(error.contains("more than 1"), "{error}");
+    engine::step(
+        &mut state.clone(),
+        Action::DeclareBlockers(vec![(first, treefolk), (second, treefolk)]),
+    )
+    .unwrap();
+    // The policy surface offers no block of it by two creatures.
+    let mut probe = state.clone();
+    let mut surface = HarnessSurfaceV2::new();
+    let mut offered = Vec::new();
+    for _ in 0..4 {
+        let decision = surface.next_decision(&mut probe);
+        let SurfaceDecision::DeclareBlockersForAttacker { attacker, .. } = decision else {
+            panic!("expected a per-attacker block decision, got {decision:?}")
+        };
+        let candidates = legal_action_candidates_v1(&decision, &probe).unwrap();
+        let sizes: Vec<usize> = candidates
+            .iter()
+            .map(|candidate| match &candidate.surface_action {
+                SurfaceAction::DeclareBlockersForAttacker(blockers) => blockers.len(),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        offered.push((attacker, sizes));
+        surface
+            .apply(&mut probe, SurfaceAction::DeclareBlockersForAttacker(Vec::new()))
+            .unwrap();
+        if offered.len() == 2 {
+            break;
+        }
+    }
+    for (attacker, sizes) in &offered {
+        let largest = sizes.iter().copied().max().unwrap();
+        if *attacker == harmonizer {
+            assert_eq!(largest, 1, "{sizes:?}");
+            assert_eq!(sizes.len(), 3, "no block, or either Inspector");
+        } else {
+            assert_eq!(largest, 2, "{sizes:?}");
+        }
+    }
+    assert_eq!(offered.len(), 2);
+    // One blocker is a legal block.
+    act(&mut state, Action::DeclareBlockers(vec![(first, harmonizer)]));
+    run_until(&mut state, |s| s.step == Step::Main2, |_, _| None);
+    assert_eq!(zone(&state, first), Zone::Graveyard);
+    assert_eq!(zone(&state, harmonizer), Zone::Battlefield);
+    assert_eq!(life(&state, P1), 17);
+}
+
+#[test]
+fn meltstriders_resolve_needs_its_controller_to_control_the_enchanted_creature() {
+    // Control of the host changes: the Aura is put into the graveyard.
+    let mut state = forests();
+    let harmonizer = put(&mut state, P0, HARMONIZER, Zone::Battlefield);
+    let aura = enchant_and_fight(&mut state, harmonizer, None);
+    assert_eq!(attached_to(&state, aura), Some(harmonizer));
+    give_control(&mut state, harmonizer, P1);
+    // The next state-based action check (after a land drop) sees it.
+    play(&mut state, "Forest");
+    settled(&mut state);
+    assert_eq!(zone(&state, aura), Zone::Graveyard);
+    assert_eq!(zone(&state, harmonizer), Zone::Battlefield);
+    assert_eq!(power_toughness(&state, harmonizer), (4, 4));
+
+    // Control changes while the Aura spell is on the stack: its target is
+    // illegal, so it doesn't resolve.
+    let mut state = forests();
+    let harmonizer = put(&mut state, P0, HARMONIZER, Zone::Battlefield);
+    let aura = put(&mut state, P0, RESOLVE, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::G], 0);
+    cast(&mut state, aura, &[Target::Object(harmonizer)]);
+    priority(&mut state);
+    give_control(&mut state, harmonizer, P1);
+    settled(&mut state);
+    assert_eq!(zone(&state, aura), Zone::Graveyard);
+    assert_eq!(power_toughness(&state, harmonizer), (4, 4));
 }

@@ -5122,6 +5122,11 @@ pub(crate) fn invalid_sba_aura(
         });
         return !valid;
     }
+    // "Enchant creature you control" (December lane w11).
+    #[cfg(feature = "popular-202612-fixtures")]
+    if crate::popular_w11_v1::aura_host_illegal(state, aura) {
+        return true;
+    }
     let Some(attachment) = definition.attachment else {
         return false;
     };

@@ -10,12 +10,29 @@ use super::standard_lands::StandardLandFields;
 #[allow(unused_imports)]
 use super::{AbilityCostRecipe, AbilityEffectRecipe, ActivatedAbilityRecipe, Special};
 
-pub(super) fn special_for(_name: &str) -> Option<Special> {
-    None
+/// Meltstrider's Resolve: "Enchant creature you control". The Aura spell
+/// targets a creature its caster controls and enters attached to it; its
+/// "+0/+2" is `attachment_for` below. Losing control of the host is the
+/// state-based action in `popular_w11_v1::aura_host_illegal`.
+pub(super) fn special_for(name: &str) -> Option<Special> {
+    match name {
+        "Meltstrider's Resolve" => Some(Special::Program {
+            target: "ControlledCreature",
+            recipe: "PutSourceOntoBattlefieldAttachedToTarget(Target0);enchant_creature_you_control",
+            effect: "EffectOp::PutSourceOntoBattlefieldAttachedToTarget { target: ObjectRef::Target(0) }",
+            mode2: None,
+        }),
+        _ => None,
+    }
 }
 
-pub(super) fn keywords_for(_name: &str) -> &'static [&'static str] {
-    &[]
+/// The Treefolk token Sapling Nursery creates: "3/4 green Treefolk creature
+/// token with reach".
+pub(super) fn keywords_for(name: &str) -> &'static [&'static str] {
+    match name {
+        "Treefolk Token" => &["Keywords::REACH"],
+        _ => &[],
+    }
 }
 
 /// Demolition Field: "{2}, {T}, Sacrifice this land: Destroy target
@@ -68,11 +85,39 @@ const ELVEN_PASSAGE: [ActivatedAbilityRecipe; 1] = [ActivatedAbilityRecipe {
     max_activations_per_turn: None,
 }];
 
+/// Sapling Nursery: "{1}{G}, Exile this enchantment: Treefolk and Forests
+/// you control gain indestructible until end of turn."
+const SAPLING_NURSERY: [ActivatedAbilityRecipe; 1] = [ActivatedAbilityRecipe {
+    cost: &[
+        AbilityCostRecipe::ManaCost("{1}{G}"),
+        AbilityCostRecipe::ExileSelf,
+    ],
+    effect: AbilityEffectRecipe::StandardProgram("crate::popular_w11_v1::sapling_nursery"),
+    activation_zone: "Battlefield",
+    sorcery_speed_only: false,
+    target_spec: "None",
+    activation_target_filter: "TargetSpecOnly",
+    max_activations_per_turn: None,
+}];
+
+/// Lumbering Worldwagon: "Crew 4", the shared Vehicle animation.
+const LUMBERING_WORLDWAGON: [ActivatedAbilityRecipe; 1] = [ActivatedAbilityRecipe {
+    cost: &[AbilityCostRecipe::Crew(4)],
+    effect: AbilityEffectRecipe::StandardProgram("crate::standard_cards_v1::crew_animation"),
+    activation_zone: "Battlefield",
+    sorcery_speed_only: false,
+    target_spec: "None",
+    activation_target_filter: "TargetSpecOnly",
+    max_activations_per_turn: None,
+}];
+
 pub(super) fn activated_ability_recipes_for(name: &str) -> &'static [ActivatedAbilityRecipe] {
     match name {
         "Demolition Field" => &DEMOLITION_FIELD,
         "Ba Sing Se" => &BA_SING_SE,
         "Elven Passage" => &ELVEN_PASSAGE,
+        "Sapling Nursery" => &SAPLING_NURSERY,
+        "Lumbering Worldwagon" => &LUMBERING_WORLDWAGON,
         _ => &[],
     }
 }
@@ -107,6 +152,19 @@ pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
             "activated_T_pay_1_life_sacrifice_self:search_basic_land_to_battlefield_tapped_then_shuffle:",
             "may_behold_elf_controlled_or_revealed_from_hand:untap_that_land"
         ),
+        "Sapling Nursery" => concat!(
+            "affinity_for_forests;",
+            "controlled_land_enters:create_token:Treefolk Token;",
+            "activated_1G_exile_self:controlled_treefolk_and_forests_at_resolution_",
+            "gain_indestructible_until_end_of_turn"
+        ),
+        "Lumbering Worldwagon" => concat!(
+            "etb_or_attacks:may_search_basic_land_to_battlefield_tapped_then_shuffle;",
+            "crew_4"
+        ),
+        "Meltstrider's Resolve" => {
+            "etb:enchanted_creature_last_known_host_fights_up_to_one_target_opponent_creature"
+        }
         _ => "",
     }
 }
@@ -175,12 +233,21 @@ pub(super) fn ward_cost_for(_name: &str) -> &'static str {
     "None"
 }
 
-pub(super) fn generic_cost_reduction_for(_name: &str) -> &'static str {
-    "None"
+/// Sapling Nursery: "Affinity for Forests (This spell costs {1} less to
+/// cast for each Forest you control.)"
+pub(super) fn generic_cost_reduction_for(name: &str) -> &'static str {
+    match name {
+        "Sapling Nursery" => "Some(GenericCostReductionDef { generic_per_count: 1, count: DynamicCountDef::ControllerBattlefieldSubtype(Subtype::Forest) })",
+        _ => "None",
+    }
 }
 
-pub(super) fn attachment_for(_name: &str) -> &'static str {
-    "None"
+/// Meltstrider's Resolve: "Enchanted creature gets +0/+2".
+pub(super) fn attachment_for(name: &str) -> &'static str {
+    match name {
+        "Meltstrider's Resolve" => "Some(AttachmentDef::AuraCreatureStatic(AuraCreatureStaticDef { power: 0, toughness: 2, keywords: Keywords::NONE, per_controlled_subtype: None }))",
+        _ => "None",
+    }
 }
 
 pub(super) fn mana_ability_def_for(_name: &str) -> &'static str {
@@ -199,8 +266,16 @@ pub(super) fn combat_static_rules_for(_name: &str) -> &'static str {
     "CombatStaticRulesDef::NONE"
 }
 
-pub(super) fn standard_static_recipe_for(_name: &str) -> &'static str {
-    ""
+/// Static abilities implemented in `popular_w11_v1`, named for the catalog
+/// identity.
+pub(super) fn standard_static_recipe_for(name: &str) -> &'static str {
+    match name {
+        // "This Vehicle's power is equal to the number of lands you control."
+        "Lumbering Worldwagon" => "cda_power:controlled_lands",
+        // "... and can't be blocked by more than one creature."
+        "Meltstrider's Resolve" => "enchanted_creature_cant_be_blocked_by_more_than_one",
+        _ => "",
+    }
 }
 
 pub(super) fn primary_mana_ability_colors(_name: &str) -> Option<Vec<&'static str>> {

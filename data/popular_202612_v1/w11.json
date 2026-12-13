@@ -147,7 +147,7 @@
   },
   {
    "name": "Lumbering Worldwagon",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{G}",
    "mana_value": 3,
    "colors": [
@@ -168,8 +168,15 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "vehicle",
+    "crew",
+    "characteristic_defining_power",
+    "etb_trigger",
+    "attack_trigger",
+    "library_search"
+   ]
   },
   {
    "name": "Mightform Harmonizer",
@@ -237,7 +244,7 @@
   },
   {
    "name": "Sapling Nursery",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{6}{G}{G}",
    "mana_value": 8,
    "colors": [
@@ -256,8 +263,15 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "affinity_for_forests",
+    "landfall",
+    "token_creation",
+    "activated_ability",
+    "exile_self_cost",
+    "grant_indestructible"
+   ]
   },
   {
    "name": "Sazh's Chocobo",
@@ -290,7 +304,7 @@
   },
   {
    "name": "Meltstrider's Resolve",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{G}",
    "mana_value": 1,
    "colors": [
@@ -312,8 +326,15 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "complex",
+   "mechanics": [
+    "aura",
+    "enchant_creature_you_control",
+    "etb_trigger",
+    "fight",
+    "toughness_boost",
+    "cant_be_blocked_by_more_than_one"
+   ]
   },
   {
    "name": "Pawpatch Formation",

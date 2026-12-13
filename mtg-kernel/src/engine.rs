@@ -21625,6 +21625,18 @@ pub(crate) fn minimum_blockers_required(state: &GameState, attacker: ObjectId) -
     )
 }
 
+/// The most creatures that may block `attacker` together, if limited
+/// (509.1b): Meltstrider's Resolve's "can't be blocked by more than one
+/// creature" (December lane w11).
+pub(crate) fn maximum_blockers_allowed(state: &GameState, attacker: ObjectId) -> Option<usize> {
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(maximum) = crate::popular_w11_v1::maximum_blockers(state, attacker) {
+        return Some(maximum);
+    }
+    let _ = (state, attacker);
+    None
+}
+
 pub(crate) fn legal_blockers_for(state: &GameState, attacker: ObjectId) -> Vec<ObjectId> {
     let attacker_obj = state.objects.get(attacker);
     let defender = attacker_obj.controller.opponent();
@@ -21722,7 +21734,9 @@ pub(crate) fn legal_blockers_for(state: &GameState, attacker: ObjectId) -> Vec<O
             true
         })
         .collect::<Vec<_>>();
-    if blockers.len() < minimum {
+    if blockers.len() < minimum
+        || maximum_blockers_allowed(state, attacker).is_some_and(|maximum| maximum < minimum)
+    {
         Vec::new()
     } else {
         blockers
@@ -41435,6 +41449,13 @@ pub(crate) fn validate_declare_blockers(
             return Err(format!(
                 "{attacker} requires at least {minimum} creatures to block it"
             ));
+        }
+        if let Some(maximum) = maximum_blockers_allowed(state, attacker) {
+            if assigned > maximum {
+                return Err(format!(
+                    "{attacker} can't be blocked by more than {maximum} creature(s)"
+                ));
+            }
         }
     }
 

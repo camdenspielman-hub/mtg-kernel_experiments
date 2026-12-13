@@ -46,8 +46,29 @@
 //!   Then its controller may behold an Elf (choose an Elf they control or
 //!   reveal an Elf card from their hand); if they do, that land untaps. "That
 //!   land" is the library card the search moved onto the battlefield.
+//! - Sapling Nursery: affinity for Forests (`generic_cost_reduction_for`
+//!   counts the Forests its caster controls). Landfall creates a 3/4 green
+//!   Treefolk token with reach. "{1}{G}, Exile this enchantment" gives the
+//!   Treefolk and Forests its controller controls as the ability resolves
+//!   indestructible until end of turn (611.2c: later arrivals don't gain it).
+//! - Lumbering Worldwagon: its power is the number of lands its controller
+//!   controls (a characteristic-defining ability, read through
+//!   `standard_statics_v1::characteristic_defining_power`). Whenever it
+//!   enters or attacks, its controller may search for a basic land card,
+//!   put it onto the battlefield tapped, then shuffle; declining neither
+//!   searches nor shuffles. Crew 4 is the shared Vehicle animation.
+//! - Meltstrider's Resolve: "Enchant creature you control" (cast at a
+//!   creature its caster controls; once another player controls the host,
+//!   the Aura is put into its owner's graveyard, 704.5m). It gives +0/+2.
+//!   Its enter trigger makes the enchanted creature fight up to one target
+//!   creature an opponent controls; "enchanted creature" is the Aura's host
+//!   as the trigger resolves, or the host it last had if the Aura has left
+//!   the battlefield (608.2h). If either creature is gone, or the target is
+//!   illegal, no damage is dealt (the fight rule). The enchanted creature
+//!   can't be blocked by more than one creature (`maximum_blockers`, read by
+//!   the blocker legality and the block enumerators).
 
-use crate::card_def::{Keywords, Subtype, TargetSpec, CARD_DEFS};
+use crate::card_def::{CardType, Keywords, Subtype, TargetSpec, CARD_DEFS};
 use crate::effect::{
     EffectContinuation, EffectFrame, EffectObjectBinding, EffectOp, ExecCtx, LibraryCardFilter,
     LibrarySearchDestinationV1, ObjectRef, PlayerRef,
@@ -68,6 +89,15 @@ const SAZHS_CHOCOBO: &str = "Sazh's Chocobo";
 const MIGHTFORM_HARMONIZER: &str = "Mightform Harmonizer";
 const BA_SING_SE: &str = "Ba Sing Se";
 const EARTHBENDER_ASCENSION: &str = "Earthbender Ascension";
+const SAPLING_NURSERY: &str = "Sapling Nursery";
+const TREEFOLK_TOKEN: &str = "Treefolk Token";
+const LUMBERING_WORLDWAGON: &str = "Lumbering Worldwagon";
+const MELTSTRIDERS_RESOLVE: &str = "Meltstrider's Resolve";
+
+/// Meltstrider's Resolve's fight: "up to one target creature an opponent
+/// controls."
+const MELTSTRIDER_TARGET: TargetSpec =
+    TargetSpec::StandardV1(StandardTargetV1::UpToOneOpponentCreatureV1);
 
 /// Earthbend's "target land you control" (wave C9a's filter).
 const EARTHBEND_TARGET: TargetSpec = crate::eternal_cube_c9a_v1::BADGERMOLE_ETB_TARGET;
@@ -110,6 +140,12 @@ pub enum OpV1 {
         land: ObjectLinkV4,
         elf: ObjectLinkV4,
     },
+    /// Sapling Nursery's ability: the Treefolk and Forests its controller
+    /// controls gain indestructible until end of turn.
+    NurseryIndestructibleV1,
+    /// Meltstrider's Resolve's enter trigger: the enchanted creature (last
+    /// known host if the Aura left) fights target 0, if one was chosen.
+    MeltstriderFightV1,
 }
 
 impl OpV1 {
@@ -121,7 +157,9 @@ impl OpV1 {
             OpV1::EarthbendV1 { .. }
             | OpV1::AscensionQuestV1
             | OpV1::AscensionReflexiveV1
-            | OpV1::ElvenPassageUntapV1 { .. } => false,
+            | OpV1::ElvenPassageUntapV1 { .. }
+            | OpV1::NurseryIndestructibleV1
+            | OpV1::MeltstriderFightV1 => false,
         }
     }
 }
@@ -152,7 +190,9 @@ pub(crate) fn drive(
         OpV1::EarthbendV1 { .. }
         | OpV1::AscensionQuestV1
         | OpV1::AscensionReflexiveV1
-        | OpV1::ElvenPassageUntapV1 { .. } => {
+        | OpV1::ElvenPassageUntapV1 { .. }
+        | OpV1::NurseryIndestructibleV1
+        | OpV1::MeltstriderFightV1 => {
             let ctx = continuation.ctx.clone();
             execute(leaf, &ctx, state);
             Ok(false)
@@ -172,6 +212,8 @@ pub(crate) fn execute(leaf: &OpV1, ctx: &ExecCtx, state: &mut GameState) {
         OpV1::AscensionQuestV1 => ascension_quest(ctx, state),
         OpV1::AscensionReflexiveV1 => ascension_reflexive_resolve(ctx, state),
         OpV1::ElvenPassageUntapV1 { land, elf } => elven_passage_untap(ctx, state, *land, *elf),
+        OpV1::NurseryIndestructibleV1 => nursery_indestructible(ctx, state),
+        OpV1::MeltstriderFightV1 => meltstrider_fight(ctx, state),
     }
 }
 
@@ -501,6 +543,186 @@ fn elven_passage_untap(
     }
 }
 
+// ---- Sapling Nursery ---------------------------------------------------------------
+
+/// "Landfall -- Whenever a land you control enters, create a 3/4 green
+/// Treefolk creature token with reach."
+fn nursery_treefolk() -> EffectOp {
+    EffectOp::CreateToken {
+        token_def: crate::card_def::card_id_by_name(TREEFOLK_TOKEN)
+            .expect("Sapling Nursery's Treefolk token"),
+        controller: PlayerRef::Controller,
+    }
+}
+
+/// Sapling Nursery's "{1}{G}, Exile this enchantment: Treefolk and Forests
+/// you control gain indestructible until end of turn."
+pub fn sapling_nursery() -> EffectOp {
+    op(OpV1::NurseryIndestructibleV1)
+}
+
+/// The permanents are fixed as the ability resolves (611.2c); a Treefolk or
+/// Forest that arrives later doesn't gain indestructible.
+fn nursery_indestructible(ctx: &ExecCtx, state: &mut GameState) {
+    let player = ctx.controller;
+    let affected: Vec<EffectObjectBinding> = state.players[player.index()]
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|&object| {
+            let live = state.objects.get(object);
+            live.zone == Zone::Battlefield
+                && live.controller == player
+                && (crate::engine::has_effective_subtype(state, object, Subtype::Treefolk)
+                    || crate::engine::has_effective_subtype(state, object, Subtype::Forest))
+        })
+        .map(|object| EffectObjectBinding {
+            object,
+            expected_zone: Zone::Battlefield,
+            expected_zone_change_count: state.objects.get(object).zone_change_count,
+        })
+        .collect();
+    for binding in affected {
+        crate::effect::install_temporary_boost(state, binding, 0, 0, Keywords::INDESTRUCTIBLE);
+    }
+}
+
+// ---- Lumbering Worldwagon ----------------------------------------------------------
+
+/// "Whenever this Vehicle enters or attacks, you may search your library for
+/// a basic land card, put it onto the battlefield tapped, then shuffle."
+fn worldwagon_search() -> EffectOp {
+    crate::eternal_cards_v1::may_search(PlayerRef::Controller, basic_land_to_battlefield_tapped())
+}
+
+/// "This Vehicle's power is equal to the number of lands you control." A
+/// characteristic-defining ability (604.3); the caller has checked that the
+/// object's printed abilities apply.
+pub(crate) fn characteristic_defining_power(state: &GameState, id: ObjectId) -> Option<i32> {
+    let object = state.objects.try_get(id)?;
+    if CARD_DEFS.get(usize::from(object.card_def))?.name != LUMBERING_WORLDWAGON {
+        return None;
+    }
+    let controller = object.controller;
+    let lands = state.players[controller.index()]
+        .battlefield
+        .iter()
+        .filter(|&&permanent| {
+            state.objects.get(permanent).controller == controller
+                && crate::engine::object_has_type(state, permanent, CardType::Land)
+        })
+        .count();
+    Some(i32::try_from(lands).unwrap_or(i32::MAX))
+}
+
+// ---- Meltstrider's Resolve ---------------------------------------------------------
+
+/// "When this Aura enters, enchanted creature fights up to one target
+/// creature an opponent controls."
+fn meltstrider_fight_trigger() -> EffectOp {
+    op(OpV1::MeltstriderFightV1)
+}
+
+fn is_meltstriders_resolve(card_def: u16) -> bool {
+    CARD_DEFS
+        .get(usize::from(card_def))
+        .is_some_and(|def| def.name == MELTSTRIDERS_RESOLVE)
+}
+
+/// The creature the Aura enchants as its ability resolves: its current host
+/// while it is the incarnation the ability came from, otherwise the host it
+/// had when the ability triggered (608.2h).
+fn enchanted_creature(ctx: &ExecCtx, state: &GameState) -> Option<ObjectLinkV4> {
+    let contract = ctx.ability_source_contract?;
+    let aura = ObjectLinkV4 {
+        object: contract.source,
+        zone_change_count: contract.zone_change_count,
+    };
+    if live_in(state, aura, Zone::Battlefield) {
+        state.objects.get(aura.object).v4.attached_to
+    } else {
+        contract.attached_to
+    }
+}
+
+/// Fight: each deals damage equal to its power to the other. If either is
+/// no longer a creature on the battlefield, or the target is illegal, no
+/// damage is dealt.
+fn meltstrider_fight(ctx: &ExecCtx, state: &mut GameState) {
+    let Some(host) = enchanted_creature(ctx, state) else {
+        return;
+    };
+    if !live_in(state, host, Zone::Battlefield)
+        || !crate::engine::object_has_type(state, host.object, CardType::Creature)
+    {
+        return;
+    }
+    // "Up to one": with no target chosen, there is nothing to fight.
+    let Some(other) = legal_object_target(ctx, state, 0, MELTSTRIDER_TARGET) else {
+        return;
+    };
+    if state.objects.get(other).zone != Zone::Battlefield
+        || !crate::engine::object_has_type(state, other, CardType::Creature)
+    {
+        return;
+    }
+    let first = host.object;
+    let first_power = crate::engine::effective_power(state, first).max(0);
+    if first == other {
+        // A creature fighting itself deals twice its power to itself.
+        let Some(amount) = first_power.checked_mul(2) else {
+            halt(state, ctx.source);
+            return;
+        };
+        if amount > 0 {
+            event::propose_and_commit(
+                state,
+                event::ProposedEvent::damage(first, Target::Object(first), amount),
+            );
+        }
+        return;
+    }
+    let other_power = crate::engine::effective_power(state, other).max(0);
+    let mut packets = Vec::with_capacity(2);
+    if first_power > 0 {
+        packets.push(event::ProposedEvent::damage(
+            first,
+            Target::Object(other),
+            first_power,
+        ));
+    }
+    if other_power > 0 {
+        packets.push(event::ProposedEvent::damage(
+            other,
+            Target::Object(first),
+            other_power,
+        ));
+    }
+    event::propose_and_commit_batch(state, packets);
+}
+
+/// "Enchant creature you control": Meltstrider's Resolve is illegally
+/// attached once its host is controlled by another player (704.5m).
+pub(crate) fn aura_host_illegal(state: &GameState, aura: &crate::state::GameObject) -> bool {
+    if aura.zone != Zone::Battlefield || !is_meltstriders_resolve(aura.card_def) {
+        return false;
+    }
+    aura.v4.attached_to.is_some_and(|link| {
+        state
+            .objects
+            .try_get(link.object)
+            .is_some_and(|host| host.controller != aura.controller)
+    })
+}
+
+/// "Enchanted creature ... can't be blocked by more than one creature."
+/// `Some(1)` while an active Meltstrider's Resolve is attached to `attacker`.
+pub(crate) fn maximum_blockers(state: &GameState, attacker: ObjectId) -> Option<usize> {
+    crate::engine::attached_static_aura_profiles(state, attacker)
+        .any(|(aura, _)| is_meltstriders_resolve(state.objects.get(aura).card_def))
+        .then_some(1)
+}
+
 // ---- Triggers ---------------------------------------------------------------------
 
 const fn triggered(condition: TriggerCondition, effect: fn() -> EffectOp) -> TriggeredAbilityDef {
@@ -551,11 +773,27 @@ const EARTHBENDER_ASCENSION_TRIGGERS: [TriggeredAbilityDef; 2] = [
     ),
 ];
 
+const SAPLING_NURSERY_TRIGGERS: [TriggeredAbilityDef; 1] = [triggered(
+    TriggerCondition::ControlledLandEnters,
+    nursery_treefolk,
+)];
+
+const LUMBERING_WORLDWAGON_TRIGGERS: [TriggeredAbilityDef; 2] = [
+    triggered(TriggerCondition::Etb, worldwagon_search),
+    triggered(TriggerCondition::Attacks, worldwagon_search),
+];
+
+const MELTSTRIDERS_RESOLVE_TRIGGERS: [TriggeredAbilityDef; 1] =
+    [triggered(TriggerCondition::Etb, meltstrider_fight_trigger)];
+
 pub(crate) fn triggers_for(name: &str) -> &'static [TriggeredAbilityDef] {
     match name {
         SAZHS_CHOCOBO => &SAZHS_CHOCOBO_TRIGGERS,
         MIGHTFORM_HARMONIZER => &MIGHTFORM_HARMONIZER_TRIGGERS,
         EARTHBENDER_ASCENSION => &EARTHBENDER_ASCENSION_TRIGGERS,
+        SAPLING_NURSERY => &SAPLING_NURSERY_TRIGGERS,
+        LUMBERING_WORLDWAGON => &LUMBERING_WORLDWAGON_TRIGGERS,
+        MELTSTRIDERS_RESOLVE => &MELTSTRIDERS_RESOLVE_TRIGGERS,
         _ => &[],
     }
 }
@@ -591,6 +829,9 @@ pub(crate) fn trigger_target_spec(name: &str, effect: &EffectOp) -> Option<Targe
             Some(ASCENSION_REFLEXIVE_TARGET)
         }
         BA_SING_SE | EARTHBENDER_ASCENSION if is_earthbend_return(effect) => Some(TargetSpec::None),
+        SAPLING_NURSERY if *effect == nursery_treefolk() => Some(TargetSpec::None),
+        LUMBERING_WORLDWAGON if *effect == worldwagon_search() => Some(TargetSpec::None),
+        MELTSTRIDERS_RESOLVE if *effect == meltstrider_fight_trigger() => Some(MELTSTRIDER_TARGET),
         SAZHS_CHOCOBO | MIGHTFORM_HARMONIZER
             if triggers_for(name).iter().any(|trigger| {
                 crate::trigger::source_bound_trigger_program_matches(&(trigger.effect)(), effect)
