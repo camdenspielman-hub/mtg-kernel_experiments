@@ -14460,9 +14460,16 @@ fn bargain_candidates(
         let def = card_def::CARD_DEFS
             .get(object.card_def as usize)
             .ok_or("Bargain permanent definition is missing")?;
-        let is_token = def.is_token;
+        // 707.10f: a resolved copy of a permanent spell (Sage of the Skies'
+        // copy of itself) is a token though its card definition is not one.
+        let is_token = def.is_token || object.spell_copy_origin.is_some();
+        // So is a copy of a card that entered as a permanent (Q's copies,
+        // lane w14, and Uldaros Theorix's, lane w16).
         #[cfg(feature = "popular-202612-fixtures")]
-        let is_token = is_token || crate::popular_w04_v1::copy_loyalty(state, object_id).is_some();
+        let is_token = is_token
+            || crate::popular_w04_v1::copy_loyalty(state, object_id).is_some()
+            || crate::popular_w14_v1::is_card_copy(state, object_id)
+            || crate::popular_w16_v1::is_card_copy(state, object_id);
         if object.v4.is_token != is_token {
             return Err("Bargain token identity is inconsistent".to_string());
         }

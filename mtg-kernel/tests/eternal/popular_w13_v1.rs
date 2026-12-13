@@ -857,6 +857,48 @@ fn torch_the_tower_bargains_only_an_artifact_enchantment_or_token() {
     assert_eq!(state.objects.get(angler).damage, 3);
 }
 
+/// A resolved copy of a permanent spell is a token (707.10f) though its card
+/// definition is not one: Torch the Tower bargains Sage of the Skies' copy of
+/// itself. Found by the Boros Momo mirror in the Standard top-10 games, where
+/// offering the bargain halted the game.
+#[test]
+fn torch_the_tower_bargains_a_resolved_permanent_spell_copy() {
+    let mut state = plains();
+    let angler = put(&mut state, P1, "Gurmag Angler", Zone::Battlefield);
+    // Sol Ring is the turn's first spell, so Sage of the Skies copies itself.
+    let ring = put(&mut state, P0, "Sol Ring", Zone::Hand);
+    pool(&mut state, P0, &[], 1);
+    assert!(castable(&mut state, ring));
+    act(&mut state, Action::CastSpell(ring));
+    settled(&mut state);
+    let sage = put(&mut state, P0, "Sage of the Skies", Zone::Hand);
+    pool(&mut state, P0, &[W], 2);
+    assert!(castable(&mut state, sage));
+    act(&mut state, Action::CastSpell(sage));
+    settled(&mut state);
+    let sages = battlefield_named(&state, P0, "Sage of the Skies");
+    assert_eq!(sages.len(), 2, "{sages:?}");
+    let copy = sages
+        .iter()
+        .copied()
+        .find(|&object| state.objects.get(object).v4.is_token)
+        .expect("Sage of the Skies' copy is a token");
+    assert!(state.objects.get(copy).spell_copy_origin.is_some());
+    assert!(!def("Sage of the Skies").is_token);
+
+    let torch = put(&mut state, P0, TORCH, Zone::Hand);
+    pool(&mut state, P0, &[R], 0);
+    let candidates = bargain_candidates(&state, torch);
+    assert!(candidates.contains(&copy), "{candidates:?}");
+    assert!(candidates.contains(&ring), "{candidates:?}");
+    assert!(!candidates.contains(&sage), "{candidates:?}");
+    cast_torch(&mut state, torch, Target::Object(angler), Some(copy));
+    scry_one(&mut state, P0, false);
+    settled(&mut state);
+    assert_eq!(state.objects.get(angler).damage, 3);
+    assert_eq!(battlefield_named(&state, P0, "Sage of the Skies"), vec![sage]);
+}
+
 #[test]
 fn torch_the_tower_targets_only_a_creature_or_planeswalker() {
     let mut state = mountains();
