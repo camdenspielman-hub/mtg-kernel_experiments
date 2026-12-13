@@ -521,6 +521,12 @@ pub struct EternalStateV1 {
         skip_serializing_if = "crate::popular_w14_v1::StateV1::is_empty"
     )]
     pub popular_w14: crate::popular_w14_v1::StateV1,
+    #[cfg(feature = "popular-202612-fixtures")]
+    #[serde(
+        default,
+        skip_serializing_if = "crate::popular_w13_v1::StateV1::is_empty"
+    )]
+    pub popular_w13: crate::popular_w13_v1::StateV1,
 }
 
 fn is_no_emblem(emblems: &[bool; 2]) -> bool {
@@ -3240,6 +3246,8 @@ pub(crate) fn begin_turn(state: &mut GameState, player: PlayerId) {
     crate::popular_w10_v1::begin_turn(state, player);
     #[cfg(feature = "popular-202612-fixtures")]
     crate::popular_w01_v1::begin_turn(state, player);
+    #[cfg(feature = "popular-202612-fixtures")]
+    crate::popular_w13_v1::begin_turn(state, player);
     crate::eternal_vintage_v1::begin_turn(state, player);
     crate::eternal_lurrus_v1::begin_turn(state, player);
     crate::eternal_legacy_e5b_v1::begin_turn(state, player);
