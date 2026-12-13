@@ -2865,6 +2865,10 @@ pub(crate) fn record_counter_lki(state: &mut GameState, object: ObjectId) {
         || crate::card_def::CARD_DEFS[usize::from(live.card_def)].name == "Nine-Lives Familiar";
     let reads_fellowship = live.counters.fellowship != 0;
     let reads_stash = live.counters.stash != 0;
+    // The Ooze reads another departing creature's +1/+1 counters (lane w12).
+    #[cfg(feature = "popular-202612-fixtures")]
+    let reads_standard =
+        reads_standard || crate::popular_w12_v1::reads_departure_counters(state, object);
     if !reads_standard && !reads_soul && !reads_revival && !reads_fellowship && !reads_stash {
         return;
     }
@@ -3045,6 +3049,9 @@ pub(crate) fn try_add_plus_one_counters(
         crate::doubling_season_v48::CounterOriginV48::Effect,
         count,
     )?;
+    // Michelangelo, Weirdness to 11: that many plus one (lane w12).
+    #[cfg(feature = "popular-202612-fixtures")]
+    let count = crate::popular_w12_v1::plus_one_counter_total(state, object, count)?;
     let total = live
         .counters
         .plus1_plus1
@@ -6306,6 +6313,13 @@ fn initialize_materialized_entry_v1(
     // All fixed, X and token-entry counters already exist, while no entry
     // event or observer has been published. Use the original batch input.
     if crate::giada_v1::apply_entry_counters(state, object, counter_input.as_ref()).is_err() {
+        return Err(object);
+    }
+    // Michelangelo, Weirdness to 11 adds one to a creature's entry +1/+1
+    // counters (lane w12), after every other entry counter.
+    #[cfg(feature = "popular-202612-fixtures")]
+    if crate::popular_w12_v1::apply_entry_counters(state, object, counter_input.as_ref()).is_err()
+    {
         return Err(object);
     }
     Ok(())

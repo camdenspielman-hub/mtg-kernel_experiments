@@ -136,6 +136,11 @@ pub(crate) fn entry_input(
             let mut input = ReplacementInputV48::capture(state, t.controller);
             input.subtype_entries_v1 =
                 crate::giada_v1::capture_entry_replacements(state, t.controller, None);
+            #[cfg(feature = "popular-202612-fixtures")]
+            {
+                input.plus_one_entry_bonuses_v1 =
+                    crate::popular_w12_v1::plus_one_entry_bonuses(state, t.controller);
+            }
             Some(input)
         }
         crate::event::ProposedEvent::ZoneChange(z) if z.to_zone == Zone::Battlefield => {
@@ -160,6 +165,11 @@ pub(crate) fn entry_input(
                 input.controller,
                 Some(z.object),
             );
+            #[cfg(feature = "popular-202612-fixtures")]
+            {
+                input.plus_one_entry_bonuses_v1 =
+                    crate::popular_w12_v1::plus_one_entry_bonuses(state, input.controller);
+            }
             Some(input)
         }
         _ => None,
@@ -225,6 +235,11 @@ pub struct ReplacementInputV48 {
     pub subtype_entries_v1: Vec<crate::giada_v1::EntryReplacementV1>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub entry_prevents_minus1_minus1_v1: bool,
+    /// Entry "+1/+1 counters: that many plus one" replacements already
+    /// active before this simultaneous event (Michelangelo, Weirdness to 11;
+    /// December lane w12), not later entrants.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plus_one_entry_bonuses_v1: Vec<AbilitySourceContractV4>,
 }
 impl std::hash::Hash for ReplacementInputV48 {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
@@ -239,6 +254,10 @@ impl std::hash::Hash for ReplacementInputV48 {
         if self.entry_prevents_minus1_minus1_v1 {
             "entry-prevents-minus1-minus1/v1".hash(state);
         }
+        if !self.plus_one_entry_bonuses_v1.is_empty() {
+            "plus-one-entry-bonuses/v1".hash(state);
+            self.plus_one_entry_bonuses_v1.hash(state);
+        }
     }
 }
 impl ReplacementInputV48 {
@@ -247,6 +266,7 @@ impl ReplacementInputV48 {
             controller,
             seasons: sources(state, controller),
             subtype_entries_v1: Vec::new(),
+            plus_one_entry_bonuses_v1: Vec::new(),
             entry_prevents_minus1_minus1_v1: cfg!(feature = "eternal-fixtures")
                 && crate::eternal_sideboard_s1n_v1::controls_darksteel_angel(state, controller),
             entry_talent_doublings: Some(crate::standard_cards_v1::counter_modifier_doublings_v48(

@@ -29,6 +29,10 @@ const WOLF: &str = "Wolf Token";
 const TREASURE: &str = "Treasure Token";
 const ELVES: &str = "Llanowar Elves";
 const MONGREL: &str = "Wild Mongrel";
+const POLLINATOR: &str = "Gene Pollinator";
+const MICHELANGELO: &str = "Michelangelo, Weirdness to 11";
+const OOZE: &str = "The Ooze";
+const MUTAGEN: &str = "Mutagen Token";
 
 const P0: PlayerId = PlayerId::P0;
 const P1: PlayerId = PlayerId::P1;
@@ -756,4 +760,451 @@ fn practiced_offense_has_flashback_one_white() {
     assert_eq!(zone(&state, offense), Zone::Exile, "flashback exiles it");
     assert_eq!(state.players[0].mana_pool, [0; 6]);
     assert!(!castable(&mut state, offense));
+}
+
+#[test]
+fn w12_batch_two_definitions_are_full() {
+    for name in [POLLINATOR, MICHELANGELO, OOZE, MUTAGEN] {
+        assert_eq!(
+            CARD_DEFS[id(name) as usize].capability,
+            CardCapability::Full,
+            "{name}"
+        );
+    }
+    let pollinator = &CARD_DEFS[id(POLLINATOR) as usize];
+    assert_eq!((pollinator.power, pollinator.toughness), (Some(1), Some(2)));
+    let michelangelo = &CARD_DEFS[id(MICHELANGELO) as usize];
+    assert_eq!(
+        (michelangelo.power, michelangelo.toughness),
+        (Some(1), Some(1))
+    );
+    assert!(CARD_DEFS[id(OOZE) as usize].power.is_none());
+}
+
+fn mana(state: &GameState, player: PlayerId, color: ManaColor) -> u8 {
+    state.players[player.index()].mana_pool[color.pool_index()]
+}
+
+fn activatable(state: &mut GameState, object: ObjectId, index: u8) -> bool {
+    priority(state).1.contains(&(object, index))
+}
+
+// ---- Gene Pollinator --------------------------------------------------------------
+
+#[test]
+fn gene_pollinator_taps_itself_and_another_untapped_permanent_for_any_color() {
+    let mut state = plains();
+    let pollinator = put(&mut state, P0, POLLINATOR, Zone::Battlefield);
+    let land = put(&mut state, P0, "Plains", Zone::Battlefield);
+    let treasure = put(&mut state, P0, TREASURE, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let tapped = put(&mut state, P0, "Plains", Zone::Battlefield);
+    state.objects.get_mut(tapped).tapped = true;
+    let opposing = put(&mut state, P1, "Plains", Zone::Battlefield);
+    next(&mut state);
+
+    // The other permanent must be named, and must be an untapped permanent
+    // other than the Pollinator that its controller controls.
+    assert!(engine::step(
+        &mut state.clone(),
+        Action::ActivateManaAbilityChoice(pollinator, ManaColor::G)
+    )
+    .is_err());
+    for bad in [pollinator, tapped, opposing] {
+        assert!(
+            engine::step(
+                &mut state.clone(),
+                Action::ActivateManaAbilityWithCostTarget(pollinator, ManaColor::G, bad)
+            )
+            .is_err(),
+            "{}",
+            state.objects.get(bad).name
+        );
+    }
+    for color in [
+        ManaColor::W,
+        ManaColor::U,
+        ManaColor::B,
+        ManaColor::R,
+        ManaColor::G,
+    ] {
+        let mut branch = state.clone();
+        act(
+            &mut branch,
+            Action::ActivateManaAbilityWithCostTarget(pollinator, color, land),
+        );
+        assert_eq!(mana(&branch, P0, color), 1, "{color:?}");
+        assert!(branch.objects.get(pollinator).tapped);
+        assert!(branch.objects.get(land).tapped);
+        assert!(!branch.objects.get(treasure).tapped);
+        assert!(!branch.objects.get(elves).tapped);
+    }
+    // Any permanent: a noncreature artifact, or a creature that is
+    // summoning sick (tapping it is not its own {T} cost).
+    let mut branch = state.clone();
+    act(
+        &mut branch,
+        Action::ActivateManaAbilityWithCostTarget(pollinator, ManaColor::B, treasure),
+    );
+    assert_eq!(mana(&branch, P0, ManaColor::B), 1);
+    assert!(branch.objects.get(treasure).tapped);
+    assert_eq!(zone(&branch, treasure), Zone::Battlefield, "only tapped");
+    state.objects.get_mut(elves).summoning_sick = true;
+    act(
+        &mut state,
+        Action::ActivateManaAbilityWithCostTarget(pollinator, ManaColor::R, elves),
+    );
+    assert_eq!(mana(&state, P0, ManaColor::R), 1);
+    assert!(state.objects.get(elves).tapped);
+    // Once tapped it can't pay again.
+    assert!(engine::step(
+        &mut state.clone(),
+        Action::ActivateManaAbilityWithCostTarget(pollinator, ManaColor::R, land)
+    )
+    .is_err());
+}
+
+#[test]
+fn gene_pollinator_needs_its_own_tap_and_another_untapped_permanent() {
+    let mut state = plains();
+    let pollinator = put(&mut state, P0, POLLINATOR, Zone::Battlefield);
+    let land = put(&mut state, P0, "Plains", Zone::Battlefield);
+    next(&mut state);
+    // A summoning-sick Pollinator can't pay {T}.
+    state.objects.get_mut(pollinator).summoning_sick = true;
+    assert!(engine::step(
+        &mut state.clone(),
+        Action::ActivateManaAbilityWithCostTarget(pollinator, ManaColor::G, land)
+    )
+    .is_err());
+    state.objects.get_mut(pollinator).summoning_sick = false;
+    // Nothing else untapped to tap.
+    state.objects.get_mut(land).tapped = true;
+    let theirs = put(&mut state, P1, "Plains", Zone::Battlefield);
+    for other in [land, theirs] {
+        assert!(engine::step(
+            &mut state.clone(),
+            Action::ActivateManaAbilityWithCostTarget(pollinator, ManaColor::G, other)
+        )
+        .is_err());
+    }
+    assert_eq!(state.players[0].mana_pool, [0; 6]);
+    state.objects.get_mut(land).tapped = false;
+    act(
+        &mut state,
+        Action::ActivateManaAbilityWithCostTarget(pollinator, ManaColor::W, land),
+    );
+    assert_eq!(mana(&state, P0, ManaColor::W), 1);
+}
+
+// ---- Mutagen Token ------------------------------------------------------------------
+
+/// Activates `mutagen` (paying {1} from the pool) targeting `target`, up to
+/// the ability waiting on the stack.
+fn activate_mutagen(state: &mut GameState, mutagen: ObjectId, target: ObjectId) {
+    assert!(activatable(state, mutagen, 0), "Mutagen activatable");
+    act(state, Action::ActivateAbility(mutagen, 0));
+    choose_target(state, Target::Object(target));
+    priority(state);
+    assert_eq!(state.stack.len(), 1);
+}
+
+#[test]
+fn mutagen_token_pays_one_taps_and_sacrifices_for_a_counter_on_target_creature() {
+    let mut state = plains();
+    let mutagen = put(&mut state, P0, MUTAGEN, Zone::Battlefield);
+    let theirs = put(&mut state, P1, ELVES, Zone::Battlefield);
+    let land = put(&mut state, P0, "Plains", Zone::Battlefield);
+    state.objects.get_mut(land).tapped = true;
+    assert!(!activatable(&mut state, mutagen, 0), "{{1}} unpaid");
+    pool(&mut state, P0, &[], 1);
+    state.objects.get_mut(mutagen).tapped = true;
+    assert!(!activatable(&mut state, mutagen, 0), "{{T}} in the cost");
+    state.objects.get_mut(mutagen).tapped = false;
+    // Any target creature, an opponent's included; not a land.
+    act(&mut state, Action::ActivateAbility(mutagen, 0));
+    let Decision::ChooseTargets { legal_targets, .. } = next(&mut state) else {
+        panic!("target decision")
+    };
+    assert!(legal_targets.contains(&Target::Object(theirs)));
+    assert!(!legal_targets.contains(&Target::Object(land)));
+    assert!(!legal_targets.contains(&Target::Object(mutagen)));
+    act(&mut state, Action::ChooseTarget(Target::Object(theirs)));
+    priority(&mut state);
+    assert_ne!(
+        zone(&state, mutagen),
+        Zone::Battlefield,
+        "sacrificed as a cost"
+    );
+    assert_eq!(state.players[0].mana_pool, [0; 6], "{{1}} paid");
+    settled(&mut state);
+    assert_eq!(counters(&state, theirs), 1);
+    assert_eq!(power_toughness(&state, theirs), (2, 2));
+}
+
+#[test]
+fn mutagen_token_activates_only_as_a_sorcery() {
+    let mut state = plains();
+    let first = put(&mut state, P0, MUTAGEN, Zone::Battlefield);
+    let second = put(&mut state, P0, MUTAGEN, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    pool(&mut state, P0, &[], 2);
+    activate_mutagen(&mut state, first, elves);
+    // Not while the first ability is on the stack.
+    assert!(!activatable(&mut state, second, 0));
+    settled(&mut state);
+    assert_eq!(counters(&state, elves), 1);
+    assert!(activatable(&mut state, second, 0));
+    // Not outside a main phase of its controller's turn.
+    pass_until(&mut state, |s| s.step == Step::BeginCombat);
+    pool(&mut state, P0, &[], 1);
+    assert!(!activatable(&mut state, second, 0));
+    assert!(named(&state, P0, MUTAGEN).contains(&second));
+}
+
+#[test]
+fn mutagen_target_gone_does_nothing() {
+    let mut state = plains();
+    let mutagen = put(&mut state, P0, MUTAGEN, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    pool(&mut state, P0, &[], 1);
+    activate_mutagen(&mut state, mutagen, elves);
+    move_to(&mut state, elves, Zone::Hand);
+    settled(&mut state);
+    assert_eq!(counters(&state, elves), 0);
+    assert_ne!(zone(&state, mutagen), Zone::Battlefield);
+}
+
+// ---- Michelangelo, Weirdness to 11 -----------------------------------------------------
+
+#[test]
+fn michelangelo_enters_and_creates_a_mutagen() {
+    let mut state = plains();
+    let michelangelo = put(&mut state, P0, MICHELANGELO, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::G], 1);
+    cast(&mut state, michelangelo);
+    settled(&mut state);
+    assert_eq!(zone(&state, michelangelo), Zone::Battlefield);
+    assert_eq!(power_toughness(&state, michelangelo), (1, 1));
+    assert_eq!(named(&state, P0, MUTAGEN).len(), 1);
+    assert!(named(&state, P1, MUTAGEN).is_empty());
+    assert_eq!(state.players[0].mana_pool, [0; 6], "paid {{1}}{{G}}");
+}
+
+#[test]
+fn michelangelo_adds_one_to_counters_put_on_creatures_you_control() {
+    let mut state = plains();
+    let michelangelo = put(&mut state, P0, MICHELANGELO, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let theirs = put(&mut state, P1, ELVES, Zone::Battlefield);
+    let first = put(&mut state, P0, MUTAGEN, Zone::Battlefield);
+    let second = put(&mut state, P0, MUTAGEN, Zone::Battlefield);
+    pool(&mut state, P0, &[], 2);
+    activate_mutagen(&mut state, first, elves);
+    settled(&mut state);
+    assert_eq!(counters(&state, elves), 2, "one plus one");
+    activate_mutagen(&mut state, second, theirs);
+    settled(&mut state);
+    assert_eq!(counters(&state, theirs), 1, "not a creature you control");
+    assert_eq!(counters(&state, michelangelo), 0);
+}
+
+#[test]
+fn michelangelo_adds_one_to_each_creature_an_effect_puts_counters_on() {
+    let mut state = plains();
+    let michelangelo = put(&mut state, P0, MICHELANGELO, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let mongrel = put(&mut state, P0, MONGREL, Zone::Battlefield);
+    let offense = put(&mut state, P0, OFFENSE, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::W], 2);
+    cast_offense(&mut state, offense, P0, mongrel);
+    resolve_offense(&mut state, 0);
+    for creature in [michelangelo, elves, mongrel] {
+        assert_eq!(counters(&state, creature), 2);
+    }
+
+    // Guiding Hydra's combat trigger: each other creature gets two, and
+    // removing a counter is not affected.
+    let mut state = plains();
+    let michelangelo = put(&mut state, P0, MICHELANGELO, Zone::Battlefield);
+    let hydra = put(&mut state, P0, HYDRA, Zone::Battlefield);
+    state.objects.get_mut(hydra).counters.plus1_plus1 = 2;
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let theirs = put(&mut state, P1, ELVES, Zone::Battlefield);
+    hydra_choice(&mut state).expect("the Hydra's trigger");
+    act(
+        &mut state,
+        Action::ChooseEffectTarget(Target::Object(hydra)),
+    );
+    settled(&mut state);
+    assert_eq!(counters(&state, hydra), 1);
+    assert_eq!(counters(&state, elves), 2);
+    assert_eq!(counters(&state, michelangelo), 2);
+    assert_eq!(counters(&state, theirs), 0);
+}
+
+#[test]
+fn michelangelo_adds_one_to_counters_a_creature_enters_with() {
+    let mut state = plains();
+    put(&mut state, P0, MICHELANGELO, Zone::Battlefield);
+    pool(&mut state, P0, &[ManaColor::W], 2);
+    let hydra = cast_hydra(&mut state, 2);
+    assert_eq!(zone(&state, hydra), Zone::Battlefield);
+    assert_eq!(counters(&state, hydra), 3);
+    assert_eq!(power_toughness(&state, hydra), (4, 3));
+
+    // No counters: nothing to replace, and X = 0 still dies.
+    let mut state = plains();
+    put(&mut state, P0, MICHELANGELO, Zone::Battlefield);
+    pool(&mut state, P0, &[ManaColor::W], 0);
+    let hydra = cast_hydra(&mut state, 0);
+    assert_eq!(zone(&state, hydra), Zone::Graveyard);
+
+    // An opponent's Michelangelo does not apply to your creature.
+    let mut state = plains();
+    put(&mut state, P1, MICHELANGELO, Zone::Battlefield);
+    pool(&mut state, P0, &[ManaColor::W], 2);
+    let hydra = cast_hydra(&mut state, 2);
+    assert_eq!(counters(&state, hydra), 2);
+}
+
+#[test]
+fn michelangelo_applies_for_its_controller_whoever_places_the_counters() {
+    let mut state = plains();
+    put(&mut state, P1, MICHELANGELO, Zone::Battlefield);
+    let mine = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let theirs = put(&mut state, P1, ELVES, Zone::Battlefield);
+    let first = put(&mut state, P0, MUTAGEN, Zone::Battlefield);
+    let second = put(&mut state, P0, MUTAGEN, Zone::Battlefield);
+    pool(&mut state, P0, &[], 2);
+    activate_mutagen(&mut state, first, mine);
+    settled(&mut state);
+    assert_eq!(counters(&state, mine), 1);
+    activate_mutagen(&mut state, second, theirs);
+    settled(&mut state);
+    assert_eq!(counters(&state, theirs), 2, "a creature P1 controls");
+}
+
+#[test]
+fn michelangelo_stops_applying_once_it_leaves() {
+    let mut state = plains();
+    let michelangelo = put(&mut state, P0, MICHELANGELO, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let mutagen = put(&mut state, P0, MUTAGEN, Zone::Battlefield);
+    move_to(&mut state, michelangelo, Zone::Graveyard);
+    pool(&mut state, P0, &[], 1);
+    activate_mutagen(&mut state, mutagen, elves);
+    settled(&mut state);
+    assert_eq!(counters(&state, elves), 1);
+}
+
+// ---- The Ooze -------------------------------------------------------------------------
+
+#[test]
+fn the_ooze_creates_a_mutagen_for_each_counter_on_a_creature_that_dies() {
+    let mut state = plains();
+    let ooze = put(&mut state, P0, OOZE, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    state.objects.get_mut(elves).counters.plus1_plus1 = 2;
+    move_to(&mut state, elves, Zone::Graveyard);
+    settled(&mut state);
+    assert_eq!(named(&state, P0, MUTAGEN).len(), 2);
+    assert!(named(&state, P1, MUTAGEN).is_empty());
+    assert!(!state.objects.get(ooze).tapped);
+}
+
+#[test]
+fn the_ooze_triggers_on_exile_and_bounce_too() {
+    let mut state = plains();
+    put(&mut state, P0, OOZE, Zone::Battlefield);
+    let exiled = put(&mut state, P0, ELVES, Zone::Battlefield);
+    state.objects.get_mut(exiled).counters.plus1_plus1 = 1;
+    let bounced = put(&mut state, P0, MONGREL, Zone::Battlefield);
+    state.objects.get_mut(bounced).counters.plus1_plus1 = 3;
+    move_to(&mut state, exiled, Zone::Exile);
+    settled(&mut state);
+    assert_eq!(named(&state, P0, MUTAGEN).len(), 1);
+    move_to(&mut state, bounced, Zone::Hand);
+    settled(&mut state);
+    assert_eq!(named(&state, P0, MUTAGEN).len(), 4);
+}
+
+#[test]
+fn the_ooze_ignores_creatures_without_counters_and_other_players_creatures() {
+    let mut state = plains();
+    let ooze = put(&mut state, P0, OOZE, Zone::Battlefield);
+    let bare = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let theirs = put(&mut state, P1, ELVES, Zone::Battlefield);
+    state.objects.get_mut(theirs).counters.plus1_plus1 = 2;
+    move_to(&mut state, bare, Zone::Graveyard);
+    move_to(&mut state, theirs, Zone::Graveyard);
+    settled(&mut state);
+    assert!(named(&state, P0, MUTAGEN).is_empty());
+    assert!(named(&state, P1, MUTAGEN).is_empty());
+
+    // Only from the battlefield.
+    move_to(&mut state, ooze, Zone::Graveyard);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    state.objects.get_mut(elves).counters.plus1_plus1 = 2;
+    move_to(&mut state, elves, Zone::Graveyard);
+    settled(&mut state);
+    assert!(named(&state, P0, MUTAGEN).is_empty());
+}
+
+#[test]
+fn the_ooze_and_michelangelo_make_mutagens_that_feed_each_other() {
+    let mut state = plains();
+    put(&mut state, P0, OOZE, Zone::Battlefield);
+    put(&mut state, P0, MICHELANGELO, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let mutagen = put(&mut state, P0, MUTAGEN, Zone::Battlefield);
+    pool(&mut state, P0, &[], 1);
+    activate_mutagen(&mut state, mutagen, elves);
+    settled(&mut state);
+    assert_eq!(counters(&state, elves), 2);
+    move_to(&mut state, elves, Zone::Graveyard);
+    settled(&mut state);
+    assert_eq!(named(&state, P0, MUTAGEN).len(), 2);
+}
+
+#[test]
+fn the_ooze_taps_to_exile_target_card_from_a_graveyard_and_create_a_mutagen() {
+    let mut state = plains();
+    let ooze = put(&mut state, P0, OOZE, Zone::Battlefield);
+    let mine = put(&mut state, P0, ELVES, Zone::Graveyard);
+    let theirs = put(&mut state, P1, MONGREL, Zone::Graveyard);
+    let in_hand = put(&mut state, P1, ELVES, Zone::Hand);
+    // An artifact taps the turn it arrives.
+    state.objects.get_mut(ooze).summoning_sick = true;
+    assert!(activatable(&mut state, ooze, 0));
+    act(&mut state, Action::ActivateAbility(ooze, 0));
+    let Decision::ChooseTargets { legal_targets, .. } = next(&mut state) else {
+        panic!("target decision")
+    };
+    assert!(legal_targets.contains(&Target::Object(mine)));
+    assert!(legal_targets.contains(&Target::Object(theirs)));
+    assert!(!legal_targets.contains(&Target::Object(in_hand)));
+    act(&mut state, Action::ChooseTarget(Target::Object(theirs)));
+    settled(&mut state);
+    assert!(state.objects.get(ooze).tapped);
+    assert_eq!(zone(&state, theirs), Zone::Exile);
+    assert_eq!(zone(&state, mine), Zone::Graveyard);
+    assert_eq!(named(&state, P0, MUTAGEN).len(), 1);
+    assert!(!activatable(&mut state, ooze, 0), "tapped");
+}
+
+#[test]
+fn the_ooze_makes_no_mutagen_when_its_target_left_the_graveyard() {
+    let mut state = plains();
+    let ooze = put(&mut state, P0, OOZE, Zone::Battlefield);
+    let card = put(&mut state, P1, MONGREL, Zone::Graveyard);
+    act(&mut state, Action::ActivateAbility(ooze, 0));
+    choose_target(&mut state, Target::Object(card));
+    priority(&mut state);
+    assert_eq!(state.stack.len(), 1);
+    move_to(&mut state, card, Zone::Hand);
+    settled(&mut state);
+    assert_eq!(zone(&state, card), Zone::Hand);
+    assert!(named(&state, P0, MUTAGEN).is_empty());
+    assert!(state.objects.get(ooze).tapped);
 }

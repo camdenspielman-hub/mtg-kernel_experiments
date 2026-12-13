@@ -3303,6 +3303,10 @@ pub(crate) fn materialize_event(
     if let Some(bound) = crate::popular_w07_v1::materialize_event(effect, event, state) {
         return Some(bound);
     }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let Some(bound) = crate::popular_w12_v1::materialize_event(effect, event, state) {
+        return Some(bound);
+    }
     if *effect == crate::standard_legends_v1::jodah::template() {
         return crate::standard_legends_v1::jodah::materialize(state, event);
     }

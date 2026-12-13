@@ -260,7 +260,8 @@ fn mana_ability_facts(def: &ManaAbilityDef, out: &mut Collector) {
             obj: ObjF::ThisObject,
             amount: AmtF::Unit,
         }),
-        ManaAbilityCostDef::TapSelfAndOtherUntappedControlledCreature => {
+        ManaAbilityCostDef::TapSelfAndOtherUntappedControlledCreature
+        | ManaAbilityCostDef::TapSelfAndOtherUntappedControlledPermanentV1 => {
             out.cost(CostAtom::Tap);
             out.cost(CostAtom::TapOthers);
         }

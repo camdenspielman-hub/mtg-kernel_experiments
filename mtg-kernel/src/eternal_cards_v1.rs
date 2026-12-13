@@ -626,6 +626,8 @@ pub enum EternalTriggerV1 {
     PopularW15V1(crate::popular_w15_v1::TriggerV1),
     #[cfg(feature = "popular-202612-fixtures")]
     PopularW14V1(crate::popular_w14_v1::TriggerV1),
+    #[cfg(feature = "popular-202612-fixtures")]
+    PopularW12V1(crate::popular_w12_v1::TriggerV1),
 }
 
 /// Effect leaves owned by this module, carried as
@@ -3403,6 +3405,11 @@ pub(crate) fn trigger_matches(
     if let EternalTriggerV1::PopularW14V1(condition) = condition {
         return crate::popular_w14_v1::trigger_matches(condition, events, index, source, state);
     }
+    // Lane w12's leave condition (The Ooze) looks back to the departure too.
+    #[cfg(feature = "popular-202612-fixtures")]
+    if let EternalTriggerV1::PopularW12V1(condition) = condition {
+        return crate::popular_w12_v1::trigger_matches(condition, events, index, source, state);
+    }
     let Some(name) = definition_name(state, source) else {
         return false;
     };
@@ -3476,6 +3483,8 @@ pub(crate) fn trigger_matches(
         // Dispatched before the battlefield-source check above.
         #[cfg(feature = "popular-202612-fixtures")]
         EternalTriggerV1::PopularW14V1(_) => false,
+        #[cfg(feature = "popular-202612-fixtures")]
+        EternalTriggerV1::PopularW12V1(_) => false,
         EternalTriggerV1::Pf2aV1(condition) => {
             crate::eternal_pauper_pf2a_v1::trigger_matches(condition, events, index, source, state)
         }

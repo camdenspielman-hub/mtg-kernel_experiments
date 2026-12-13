@@ -19574,7 +19574,38 @@ fn rich_mana_ability_is_payable(
             has_untapped_controlled_artifact(player, state)
         }
         ManaAbilityCostDef::NoneOwnTurnOnlyV1 => state.active_player == player,
+        // Gene Pollinator (lane w12): its own {T}, then any other untapped
+        // permanent its controller controls. Non-allocating.
+        ManaAbilityCostDef::TapSelfAndOtherUntappedControlledPermanentV1 => {
+            !(object.tapped
+                || creature_summoning_sick(state, source, def)
+                || !untapped_other_controlled_permanents(player, source, state).any(|_| true))
+        }
     }
+}
+
+/// The permanents `player` may tap for "Tap an untapped permanent you
+/// control" alongside the source's own {T} (Gene Pollinator): every other
+/// untapped permanent it controls, of any type. A phased-out permanent is
+/// treated as though it doesn't exist (702.26b).
+fn untapped_other_controlled_permanents(
+    player: PlayerId,
+    source: ObjectId,
+    state: &GameState,
+) -> impl Iterator<Item = ObjectId> + '_ {
+    state.players[player.index()]
+        .battlefield
+        .iter()
+        .chain(state.players[player.opponent().index()].battlefield.iter())
+        .copied()
+        .filter(move |&candidate| {
+            let object = state.objects.get(candidate);
+            candidate != source
+                && object.controller == player
+                && object.zone == Zone::Battlefield
+                && !object.tapped
+                && !crate::state::object_is_phased_out(state, candidate)
+        })
 }
 
 fn untapped_subtype_mana_cost_objects(
@@ -20186,6 +20217,12 @@ pub(crate) fn mana_ability_cost_targets(
     ) {
         return untapped_controlled_artifacts(player, state);
     }
+    if matches!(
+        definition.mana_ability_def.map(|ability| ability.cost),
+        Some(ManaAbilityCostDef::TapSelfAndOtherUntappedControlledPermanentV1)
+    ) {
+        return untapped_other_controlled_permanents(player, source, state).collect();
+    }
     if !matches!(
         definition.mana_ability_def.map(|ability| ability.cost),
         Some(ManaAbilityCostDef::TapSelfAndOtherUntappedControlledCreature)
@@ -20369,6 +20406,7 @@ fn mana_ability_cost_taps_source(cost: ManaAbilityCostDef) -> bool {
         cost,
         ManaAbilityCostDef::TapSelf
             | ManaAbilityCostDef::TapSelfAndOtherUntappedControlledCreature
+            | ManaAbilityCostDef::TapSelfAndOtherUntappedControlledPermanentV1
             | ManaAbilityCostDef::TapAndSacrificeSelf
             | ManaAbilityCostDef::TapSelfPayLife(_)
             | ManaAbilityCostDef::TapSelfSacrificeControlledCreatureV1
@@ -20744,6 +20782,7 @@ fn activate_mana_ability_unreplaced_for_with_checkpoint(
                 }
             }
             ManaAbilityCostDef::TapSelfAndOtherUntappedControlledCreature
+            | ManaAbilityCostDef::TapSelfAndOtherUntappedControlledPermanentV1
             | ManaAbilityCostDef::TapSelfSacrificeControlledCreatureV1
             | ManaAbilityCostDef::SacrificeControlledWithSubtypeV1(_)
             | ManaAbilityCostDef::TapSelfSacrificeControlledWithSubtypeV1(_)
@@ -20901,7 +20940,8 @@ fn activate_mana_ability_unreplaced_for_with_checkpoint(
             ManaAbilityCostDef::SacrificeSelf => {
                 commit_sacrifice(state, &[source]);
             }
-            ManaAbilityCostDef::TapSelfAndOtherUntappedControlledCreature => {
+            ManaAbilityCostDef::TapSelfAndOtherUntappedControlledCreature
+            | ManaAbilityCostDef::TapSelfAndOtherUntappedControlledPermanentV1 => {
                 if event::try_propose_and_commit(state, ProposedEvent::tap(source)).is_err() {
                     stop_crossed_at_v1(state, source);
                     return Ok(());
