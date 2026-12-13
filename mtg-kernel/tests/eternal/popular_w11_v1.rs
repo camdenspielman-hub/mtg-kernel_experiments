@@ -3,12 +3,14 @@
 #![cfg(feature = "popular-202612-fixtures")]
 
 use mtg_kernel::card_def::{
-    card_id_by_name, AltCostCondition, CardCapability, Keywords, CARD_DEFS,
+    card_id_by_name, AltCostCondition, CardCapability, CardType, EntersTappedUnlessControllerDef,
+    Keywords, Supertype, CARD_DEFS,
 };
 use mtg_kernel::engine::{self, Action, CastMode, Decision};
 use mtg_kernel::event::{self, ProposedEvent};
 use mtg_kernel::ids::{ObjectId, PlayerId};
 use mtg_kernel::mana::ManaColor;
+use mtg_kernel::popular_counters_v1::{counter_count, CounterV1};
 use mtg_kernel::state::{GameObject, GameState, ObjectStateV4, Step, Target, Zone};
 
 const CARDS: &[&str] = &[
@@ -35,6 +37,9 @@ const HYDRA: &str = "Mossborn Hydra";
 const CHOCOBO: &str = "Sazh's Chocobo";
 const HARMONIZER: &str = "Mightform Harmonizer";
 const FIELD: &str = "Demolition Field";
+const BA_SING_SE: &str = "Ba Sing Se";
+const ASCENSION: &str = "Earthbender Ascension";
+const PASSAGE: &str = "Elven Passage";
 
 #[test]
 fn w11_cards_are_registered() {
@@ -766,4 +771,607 @@ fn demolition_field_does_nothing_when_its_target_is_gone() {
     assert_eq!(zone(&state, crypt), Zone::Hand);
     assert_eq!(state.players[0].library, libraries[0]);
     assert_eq!(state.players[1].library, libraries[1]);
+}
+
+// ---------------------------------------------------------------------------
+// Batch 2 helpers
+// ---------------------------------------------------------------------------
+
+fn is_creature(state: &GameState, object: ObjectId) -> bool {
+    engine::object_has_type(state, object, CardType::Creature)
+}
+
+fn is_land(state: &GameState, object: ObjectId) -> bool {
+    engine::object_has_type(state, object, CardType::Land)
+}
+
+fn has(state: &GameState, object: ObjectId, keyword: Keywords) -> bool {
+    engine::has_effective_keyword(state, object, keyword)
+}
+
+fn quests(state: &GameState, object: ObjectId) -> i32 {
+    counter_count(state, object, CounterV1::Quest)
+}
+
+fn life(state: &GameState, player: PlayerId) -> i32 {
+    state.players[player.index()].life
+}
+
+fn library_len(state: &GameState, player: PlayerId) -> usize {
+    state.players[player.index()].library.len()
+}
+
+/// P1 casts `spell` at `target` and everything resolves.
+fn opponent_casts(state: &mut GameState, spell: &str, color: ManaColor, target: ObjectId) {
+    let card = put(state, P1, spell, Zone::Hand);
+    pool(state, P1, &[color], 0);
+    state.priority_player = P1;
+    cast(state, card, &[Target::Object(target)]);
+    settled(state);
+}
+
+/// Activates Ba Sing Se's earthbend at `land`, paying {2}{G} from the pool,
+/// and resolves it.
+fn earthbend_with_ba_sing_se(state: &mut GameState, ba_sing_se: ObjectId, land: ObjectId) {
+    pool(state, P0, &[ManaColor::G], 2);
+    activate(state, ba_sing_se, 0, &[Target::Object(land)]);
+    assert!(state.objects.get(ba_sing_se).tapped);
+    settled(state);
+}
+
+/// Asserts `land` is an earthbent land with `counters` +1/+1 counters.
+fn assert_earthbent(state: &GameState, land: ObjectId, counters: i32) {
+    assert!(is_land(state, land));
+    assert!(is_creature(state, land));
+    assert!(has(state, land, Keywords::HASTE));
+    assert_eq!(plus_one_counters(state, land), counters);
+    assert_eq!(power_toughness(state, land), (counters, counters));
+}
+
+/// Asserts `land` is back on the battlefield tapped as a plain land.
+fn assert_returned_tapped(state: &GameState, land: ObjectId) {
+    assert_eq!(zone(state, land), Zone::Battlefield);
+    assert!(state.objects.get(land).tapped, "returns tapped");
+    assert!(is_land(state, land));
+    assert!(!is_creature(state, land));
+    assert!(!has(state, land, Keywords::HASTE));
+    assert_eq!(plus_one_counters(state, land), 0);
+}
+
+#[test]
+fn w11_batch_two_definitions_are_full() {
+    for name in [BA_SING_SE, ASCENSION, PASSAGE] {
+        let def = &CARD_DEFS[id(name) as usize];
+        assert_eq!(def.capability, CardCapability::Full, "{name}");
+    }
+    let ba_sing_se = &CARD_DEFS[id(BA_SING_SE) as usize];
+    assert_eq!(ba_sing_se.activated_abilities.len(), 1);
+    assert!(ba_sing_se.activated_abilities[0].sorcery_speed_only);
+    assert_eq!(
+        ba_sing_se.enters_tapped_unless_controller,
+        Some(EntersTappedUnlessControllerDef::ControlsBasicLandV1)
+    );
+    assert!(!ba_sing_se.enters_battlefield_tapped);
+    let passage = &CARD_DEFS[id(PASSAGE) as usize];
+    assert_eq!(passage.activated_abilities.len(), 1);
+    assert!(!passage.activated_abilities[0].sorcery_speed_only);
+    assert!(!passage.enters_battlefield_tapped);
+}
+
+// ---------------------------------------------------------------------------
+// Ba Sing Se
+// ---------------------------------------------------------------------------
+
+#[test]
+fn ba_sing_se_enters_tapped_unless_its_controller_controls_a_basic_land() {
+    // (lands P0 controls, lands P1 controls, enters tapped)
+    let cases: [(&[&str], &[&str], bool); 5] = [
+        (&[], &[], true),
+        (&["Forest"], &[], false),
+        (&["Plains"], &[], false),
+        (&[FIELD], &[], true),
+        (&[], &["Forest"], true),
+    ];
+    for (own, theirs, tapped) in cases {
+        let mut state = forests();
+        for name in own {
+            put(&mut state, P0, name, Zone::Battlefield);
+        }
+        for name in theirs {
+            put(&mut state, P1, name, Zone::Battlefield);
+        }
+        let land = play(&mut state, BA_SING_SE);
+        settled(&mut state);
+        assert_eq!(
+            state.objects.get(land).tapped,
+            tapped,
+            "own {own:?}, theirs {theirs:?}"
+        );
+    }
+}
+
+#[test]
+fn ba_sing_se_taps_for_green() {
+    let mut state = forests();
+    put(&mut state, P0, "Forest", Zone::Battlefield);
+    let land = play(&mut state, BA_SING_SE);
+    settled(&mut state);
+    act(&mut state, Action::ActivateManaAbility(land));
+    assert_eq!(mana(&state, P0, ManaColor::G), 1);
+    assert!(state.objects.get(land).tapped);
+}
+
+#[test]
+fn ba_sing_se_earthbends_two_into_a_hasty_land_creature_it_controls() {
+    let mut state = forests();
+    let ba_sing_se = put(&mut state, P0, BA_SING_SE, Zone::Battlefield);
+    let forest = put(&mut state, P0, "Forest", Zone::Battlefield);
+    state.objects.get_mut(forest).summoning_sick = true;
+    let enemy = put(&mut state, P1, "Forest", Zone::Battlefield);
+    // Its own {G} can't pay for an ability that taps it.
+    assert!(!activatable(&mut state, ba_sing_se, 0));
+    pool(&mut state, P0, &[ManaColor::G], 2);
+    // Target land you control: itself included, never an opponent's land.
+    let targets = activation_targets(&state, ba_sing_se, 0);
+    assert!(targets.contains(&Target::Object(forest)));
+    assert!(targets.contains(&Target::Object(ba_sing_se)));
+    assert!(!targets.contains(&Target::Object(enemy)));
+    activate(&mut state, ba_sing_se, 0, &[Target::Object(forest)]);
+    settled(&mut state);
+    assert_earthbent(&state, forest, 2);
+    assert!(!is_creature(&state, enemy));
+    // Haste: it can attack the turn it became a creature.
+    assert!(engine::has_effective_keyword(
+        &state,
+        forest,
+        Keywords::HASTE
+    ));
+    // The animation is permanent.
+    to_next_turn(&mut state);
+    to_next_turn(&mut state);
+    assert_earthbent(&state, forest, 2);
+}
+
+/// The earthbend helper Ba Sing Se and Earthbender Ascension share with
+/// Badgermole Cub still earthbends 1 for the Cub.
+#[test]
+fn badgermole_cub_still_earthbends_one() {
+    let mut state = forests();
+    let forest = put(&mut state, P0, "Forest", Zone::Battlefield);
+    let cub = put(&mut state, P0, "Badgermole Cub", Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::G], 1);
+    cast(&mut state, cub, &[]);
+    settle_with(&mut state, |_, decision| match decision {
+        Decision::ChooseTargets { .. } => Action::ChooseTarget(Target::Object(forest)),
+        other => panic!("unexpected choice: {other:?}"),
+    });
+    assert_earthbent(&state, forest, 1);
+}
+
+#[test]
+fn ba_sing_se_can_earthbend_itself() {
+    let mut state = forests();
+    let ba_sing_se = put(&mut state, P0, BA_SING_SE, Zone::Battlefield);
+    earthbend_with_ba_sing_se(&mut state, ba_sing_se, ba_sing_se);
+    assert_earthbent(&state, ba_sing_se, 2);
+    assert!(state.objects.get(ba_sing_se).tapped);
+}
+
+#[test]
+fn ba_sing_se_earthbends_only_as_a_sorcery() {
+    let mut state = forests();
+    let ba_sing_se = put(&mut state, P0, BA_SING_SE, Zone::Battlefield);
+    let elves = put(&mut state, P0, "Llanowar Elves", Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::G, ManaColor::G], 2);
+    assert!(activatable(&mut state, ba_sing_se, 0));
+    cast(&mut state, elves, &[]);
+    // With a spell on the stack the {2}{G} is still there, but it can't be
+    // activated.
+    assert_eq!(state.stack.len(), 1);
+    assert!(!state.objects.get(ba_sing_se).tapped);
+    assert!(!activatable(&mut state, ba_sing_se, 0));
+    settled(&mut state);
+    assert!(activatable(&mut state, ba_sing_se, 0));
+}
+
+#[test]
+fn ba_sing_se_earthbent_land_returns_tapped_when_it_dies_or_is_exiled() {
+    // Dies.
+    let mut state = forests();
+    let ba_sing_se = put(&mut state, P0, BA_SING_SE, Zone::Battlefield);
+    let forest = put(&mut state, P0, "Forest", Zone::Battlefield);
+    earthbend_with_ba_sing_se(&mut state, ba_sing_se, forest);
+    assert_earthbent(&state, forest, 2);
+    opponent_casts(&mut state, "Lightning Bolt", ManaColor::R, forest);
+    assert_returned_tapped(&state, forest);
+    assert_eq!(state.objects.get(forest).controller, P0);
+
+    // Exiled, even after its source left.
+    let mut state = forests();
+    let ba_sing_se = put(&mut state, P0, BA_SING_SE, Zone::Battlefield);
+    let forest = put(&mut state, P0, "Forest", Zone::Battlefield);
+    earthbend_with_ba_sing_se(&mut state, ba_sing_se, forest);
+    move_to(&mut state, ba_sing_se, Zone::Hand);
+    opponent_casts(&mut state, "Swords to Plowshares", ManaColor::W, forest);
+    assert_returned_tapped(&state, forest);
+
+    // Returned to hand: it stays there.
+    let mut state = forests();
+    let ba_sing_se = put(&mut state, P0, BA_SING_SE, Zone::Battlefield);
+    let forest = put(&mut state, P0, "Forest", Zone::Battlefield);
+    earthbend_with_ba_sing_se(&mut state, ba_sing_se, forest);
+    move_to(&mut state, forest, Zone::Hand);
+    settled(&mut state);
+    assert_eq!(zone(&state, forest), Zone::Hand);
+}
+
+#[test]
+fn ba_sing_se_earthbend_does_nothing_when_its_target_is_gone() {
+    let mut state = forests();
+    let ba_sing_se = put(&mut state, P0, BA_SING_SE, Zone::Battlefield);
+    let forest = put(&mut state, P0, "Forest", Zone::Battlefield);
+    pool(&mut state, P0, &[ManaColor::G], 2);
+    activate(&mut state, ba_sing_se, 0, &[Target::Object(forest)]);
+    move_to(&mut state, forest, Zone::Hand);
+    move_to(&mut state, forest, Zone::Battlefield);
+    settled(&mut state);
+    assert!(state.stack.is_empty());
+    assert!(!is_creature(&state, forest));
+    assert_eq!(plus_one_counters(&state, forest), 0);
+}
+
+// ---------------------------------------------------------------------------
+// Earthbender Ascension
+// ---------------------------------------------------------------------------
+
+#[test]
+fn earthbender_ascension_enters_earthbends_two_then_fetches_a_basic_tapped() {
+    let mut state = forests();
+    let forest = put(&mut state, P0, "Forest", Zone::Battlefield);
+    let enemy = put(&mut state, P1, "Forest", Zone::Battlefield);
+    let ascension = put(&mut state, P0, ASCENSION, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::G], 2);
+    cast(&mut state, ascension, &[]);
+    let mut fetched = None;
+    settle_with(&mut state, |state, decision| match decision {
+        Decision::ChooseTargets { legal_targets, .. } => {
+            // Earthbend's target: a land its controller controls.
+            assert_eq!(legal_targets, vec![Target::Object(forest)]);
+            assert!(!legal_targets.contains(&Target::Object(enemy)));
+            Action::ChooseTarget(Target::Object(forest))
+        }
+        Decision::ChooseEffectTargets {
+            player,
+            legal_targets,
+            selected_count: 0,
+            ..
+        } => {
+            // Earthbend happens first, then the search.
+            assert!(is_creature(state, forest));
+            assert_eq!(player, P0);
+            for target in &legal_targets {
+                let Target::Object(card) = *target else {
+                    panic!("{target:?}")
+                };
+                let def = &CARD_DEFS[state.objects.get(card).card_def as usize];
+                assert!(def.is_land && def.supertypes.contains(&Supertype::Basic));
+                assert_eq!(zone(state, card), Zone::Library);
+            }
+            let Target::Object(card) = legal_targets[0] else {
+                unreachable!()
+            };
+            fetched = Some(card);
+            Action::ChooseEffectTarget(legal_targets[0])
+        }
+        other => panic!("unexpected choice: {other:?}"),
+    });
+    assert_eq!(zone(&state, ascension), Zone::Battlefield);
+    assert_earthbent(&state, forest, 2);
+    let fetched = fetched.expect("searched");
+    assert_eq!(zone(&state, fetched), Zone::Battlefield);
+    assert!(state.objects.get(fetched).tapped, "enters tapped");
+    assert!(!is_creature(&state, fetched));
+    assert_eq!(library_len(&state, P0), 19);
+    // The fetched land is a landfall: one quest counter.
+    assert_eq!(quests(&state, ascension), 1);
+}
+
+#[test]
+fn earthbender_ascension_enter_trigger_needs_a_land_to_target() {
+    let mut state = forests();
+    let ascension = put(&mut state, P0, ASCENSION, Zone::Hand);
+    put(&mut state, P1, "Forest", Zone::Battlefield);
+    pool(&mut state, P0, &[ManaColor::G], 2);
+    cast(&mut state, ascension, &[]);
+    // No land to earthbend: the trigger is removed, so no search either.
+    settled(&mut state);
+    assert_eq!(zone(&state, ascension), Zone::Battlefield);
+    assert_eq!(library_len(&state, P0), 20);
+    assert_eq!(state.players[0].battlefield, vec![ascension]);
+    assert_eq!(quests(&state, ascension), 0);
+}
+
+#[test]
+fn earthbender_ascension_enter_trigger_does_not_search_when_its_target_is_gone() {
+    let mut state = forests();
+    let forest = put(&mut state, P0, "Forest", Zone::Battlefield);
+    let ascension = put(&mut state, P0, ASCENSION, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::G], 2);
+    cast(&mut state, ascension, &[]);
+    match settle(&mut state) {
+        Some(Decision::ChooseTargets { .. }) => {
+            act(&mut state, Action::ChooseTarget(Target::Object(forest)))
+        }
+        other => panic!("expected the earthbend target, got {other:?}"),
+    }
+    priority(&mut state);
+    assert_eq!(state.stack.len(), 1);
+    move_to(&mut state, forest, Zone::Hand);
+    // The only target is illegal: the ability doesn't resolve (608.2b).
+    settled(&mut state);
+    assert_eq!(library_len(&state, P0), 20);
+    assert_eq!(quests(&state, ascension), 0);
+}
+
+#[test]
+fn earthbender_ascension_earthbent_land_returns_tapped_when_exiled() {
+    let mut state = forests();
+    let forest = put(&mut state, P0, "Forest", Zone::Battlefield);
+    let ascension = put(&mut state, P0, ASCENSION, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::G], 2);
+    cast(&mut state, ascension, &[]);
+    settle_with(&mut state, |_, decision| match decision {
+        Decision::ChooseTargets { .. } => Action::ChooseTarget(Target::Object(forest)),
+        Decision::ChooseEffectTargets { legal_targets, .. } => {
+            Action::ChooseEffectTarget(legal_targets[0])
+        }
+        other => panic!("unexpected choice: {other:?}"),
+    });
+    assert_earthbent(&state, forest, 2);
+    opponent_casts(&mut state, "Swords to Plowshares", ManaColor::W, forest);
+    assert_returned_tapped(&state, forest);
+    // Its return is a landfall too.
+    assert_eq!(quests(&state, ascension), 2);
+}
+
+#[test]
+fn earthbender_ascension_landfall_counts_quests_and_from_the_fourth_grows_a_creature() {
+    let mut state = forests();
+    let ascension = put(&mut state, P0, ASCENSION, Zone::Battlefield);
+    let elves = put(&mut state, P0, "Llanowar Elves", Zone::Battlefield);
+    let enemy = put(&mut state, P1, "Llanowar Elves", Zone::Battlefield);
+    // Three lands: three quest counters, no reflexive trigger yet.
+    lands_enter_together(&mut state, P0, "Forest", 3);
+    settled(&mut state);
+    assert_eq!(quests(&state, ascension), 3);
+    // An opponent's land is not a landfall.
+    lands_enter_together(&mut state, P1, "Forest", 1);
+    settled(&mut state);
+    assert_eq!(quests(&state, ascension), 3);
+    // The fourth: when the counter is put on it, the reflexive trigger
+    // targets a creature its controller controls.
+    play(&mut state, "Forest");
+    match settle(&mut state) {
+        Some(Decision::ChooseTargets { legal_targets, .. }) => {
+            assert_eq!(quests(&state, ascension), 4);
+            assert!(legal_targets.contains(&Target::Object(elves)));
+            assert!(!legal_targets.contains(&Target::Object(enemy)));
+            act(&mut state, Action::ChooseTarget(Target::Object(elves)));
+        }
+        other => panic!("expected the reflexive target, got {other:?}"),
+    }
+    settled(&mut state);
+    assert_eq!(plus_one_counters(&state, elves), 1);
+    assert_eq!(power_toughness(&state, elves), (2, 2));
+    assert!(has(&state, elves, Keywords::TRAMPLE));
+    assert!(!has(&state, enemy, Keywords::TRAMPLE));
+    // The fifth triggers it again.
+    lands_enter_together(&mut state, P0, "Forest", 1);
+    let mut targeted = 0;
+    settle_with(&mut state, |_, decision| match decision {
+        Decision::ChooseTargets { .. } => {
+            targeted += 1;
+            Action::ChooseTarget(Target::Object(elves))
+        }
+        other => panic!("unexpected choice: {other:?}"),
+    });
+    assert_eq!(targeted, 1);
+    assert_eq!(quests(&state, ascension), 5);
+    assert_eq!(plus_one_counters(&state, elves), 2);
+    // Trample lasts until end of turn; the counters stay.
+    to_next_turn(&mut state);
+    assert!(!has(&state, elves, Keywords::TRAMPLE));
+    assert_eq!(power_toughness(&state, elves), (3, 3));
+}
+
+#[test]
+fn earthbender_ascension_reflexive_trigger_needs_a_creature_to_target() {
+    let mut state = forests();
+    let ascension = put(&mut state, P0, ASCENSION, Zone::Battlefield);
+    put(&mut state, P1, "Llanowar Elves", Zone::Battlefield);
+    lands_enter_together(&mut state, P0, "Forest", 4);
+    // No creature its controller controls: the reflexive triggers are
+    // removed without a prompt.
+    settled(&mut state);
+    assert_eq!(quests(&state, ascension), 4);
+}
+
+#[test]
+fn earthbender_ascension_reflexive_trigger_uses_its_last_known_quest_counters() {
+    let mut state = forests();
+    let ascension = put(&mut state, P0, ASCENSION, Zone::Battlefield);
+    let elves = put(&mut state, P0, "Llanowar Elves", Zone::Battlefield);
+    lands_enter_together(&mut state, P0, "Forest", 3);
+    settled(&mut state);
+    lands_enter_together(&mut state, P0, "Forest", 1);
+    match settle(&mut state) {
+        Some(Decision::ChooseTargets { .. }) => {
+            act(&mut state, Action::ChooseTarget(Target::Object(elves)))
+        }
+        other => panic!("expected the reflexive target, got {other:?}"),
+    }
+    priority(&mut state);
+    assert_eq!(state.stack.len(), 1);
+    // The enchantment leaves with four quest counters: the intervening "if"
+    // reads its last known information as the trigger resolves.
+    move_to(&mut state, ascension, Zone::Graveyard);
+    settled(&mut state);
+    assert_eq!(plus_one_counters(&state, elves), 1);
+    assert!(has(&state, elves, Keywords::TRAMPLE));
+}
+
+#[test]
+fn earthbender_ascension_gone_before_its_landfall_resolves_gets_no_counter() {
+    let mut state = forests();
+    let ascension = put(&mut state, P0, ASCENSION, Zone::Battlefield);
+    let elves = put(&mut state, P0, "Llanowar Elves", Zone::Battlefield);
+    lands_enter_together(&mut state, P0, "Forest", 3);
+    settled(&mut state);
+    lands_enter_together(&mut state, P0, "Forest", 1);
+    priority(&mut state);
+    assert_eq!(state.stack.len(), 1);
+    // No quest counter can be put on it, so "when you do" never happens.
+    move_to(&mut state, ascension, Zone::Graveyard);
+    settled(&mut state);
+    assert_eq!(plus_one_counters(&state, elves), 0);
+    assert!(!has(&state, elves, Keywords::TRAMPLE));
+}
+
+// ---------------------------------------------------------------------------
+// Elven Passage
+// ---------------------------------------------------------------------------
+
+/// Activates Elven Passage, then answers its search with the first basic
+/// land offered (or with nothing) and its behold with `behold` (asserting
+/// `options` options). Returns the land found.
+fn passage_fetch(
+    state: &mut GameState,
+    passage: ObjectId,
+    find: bool,
+    behold: Option<(u16, u16)>,
+) -> Option<ObjectId> {
+    activate(state, passage, 0, &[]);
+    let mut found = None;
+    let mut asked = false;
+    settle_with(state, |state, decision| match decision {
+        Decision::ChooseEffectTargets {
+            player,
+            legal_targets,
+            selected_count: 0,
+            can_finish,
+            ..
+        } => {
+            assert_eq!(player, P0);
+            for target in &legal_targets {
+                let Target::Object(card) = *target else {
+                    panic!("{target:?}")
+                };
+                let def = &CARD_DEFS[state.objects.get(card).card_def as usize];
+                assert!(def.is_land && def.supertypes.contains(&Supertype::Basic));
+            }
+            if find {
+                let Target::Object(card) = legal_targets[0] else {
+                    unreachable!()
+                };
+                found = Some(card);
+                Action::ChooseEffectTarget(legal_targets[0])
+            } else {
+                assert!(can_finish);
+                Action::FinishEffectSelection
+            }
+        }
+        Decision::ChooseEffectOption {
+            player,
+            option_count,
+            ..
+        } => {
+            let (options, answer) = behold.expect("no behold expected");
+            assert_eq!(player, P0);
+            assert_eq!(option_count, options);
+            // The land is already on the battlefield, tapped.
+            let land = found.expect("a land was found");
+            assert_eq!(zone(state, land), Zone::Battlefield);
+            assert!(state.objects.get(land).tapped);
+            asked = true;
+            Action::ChooseEffectOption(answer)
+        }
+        other => panic!("unexpected choice: {other:?}"),
+    });
+    assert_eq!(asked, behold.is_some());
+    found
+}
+
+#[test]
+fn elven_passage_pays_life_and_sacrifices_then_fetches_a_basic_tapped() {
+    let mut state = forests();
+    let passage = put(&mut state, P0, PASSAGE, Zone::Battlefield);
+    // Instant speed, from a battlefield without any Elf.
+    let land = passage_fetch(&mut state, passage, true, None).unwrap();
+    assert_eq!(zone(&state, passage), Zone::Graveyard);
+    assert_eq!(life(&state, P0), 19);
+    assert_eq!(zone(&state, land), Zone::Battlefield);
+    assert!(state.objects.get(land).tapped);
+    assert_eq!(state.objects.get(land).controller, P0);
+    assert_eq!(library_len(&state, P0), 19);
+}
+
+#[test]
+fn elven_passage_beholding_an_elf_you_control_untaps_the_land() {
+    let mut state = forests();
+    let passage = put(&mut state, P0, PASSAGE, Zone::Battlefield);
+    put(&mut state, P0, "Llanowar Elves", Zone::Battlefield);
+    // An opponent's Elf can't be beheld.
+    put(&mut state, P1, "Llanowar Elves", Zone::Battlefield);
+    let land = passage_fetch(&mut state, passage, true, Some((2, 1))).unwrap();
+    assert!(!state.objects.get(land).tapped);
+    // Choosing an Elf on the battlefield reveals nothing.
+    assert!(state.known_hand_cards(P1, P0).is_empty());
+}
+
+#[test]
+fn elven_passage_may_reveal_an_elf_card_from_hand() {
+    let mut state = forests();
+    let passage = put(&mut state, P0, PASSAGE, Zone::Battlefield);
+    put(&mut state, P0, "Llanowar Elves", Zone::Battlefield);
+    let card = put(&mut state, P0, "Llanowar Elves", Zone::Hand);
+    put(&mut state, P0, "Forest", Zone::Hand);
+    // Decline, then the Elf in play, then the Elf card in hand.
+    let land = passage_fetch(&mut state, passage, true, Some((3, 2))).unwrap();
+    assert!(!state.objects.get(land).tapped);
+    assert_eq!(zone(&state, card), Zone::Hand);
+    assert_eq!(state.known_hand_cards(P1, P0).len(), 1);
+}
+
+#[test]
+fn elven_passage_declining_to_behold_leaves_the_land_tapped() {
+    let mut state = forests();
+    let passage = put(&mut state, P0, PASSAGE, Zone::Battlefield);
+    put(&mut state, P0, "Llanowar Elves", Zone::Hand);
+    let land = passage_fetch(&mut state, passage, true, Some((2, 0))).unwrap();
+    assert!(state.objects.get(land).tapped);
+    assert!(state.known_hand_cards(P1, P0).is_empty());
+}
+
+#[test]
+fn elven_passage_finding_nothing_offers_no_behold() {
+    let mut state = forests();
+    let passage = put(&mut state, P0, PASSAGE, Zone::Battlefield);
+    put(&mut state, P0, "Llanowar Elves", Zone::Battlefield);
+    let battlefield = state.players[0].battlefield.len();
+    assert_eq!(passage_fetch(&mut state, passage, false, None), None);
+    assert_eq!(zone(&state, passage), Zone::Graveyard);
+    assert_eq!(life(&state, P0), 19);
+    assert_eq!(state.players[0].battlefield.len(), battlefield - 1);
+    assert_eq!(library_len(&state, P0), 20);
+}
+
+#[test]
+fn elven_passage_fetch_is_a_landfall() {
+    let mut state = forests();
+    let passage = put(&mut state, P0, PASSAGE, Zone::Battlefield);
+    let chocobo = put(&mut state, P0, CHOCOBO, Zone::Battlefield);
+    put(&mut state, P0, "Llanowar Elves", Zone::Battlefield);
+    let land = passage_fetch(&mut state, passage, true, Some((2, 1))).unwrap();
+    assert!(!state.objects.get(land).tapped);
+    assert_eq!(plus_one_counters(&state, chocobo), 1);
 }

@@ -38,9 +38,41 @@ const DEMOLITION_FIELD: [ActivatedAbilityRecipe; 1] = [ActivatedAbilityRecipe {
     max_activations_per_turn: None,
 }];
 
+/// Ba Sing Se: "{2}{G}, {T}: Earthbend 2. Activate only as a sorcery."
+/// Earthbend targets a land you control (wave C9a's filter). Its "{T}: Add
+/// {G}." is the primary mana ability.
+const BA_SING_SE: [ActivatedAbilityRecipe; 1] = [ActivatedAbilityRecipe {
+    cost: &[AbilityCostRecipe::ManaCost("{2}{G}"), AbilityCostRecipe::Tap],
+    effect: AbilityEffectRecipe::StandardProgram("crate::popular_w11_v1::ba_sing_se"),
+    activation_zone: "Battlefield",
+    sorcery_speed_only: true,
+    target_spec: "StandardV1(crate::standard_cards_v1::StandardTargetV1::C9aV1(crate::eternal_cube_c9a_v1::targets::C9aTargetV1::ControlledLandV1))",
+    activation_target_filter: "TargetSpecOnly",
+    max_activations_per_turn: None,
+}];
+
+/// Elven Passage: "{T}, Pay 1 life, Sacrifice this land: Search your library
+/// for a basic land card, put it onto the battlefield tapped, then shuffle.
+/// You may behold an Elf. If you do, untap that land."
+const ELVEN_PASSAGE: [ActivatedAbilityRecipe; 1] = [ActivatedAbilityRecipe {
+    cost: &[
+        AbilityCostRecipe::Tap,
+        AbilityCostRecipe::PayLife(1),
+        AbilityCostRecipe::SacrificeSelf,
+    ],
+    effect: AbilityEffectRecipe::StandardProgram("crate::popular_w11_v1::elven_passage"),
+    activation_zone: "Battlefield",
+    sorcery_speed_only: false,
+    target_spec: "None",
+    activation_target_filter: "TargetSpecOnly",
+    max_activations_per_turn: None,
+}];
+
 pub(super) fn activated_ability_recipes_for(name: &str) -> &'static [ActivatedAbilityRecipe] {
     match name {
         "Demolition Field" => &DEMOLITION_FIELD,
+        "Ba Sing Se" => &BA_SING_SE,
+        "Elven Passage" => &ELVEN_PASSAGE,
         _ => &[],
     }
 }
@@ -59,6 +91,21 @@ pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
             "activated_2_T_sacrifice_self:destroy_target_opponent_nonbasic_land:",
             "that_lands_controller_may_search_basic_land_to_battlefield_then_shuffle:",
             "then_controller_may_search_basic_land_to_battlefield_then_shuffle"
+        ),
+        "Ba Sing Se" => concat!(
+            "enters_tapped_unless_controls_basic_land;mana:g;",
+            "activated_2G_T_sorcery:earthbend_2_target_controlled_land_0_0_haste_still_land_",
+            "plus1_counters_return_tapped_on_die_or_exile"
+        ),
+        "Earthbender Ascension" => concat!(
+            "etb:earthbend_2_target_controlled_land_0_0_haste_still_land_plus1_counters_",
+            "return_tapped_on_die_or_exile:then_search_basic_land_to_battlefield_tapped_then_shuffle;",
+            "controlled_land_enters:quest_counter_on_self:",
+            "reflexive_if_4_quest:plus1_counter_target_controlled_creature_trample_until_end_of_turn"
+        ),
+        "Elven Passage" => concat!(
+            "activated_T_pay_1_life_sacrifice_self:search_basic_land_to_battlefield_tapped_then_shuffle:",
+            "may_behold_elf_controlled_or_revealed_from_hand:untap_that_land"
         ),
         _ => "",
     }
@@ -164,4 +211,10 @@ pub(super) fn additional_mana_abilities(_name: &str) -> Option<String> {
     None
 }
 
-pub(super) fn land_fields(_name: &str, _fields: &mut StandardLandFields) {}
+pub(super) fn land_fields(name: &str, fields: &mut StandardLandFields) {
+    // Ba Sing Se: "This land enters tapped unless you control a basic land."
+    if name == "Ba Sing Se" {
+        fields.enters_tapped_unless_controller =
+            "Some(EntersTappedUnlessControllerDef::ControlsBasicLandV1)".to_string();
+    }
+}

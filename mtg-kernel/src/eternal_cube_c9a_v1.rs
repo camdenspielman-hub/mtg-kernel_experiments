@@ -1380,6 +1380,45 @@ fn resolve_airbend(ctx: &ExecCtx, state: &mut GameState) -> ChargeV1 {
     Ok(())
 }
 
+/// Earthbend `count` on the resolving ability's target 0, a
+/// land its controller controls under `target`: the land becomes a 0/0
+/// creature with haste that's still a land, gets `count` +1/+1 counters,
+/// and returns to the battlefield tapped when it dies or is exiled. Nothing
+/// happens if that target is no longer legal. Badgermole Cub earthbends 1;
+/// the December cards (`popular_w11_v1`) earthbend 2.
+pub(crate) fn earthbend(ctx: &ExecCtx, state: &mut GameState, target: TargetSpec, count: i32) {
+    let Some(Target::Object(land)) = ctx.targets.first().copied() else {
+        return;
+    };
+    let Some(contract) = ctx.ability_source_contract else {
+        halt(state, ctx.source);
+        return;
+    };
+    if !ctx.target_incarnation_matches(0, state)
+        || !crate::engine::effect_target_is_legal_from_ability_source(
+            state,
+            contract,
+            ctx.controller,
+            target,
+            &ctx.targets,
+            0,
+        )
+    {
+        return;
+    }
+    let link = live_link(state, land);
+    let timestamp = crate::engine::next_timestamp(state);
+    c9a_state(state).earthbent_lands.push(EarthbentLandV1 {
+        land: link,
+        timestamp,
+        controller: ctx.controller,
+        source: contract,
+    });
+    if event::add_plus_one_counters(state, land, ctx.controller, count).is_err() {
+        halt(state, ctx.source);
+    }
+}
+
 /// Runs one of this module's leaves in synchronous execution.
 pub(crate) fn execute(op: &C9aOpV1, ctx: &ExecCtx, state: &mut GameState) {
     match op {
@@ -1414,38 +1453,7 @@ pub(crate) fn execute(op: &C9aOpV1, ctx: &ExecCtx, state: &mut GameState) {
                 }
             }
         }
-        C9aOpV1::BadgermoleEarthbendV1 => {
-            let Some(Target::Object(land)) = ctx.targets.first().copied() else {
-                return;
-            };
-            let Some(contract) = ctx.ability_source_contract else {
-                halt(state, ctx.source);
-                return;
-            };
-            if !ctx.target_incarnation_matches(0, state)
-                || !crate::engine::effect_target_is_legal_from_ability_source(
-                    state,
-                    contract,
-                    ctx.controller,
-                    BADGERMOLE_ETB_TARGET,
-                    &ctx.targets,
-                    0,
-                )
-            {
-                return;
-            }
-            let link = live_link(state, land);
-            let timestamp = crate::engine::next_timestamp(state);
-            c9a_state(state).earthbent_lands.push(EarthbentLandV1 {
-                land: link,
-                timestamp,
-                controller: ctx.controller,
-                source: contract,
-            });
-            if event::add_plus_one_counters(state, land, ctx.controller, 1).is_err() {
-                halt(state, ctx.source);
-            }
-        }
+        C9aOpV1::BadgermoleEarthbendV1 => earthbend(ctx, state, BADGERMOLE_ETB_TARGET, 1),
         C9aOpV1::EarthbendReturnV1 {
             land,
             expected_zone,

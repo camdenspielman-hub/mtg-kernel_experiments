@@ -25,22 +25,59 @@
 //!   shuffling only after a search). Both searches happen even when the land
 //!   survives (indestructible); neither happens when the target is illegal
 //!   as the ability resolves, since it then doesn't resolve (608.2b).
+//! - Ba Sing Se: enters tapped unless its controller controls a basic land
+//!   (`EntersTappedUnlessControllerDef::ControlsBasicLandV1`), taps for {G},
+//!   and "{2}{G}, {T}: Earthbend 2. Activate only as a sorcery." Earthbend
+//!   is wave C9a's Badgermole Cub machinery with a count
+//!   (`eternal_cube_c9a_v1::earthbend`): target land you control becomes a
+//!   0/0 creature with haste that's still a land, gets two +1/+1 counters,
+//!   and returns to the battlefield tapped when it dies or is exiled.
+//! - Earthbender Ascension: its enter trigger earthbends 2 (targeting a land
+//!   you control), then searches for a basic land card to put onto the
+//!   battlefield tapped, then shuffles. Its landfall trigger puts a quest
+//!   counter on the exact enchantment incarnation; when it does, if that
+//!   incarnation has four or more quest counters, a reflexive trigger puts a
+//!   +1/+1 counter on target creature you control and gives it trample until
+//!   end of turn. The reflexive trigger rechecks the count as it resolves,
+//!   using the enchantment's last known counters if it has left (the named
+//!   counter rows of an old incarnation are retained).
+//! - Elven Passage: "{T}, Pay 1 life, Sacrifice this land" searches for a
+//!   basic land card, puts it onto the battlefield tapped, then shuffles.
+//!   Then its controller may behold an Elf (choose an Elf they control or
+//!   reveal an Elf card from their hand); if they do, that land untaps. "That
+//!   land" is the library card the search moved onto the battlefield.
 
-use crate::card_def::TargetSpec;
+use crate::card_def::{Keywords, Subtype, TargetSpec, CARD_DEFS};
 use crate::effect::{
-    EffectContinuation, EffectFrame, EffectObjectBinding, EffectOp, ExecCtx, ObjectRef, PlayerRef,
+    EffectContinuation, EffectFrame, EffectObjectBinding, EffectOp, ExecCtx, LibraryCardFilter,
+    LibrarySearchDestinationV1, ObjectRef, PlayerRef,
 };
 use crate::eternal_cards_v1::e3::E3ChoiceV1;
 use crate::eternal_cards_v1::EternalOpV1;
+use crate::eternal_cube_c9a_v1::C9aOpV1;
 use crate::eternal_legacy_e7a_v1::E7aOpV1;
+use crate::event;
 use crate::ids::{ObjectId, PlayerId};
+use crate::popular_counters_v1::{self as counters, CounterV1};
 use crate::standard_cards_v1::{StandardOpV1, StandardTargetV1};
-use crate::state::{GameState, Target, Zone};
+use crate::state::{GameState, ObjectLinkV4, Target, Zone};
 use crate::trigger::{TriggerCondition, TriggeredAbilityDef};
 use serde::{Deserialize, Serialize};
 
 const SAZHS_CHOCOBO: &str = "Sazh's Chocobo";
 const MIGHTFORM_HARMONIZER: &str = "Mightform Harmonizer";
+const BA_SING_SE: &str = "Ba Sing Se";
+const EARTHBENDER_ASCENSION: &str = "Earthbender Ascension";
+
+/// Earthbend's "target land you control" (wave C9a's filter).
+const EARTHBEND_TARGET: TargetSpec = crate::eternal_cube_c9a_v1::BADGERMOLE_ETB_TARGET;
+
+/// Earthbender Ascension's reflexive trigger: "put a +1/+1 counter on target
+/// creature you control."
+const ASCENSION_REFLEXIVE_TARGET: TargetSpec = TargetSpec::ControlledCreature;
+
+/// Earthbender Ascension's reflexive trigger needs this many quest counters.
+const ASCENSION_QUESTS: i32 = 4;
 
 /// Effect leaves owned by this lane, carried as `EternalOpV1::PopularW11V1`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -49,12 +86,42 @@ pub enum OpV1 {
     /// destroy it, then its controller may search, then the ability's
     /// controller may search. The searches are choices.
     DemolitionFieldV1,
+    /// Earthbend `count` on target 0, a land its controller controls (Ba
+    /// Sing Se's ability, Earthbender Ascension's enter trigger).
+    EarthbendV1 { count: u8 },
+    /// Earthbender Ascension's landfall: a quest counter on the exact source
+    /// incarnation. When one is put there, if it then has four or more, the
+    /// reflexive trigger is pending.
+    AscensionQuestV1,
+    /// Earthbender Ascension's reflexive trigger: if the enchantment has four
+    /// or more quest counters (last known if it left), a +1/+1 counter on
+    /// target 0, which gains trample until end of turn.
+    AscensionReflexiveV1,
+    /// Elven Passage's ability: records its controller's library, then the
+    /// basic land search, then `ElvenPassageBeholdV1`.
+    ElvenPassageV1,
+    /// Elven Passage after its search: `library` is the controller's library
+    /// before the search, so the card from it now on the battlefield is
+    /// "that land". Offers to behold an Elf. A choice.
+    ElvenPassageBeholdV1 { library: Vec<ObjectLinkV4> },
+    /// One behold answer: reveal `elf` if it is a card in hand, then untap
+    /// `land`.
+    ElvenPassageUntapV1 {
+        land: ObjectLinkV4,
+        elf: ObjectLinkV4,
+    },
 }
 
 impl OpV1 {
     pub(crate) fn contains_player_choice(&self) -> bool {
         match *self {
-            OpV1::DemolitionFieldV1 => true,
+            OpV1::DemolitionFieldV1 | OpV1::ElvenPassageV1 | OpV1::ElvenPassageBeholdV1 { .. } => {
+                true
+            }
+            OpV1::EarthbendV1 { .. }
+            | OpV1::AscensionQuestV1
+            | OpV1::AscensionReflexiveV1
+            | OpV1::ElvenPassageUntapV1 { .. } => false,
         }
     }
 }
@@ -74,19 +141,60 @@ pub(crate) fn drive(
             demolition_field_resolve(state, continuation, path);
             Ok(false)
         }
+        OpV1::ElvenPassageV1 => {
+            elven_passage_search(state, continuation, path);
+            Ok(false)
+        }
+        OpV1::ElvenPassageBeholdV1 { library } => {
+            elven_passage_behold(state, continuation, library, path);
+            Ok(false)
+        }
+        OpV1::EarthbendV1 { .. }
+        | OpV1::AscensionQuestV1
+        | OpV1::AscensionReflexiveV1
+        | OpV1::ElvenPassageUntapV1 { .. } => {
+            let ctx = continuation.ctx.clone();
+            execute(leaf, &ctx, state);
+            Ok(false)
+        }
     }
 }
 
 pub(crate) fn execute(leaf: &OpV1, ctx: &ExecCtx, state: &mut GameState) {
     match leaf {
-        // Its searches are choices: it runs only in `drive`.
-        OpV1::DemolitionFieldV1 => {
-            state.engine.halted = Some((
-                crate::engine::UnsupportedMechanic::InvalidEffectContinuation,
-                ctx.source,
-            ));
+        // Their searches and behold are choices: they run only in `drive`.
+        OpV1::DemolitionFieldV1 | OpV1::ElvenPassageV1 | OpV1::ElvenPassageBeholdV1 { .. } => {
+            halt(state, ctx.source)
         }
+        OpV1::EarthbendV1 { count } => {
+            crate::eternal_cube_c9a_v1::earthbend(ctx, state, EARTHBEND_TARGET, i32::from(*count))
+        }
+        OpV1::AscensionQuestV1 => ascension_quest(ctx, state),
+        OpV1::AscensionReflexiveV1 => ascension_reflexive_resolve(ctx, state),
+        OpV1::ElvenPassageUntapV1 { land, elf } => elven_passage_untap(ctx, state, *land, *elf),
     }
+}
+
+fn halt(state: &mut GameState, source: ObjectId) {
+    state.engine.halted = Some((
+        crate::engine::UnsupportedMechanic::InvalidEffectContinuation,
+        source,
+    ));
+}
+
+fn link(state: &GameState, object: ObjectId) -> ObjectLinkV4 {
+    ObjectLinkV4 {
+        object,
+        zone_change_count: state.objects.get(object).zone_change_count,
+    }
+}
+
+/// Whether `link` names `object`'s current incarnation in `zone`.
+fn live_in(state: &GameState, link: ObjectLinkV4, zone: Zone) -> bool {
+    state
+        .objects
+        .try_get(link.object)
+        .is_some_and(|live| live.zone == zone && live.zone_change_count == link.zone_change_count)
 }
 
 // ---- Demolition Field -------------------------------------------------------------
@@ -166,6 +274,233 @@ fn demolition_field_resolve(
         .push(EffectFrame::Program { op: program, path });
 }
 
+// ---- Ba Sing Se --------------------------------------------------------------------
+
+/// Ba Sing Se's "{2}{G}, {T}: Earthbend 2. Activate only as a sorcery."
+pub fn ba_sing_se() -> EffectOp {
+    op(OpV1::EarthbendV1 { count: 2 })
+}
+
+// ---- Earthbender Ascension ---------------------------------------------------------
+
+/// "Search your library for a basic land card, put it onto the battlefield
+/// tapped, then shuffle." Finding nothing is legal (a hidden zone).
+fn basic_land_to_battlefield_tapped() -> EffectOp {
+    EffectOp::SearchLibraryCardsToDestination {
+        player: PlayerRef::Controller,
+        filter: LibraryCardFilter::BasicLand,
+        max_targets: 1,
+        destination: LibrarySearchDestinationV1::Battlefield { tapped: true },
+    }
+}
+
+/// "When this enchantment enters, earthbend 2. Then search your library for
+/// a basic land card, put it onto the battlefield tapped, then shuffle." The
+/// trigger targets the land to earthbend; with no legal target it is removed
+/// and nothing happens, and an illegal target on resolution makes the whole
+/// ability not resolve (608.2b), search included.
+fn ascension_etb() -> EffectOp {
+    EffectOp::Sequence(vec![
+        op(OpV1::EarthbendV1 { count: 2 }),
+        basic_land_to_battlefield_tapped(),
+    ])
+}
+
+/// "Landfall -- Whenever a land you control enters, put a quest counter on
+/// this enchantment."
+fn ascension_quest_trigger() -> EffectOp {
+    op(OpV1::AscensionQuestV1)
+}
+
+/// "When you do, if it has four or more quest counters on it, put a +1/+1
+/// counter on target creature you control. It gains trample until end of
+/// turn."
+fn ascension_reflexive() -> EffectOp {
+    op(OpV1::AscensionReflexiveV1)
+}
+
+/// The exact enchantment incarnation the ability came from.
+fn ability_source_link(ctx: &ExecCtx) -> Option<ObjectLinkV4> {
+    ctx.ability_source_contract.map(|source| ObjectLinkV4 {
+        object: source.source,
+        zone_change_count: source.zone_change_count,
+    })
+}
+
+fn ascension_quest(ctx: &ExecCtx, state: &mut GameState) {
+    let Some(contract) = ctx.ability_source_contract else {
+        return;
+    };
+    let Some(host) = ability_source_link(ctx) else {
+        return;
+    };
+    // It left the battlefield: no counter is put on it, so the reflexive
+    // trigger doesn't trigger.
+    if !live_in(state, host, Zone::Battlefield) {
+        return;
+    }
+    let before = counters::counter_count_at(state, host, CounterV1::Quest);
+    if counters::add_counter(state, host.object, ctx.controller, CounterV1::Quest, 1).is_err() {
+        halt(state, ctx.source);
+        return;
+    }
+    let after = counters::counter_count_at(state, host, CounterV1::Quest);
+    // "When you do": only once a quest counter was put on it; the
+    // intervening "if" is checked as it triggers and again as it resolves.
+    // Putting a named counter commits no event, so the trigger goes straight
+    // to the pending triggers (Lich's Relic's shape).
+    if after > before && after >= ASCENSION_QUESTS {
+        let mut pending = crate::eternal_cards_v1::delayed_trigger(
+            contract,
+            ctx.controller,
+            ascension_reflexive(),
+        );
+        pending.target_spec = ASCENSION_REFLEXIVE_TARGET;
+        state.engine.pending_triggers.push(pending);
+    }
+}
+
+fn ascension_reflexive_resolve(ctx: &ExecCtx, state: &mut GameState) {
+    let Some(host) = ability_source_link(ctx) else {
+        return;
+    };
+    // The retained counter row of a departed incarnation is its last known
+    // information.
+    if counters::counter_count_at(state, host, CounterV1::Quest) < ASCENSION_QUESTS {
+        return;
+    }
+    let Some(creature) = legal_object_target(ctx, state, 0, ASCENSION_REFLEXIVE_TARGET) else {
+        return;
+    };
+    if let Err(stop) = event::try_add_plus_one_counters(state, creature, ctx.controller, 1) {
+        if let Err(crossed) = stop.into_crossing_v1() {
+            crossed.settle_at(state, ctx.source);
+        } else {
+            halt(state, ctx.source);
+        }
+        return;
+    }
+    if state.objects.get(creature).zone == Zone::Battlefield {
+        let live = state.objects.get(creature);
+        let binding = EffectObjectBinding {
+            object: creature,
+            expected_zone: live.zone,
+            expected_zone_change_count: live.zone_change_count,
+        };
+        crate::effect::install_temporary_boost(state, binding, 0, 0, Keywords::TRAMPLE);
+    }
+}
+
+// ---- Elven Passage -----------------------------------------------------------------
+
+/// Elven Passage's "{T}, Pay 1 life, Sacrifice this land: Search your library
+/// for a basic land card, put it onto the battlefield tapped, then shuffle.
+/// You may behold an Elf. If you do, untap that land."
+pub fn elven_passage() -> EffectOp {
+    op(OpV1::ElvenPassageV1)
+}
+
+fn elven_passage_search(state: &GameState, continuation: &mut EffectContinuation, path: Vec<u16>) {
+    let player = continuation.ctx.controller;
+    let library = state.players[player.index()]
+        .library
+        .iter()
+        .map(|&card| link(state, card))
+        .collect();
+    let program = EffectOp::Sequence(vec![
+        basic_land_to_battlefield_tapped(),
+        op(OpV1::ElvenPassageBeholdV1 { library }),
+    ]);
+    continuation
+        .frames
+        .push(EffectFrame::Program { op: program, path });
+}
+
+/// The Elves `player` may behold: Elves they control, then Elf cards in their
+/// hand (a changeling card lists every creature type).
+fn elves_to_behold(state: &GameState, player: PlayerId) -> Vec<ObjectLinkV4> {
+    let seat = &state.players[player.index()];
+    let controlled = seat.battlefield.iter().copied().filter(|&object| {
+        state.objects.get(object).controller == player
+            && crate::engine::has_effective_subtype(state, object, Subtype::Elf)
+    });
+    let in_hand = seat.hand.iter().copied().filter(|&card| {
+        CARD_DEFS
+            .get(usize::from(state.objects.get(card).card_def))
+            .is_some_and(|def| def.subtypes.contains(&Subtype::Elf))
+    });
+    controlled
+        .chain(in_hand)
+        .map(|object| link(state, object))
+        .collect()
+}
+
+fn elven_passage_behold(
+    state: &GameState,
+    continuation: &mut EffectContinuation,
+    library: &[ObjectLinkV4],
+    path: Vec<u16>,
+) {
+    let player = continuation.ctx.controller;
+    // "That land": the card the search moved from the library onto the
+    // battlefield. Nothing was found, or it went elsewhere: nothing to untap.
+    let Some(land) = library.iter().find_map(|before| {
+        let live = state.objects.try_get(before.object)?;
+        (live.zone == Zone::Battlefield
+            && live.zone_change_count > before.zone_change_count
+            && live.controller == player
+            && live.tapped)
+            .then(|| link(state, before.object))
+    }) else {
+        return;
+    };
+    let elves = elves_to_behold(state, player);
+    if elves.is_empty() {
+        return;
+    }
+    // Option 0 declines; then each Elf they control, then each Elf card in
+    // their hand.
+    let options = std::iter::once(EffectOp::Sequence(Vec::new()))
+        .chain(
+            elves
+                .into_iter()
+                .map(|elf| op(OpV1::ElvenPassageUntapV1 { land, elf })),
+        )
+        .collect();
+    continuation.frames.push(EffectFrame::Program {
+        op: EffectOp::Choice {
+            controller: PlayerRef::Controller,
+            options,
+        },
+        path,
+    });
+}
+
+fn elven_passage_untap(
+    ctx: &ExecCtx,
+    state: &mut GameState,
+    land: ObjectLinkV4,
+    elf: ObjectLinkV4,
+) {
+    if live_in(state, elf, Zone::Hand) {
+        // spellbench-public-reveal: beholding reveals the chosen Elf card.
+        if state
+            .reveal_distinct_hand_card(ctx.controller.opponent(), ctx.controller, elf.object)
+            .is_err()
+        {
+            halt(state, ctx.source);
+            return;
+        }
+    } else if !live_in(state, elf, Zone::Battlefield) {
+        // The chosen Elf can't change during the resolution.
+        halt(state, ctx.source);
+        return;
+    }
+    if live_in(state, land, Zone::Battlefield) {
+        crate::engine::attempt_untap(state, land.object);
+    }
+}
+
 // ---- Triggers ---------------------------------------------------------------------
 
 const fn triggered(condition: TriggerCondition, effect: fn() -> EffectOp) -> TriggeredAbilityDef {
@@ -208,11 +543,40 @@ const MIGHTFORM_HARMONIZER_TRIGGERS: [TriggeredAbilityDef; 2] = [
     triggered(TriggerCondition::BeginningEndStepAfterWarp, warp_exile),
 ];
 
+const EARTHBENDER_ASCENSION_TRIGGERS: [TriggeredAbilityDef; 2] = [
+    triggered(TriggerCondition::Etb, ascension_etb),
+    triggered(
+        TriggerCondition::ControlledLandEnters,
+        ascension_quest_trigger,
+    ),
+];
+
 pub(crate) fn triggers_for(name: &str) -> &'static [TriggeredAbilityDef] {
     match name {
         SAZHS_CHOCOBO => &SAZHS_CHOCOBO_TRIGGERS,
         MIGHTFORM_HARMONIZER => &MIGHTFORM_HARMONIZER_TRIGGERS,
+        EARTHBENDER_ASCENSION => &EARTHBENDER_ASCENSION_TRIGGERS,
         _ => &[],
+    }
+}
+
+/// Earthbend's delayed "return it to the battlefield tapped" trigger.
+fn is_earthbend_return(effect: &EffectOp) -> bool {
+    matches!(
+        effect,
+        EffectOp::StandardV1(StandardOpV1::EternalV1(EternalOpV1::C9aV1(
+            C9aOpV1::EarthbendReturnV1 { .. }
+        )))
+    )
+}
+
+/// Queued triggers owned by this lane's cards: earthbend's delayed returns
+/// and Earthbender Ascension's reflexive trigger.
+pub(crate) fn delayed_effect_matches(name: &str, effect: &EffectOp) -> bool {
+    match name {
+        BA_SING_SE => is_earthbend_return(effect),
+        EARTHBENDER_ASCENSION => is_earthbend_return(effect) || *effect == ascension_reflexive(),
+        _ => false,
     }
 }
 
@@ -221,6 +585,12 @@ pub(crate) fn trigger_target_spec(name: &str, effect: &EffectOp) -> Option<Targe
         MIGHTFORM_HARMONIZER if *effect == harmonizer_double_power() => {
             Some(TargetSpec::ControlledCreature)
         }
+        EARTHBENDER_ASCENSION if *effect == ascension_etb() => Some(EARTHBEND_TARGET),
+        EARTHBENDER_ASCENSION if *effect == ascension_quest_trigger() => Some(TargetSpec::None),
+        EARTHBENDER_ASCENSION if *effect == ascension_reflexive() => {
+            Some(ASCENSION_REFLEXIVE_TARGET)
+        }
+        BA_SING_SE | EARTHBENDER_ASCENSION if is_earthbend_return(effect) => Some(TargetSpec::None),
         SAZHS_CHOCOBO | MIGHTFORM_HARMONIZER
             if triggers_for(name).iter().any(|trigger| {
                 crate::trigger::source_bound_trigger_program_matches(&(trigger.effect)(), effect)

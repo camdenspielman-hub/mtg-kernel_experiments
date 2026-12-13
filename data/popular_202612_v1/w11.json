@@ -3,7 +3,7 @@
  "cards": [
   {
    "name": "Ba Sing Se",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "",
    "mana_value": 0,
    "colors": [],
@@ -22,8 +22,14 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "mana_ability",
+    "enters_tapped_unless_basic_land",
+    "activated_ability",
+    "sorcery_speed",
+    "earthbend"
+   ]
   },
   {
    "name": "Demolition Field",
@@ -56,7 +62,7 @@
   },
   {
    "name": "Earthbender Ascension",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{G}",
    "mana_value": 3,
    "colors": [
@@ -75,12 +81,21 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "complex",
+   "mechanics": [
+    "etb_trigger",
+    "earthbend",
+    "library_search",
+    "landfall",
+    "quest_counters",
+    "reflexive_trigger",
+    "plus_one_counters",
+    "trample_grant"
+   ]
   },
   {
    "name": "Elven Passage",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "",
    "mana_value": 0,
    "colors": [],
@@ -97,8 +112,14 @@
     "standard-top10-mono-green-landfall"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "activated_ability",
+    "pay_life_cost",
+    "sacrifice_cost",
+    "library_search",
+    "behold"
+   ]
   },
   {
    "name": "Esper Origins",
