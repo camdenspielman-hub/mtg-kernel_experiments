@@ -3049,9 +3049,20 @@ pub(crate) fn try_add_plus_one_counters(
         crate::doubling_season_v48::CounterOriginV48::Effect,
         count,
     )?;
-    // Michelangelo, Weirdness to 11: that many plus one (lane w12).
+    // Michelangelo, Weirdness to 11: that many plus one (lane w12). A
+    // placement it can't order with a doubler halts the game.
     #[cfg(feature = "popular-202612-fixtures")]
-    let count = crate::popular_w12_v1::plus_one_counter_total(state, object, count)?;
+    let count = match crate::popular_w12_v1::plus_one_counter_total(state, object, original, count)
+    {
+        Ok(count) => count,
+        Err(error) => {
+            state.engine.halted.get_or_insert((
+                crate::engine::UnsupportedMechanic::InvalidEffectContinuation,
+                object,
+            ));
+            return Err(error.into());
+        }
+    };
     let total = live
         .counters
         .plus1_plus1
@@ -8855,6 +8866,9 @@ fn commit_batch_survivors_native(
     let creature_roster = crate::copy_entry_v1::CreatureRosterV1::capture(state, &survivors);
     #[cfg(feature = "popular-202612-fixtures")]
     let ketramose = crate::popular_w03_v1::ExileBatch::capture(state, &survivors);
+    // The Ooze's view of a simultaneous departure (lane w12).
+    #[cfg(feature = "popular-202612-fixtures")]
+    let ooze_batch = crate::popular_w12_v1::DepartureBatch::capture(state, &survivors);
     #[cfg(feature = "eternal-fixtures")]
     let exile_batch = crate::eternal_cube_c6a_v1::ExileBatchV1::capture(state, &survivors);
     if cfg!(feature = "limited-fdn-fixtures") {
@@ -8975,6 +8989,8 @@ fn commit_batch_survivors_native(
     exile_batch.finish(state);
     #[cfg(feature = "popular-202612-fixtures")]
     ketramose.finish(state);
+    #[cfg(feature = "popular-202612-fixtures")]
+    ooze_batch.finish(state);
     if state.engine.halted.is_none() {
         if let Err(error) = crate::progenitus_v1::finish_batch(state, progenitus_completions) {
             return finish_progenitus_error(state, error);
@@ -9218,6 +9234,9 @@ pub(crate) fn commit_sacrifice_death_group_v1(state: &mut GameState, chosen: &[O
     }
     #[cfg(feature = "popular-202612-fixtures")]
     let ketramose = crate::popular_w03_v1::ExileBatch::capture(state, &planned_events);
+    // The Ooze's view of a simultaneous departure (lane w12).
+    #[cfg(feature = "popular-202612-fixtures")]
+    let ooze_batch = crate::popular_w12_v1::DepartureBatch::capture(state, &planned_events);
     for (&id, captures) in chosen.iter().zip(captures) {
         if crate::step_bound_v1::work_exceeded_v1(state) {
             return;
@@ -9273,6 +9292,8 @@ pub(crate) fn commit_sacrifice_death_group_v1(state: &mut GameState, chosen: &[O
     }
     #[cfg(feature = "popular-202612-fixtures")]
     ketramose.finish(state);
+    #[cfg(feature = "popular-202612-fixtures")]
+    ooze_batch.finish(state);
     finish_graveyard_order_batch(state, graveyard_batch, None).defer_crossing_v1();
 }
 /// One simultaneous SBA death group. Preserve the existing direct-commit
@@ -9372,6 +9393,9 @@ pub(crate) fn commit_sba_death_batch_v1(
     });
     #[cfg(feature = "popular-202612-fixtures")]
     let ketramose = crate::popular_w03_v1::ExileBatch::capture(state, &planned_events);
+    // The Ooze's view of a simultaneous departure (lane w12).
+    #[cfg(feature = "popular-202612-fixtures")]
+    let ooze_batch = crate::popular_w12_v1::DepartureBatch::capture(state, &planned_events);
     if !crate::creature_death_capture_v1::enabled() {
         for id in dying {
             if crate::step_bound_v1::work_exceeded_v1(state) {
@@ -9423,6 +9447,8 @@ pub(crate) fn commit_sba_death_batch_v1(
         }
         #[cfg(feature = "popular-202612-fixtures")]
         ketramose.finish(state);
+        #[cfg(feature = "popular-202612-fixtures")]
+        ooze_batch.finish(state);
         if crate::linked_aura_operation_v1::end_batch(state).is_err()
             || finish_graveyard_order_batch(state, graveyard_batch, None).is_err()
         {
@@ -9499,6 +9525,8 @@ pub(crate) fn commit_sba_death_batch_v1(
     }
     #[cfg(feature = "popular-202612-fixtures")]
     ketramose.finish(state);
+    #[cfg(feature = "popular-202612-fixtures")]
+    ooze_batch.finish(state);
     if crate::linked_aura_operation_v1::end_batch(state).is_err()
         || finish_graveyard_order_batch(state, graveyard_batch, None).is_err()
     {

@@ -1208,3 +1208,354 @@ fn the_ooze_makes_no_mutagen_when_its_target_left_the_graveyard() {
     assert!(named(&state, P0, MUTAGEN).is_empty());
     assert!(state.objects.get(ooze).tapped);
 }
+
+// ---- The Ooze: simultaneous departures -------------------------------------------------
+
+/// 603.10a: The Ooze's leave trigger looks back in time, so it triggers for a
+/// creature with +1/+1 counters that leaves at the same time as The Ooze.
+/// Pinnacle Starcage (Azorius Control, a top-10 deck) exiles every artifact
+/// and creature with mana value 2 or less at once, The Ooze (mana value 2)
+/// included.
+#[test]
+fn the_ooze_counts_creatures_exiled_with_it_by_pinnacle_starcage() {
+    let mut state = plains();
+    let ooze = put(&mut state, P0, OOZE, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    state.objects.get_mut(elves).counters.plus1_plus1 = 2;
+    let wolf = put(&mut state, P0, WOLF, Zone::Battlefield);
+    state.objects.get_mut(wolf).counters.plus1_plus1 = 1;
+    let cage = put(&mut state, P0, "Pinnacle Starcage", Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::W, ManaColor::W], 1);
+    cast(&mut state, cage);
+    settled(&mut state);
+    assert_eq!(zone(&state, ooze), Zone::Exile);
+    assert_eq!(zone(&state, elves), Zone::Exile);
+    assert_eq!(
+        named(&state, P0, MUTAGEN).len(),
+        3,
+        "2 for the Elves, 1 for the Wolf"
+    );
+}
+
+/// The same simultaneous departure, committed directly with The Ooze moved
+/// first in the batch.
+#[test]
+fn the_ooze_moved_first_in_a_simultaneous_batch_still_triggers() {
+    let mut state = plains();
+    let ooze = put(&mut state, P0, OOZE, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    state.objects.get_mut(elves).counters.plus1_plus1 = 2;
+    event::propose_and_commit_batch(
+        &mut state,
+        vec![
+            ProposedEvent::zone_change(ooze, Zone::Graveyard),
+            ProposedEvent::zone_change(elves, Zone::Graveyard),
+        ],
+    );
+    settled(&mut state);
+    assert_eq!(zone(&state, ooze), Zone::Graveyard);
+    assert_eq!(named(&state, P0, MUTAGEN).len(), 2);
+}
+
+/// The Ooze moved after the creature in the same batch.
+#[test]
+fn the_ooze_moved_after_the_creature_in_a_simultaneous_batch_triggers() {
+    let mut state = plains();
+    let ooze = put(&mut state, P0, OOZE, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    state.objects.get_mut(elves).counters.plus1_plus1 = 2;
+    event::propose_and_commit_batch(
+        &mut state,
+        vec![
+            ProposedEvent::zone_change(elves, Zone::Graveyard),
+            ProposedEvent::zone_change(ooze, Zone::Graveyard),
+        ],
+    );
+    settled(&mut state);
+    assert_eq!(zone(&state, ooze), Zone::Graveyard);
+    assert_eq!(named(&state, P0, MUTAGEN).len(), 2);
+}
+
+/// Permanents sacrificed together to pay one cost leave at the same time:
+/// Salvage Titan's alternative cost sacrifices three artifacts as one group.
+/// The Ooze, sacrificed first, still sees the artifact creature with +1/+1
+/// counters sacrificed with it.
+#[test]
+fn the_ooze_sacrificed_for_one_cost_with_a_creature_still_triggers() {
+    let mut state = plains();
+    let ooze = put(&mut state, P0, OOZE, Zone::Battlefield);
+    let ballista = put(&mut state, P0, "Walking Ballista", Zone::Battlefield);
+    state.objects.get_mut(ballista).counters.plus1_plus1 = 2;
+    let jar = put(&mut state, P0, "Welding Jar", Zone::Battlefield);
+    let titan = put(&mut state, P0, "Salvage Titan", Zone::Hand);
+    cast(&mut state, titan);
+    // The Ooze is chosen first; the last artifact is the only one left to
+    // choose.
+    let mut order = vec![ooze, ballista, jar].into_iter();
+    for _ in 0..10 {
+        match next(&mut state) {
+            Decision::ChooseCastMode { options, .. } => {
+                assert!(options.contains(&engine::CastMode::Alternative));
+                act(
+                    &mut state,
+                    Action::ChooseCastMode(engine::CastMode::Alternative),
+                );
+            }
+            Decision::ChooseCostTargets { candidates, .. } => {
+                let object = order.next().expect("three artifacts");
+                assert!(candidates.contains(&object), "{object:?} in {candidates:?}");
+                act(&mut state, Action::ChooseCostTarget(object));
+            }
+            _ => break,
+        }
+    }
+    assert_eq!(
+        order.next(),
+        Some(jar),
+        "the Ooze and the Ballista were chosen"
+    );
+    settled(&mut state);
+    for object in [ooze, ballista, jar] {
+        assert_eq!(zone(&state, object), Zone::Graveyard);
+    }
+    assert_eq!(zone(&state, titan), Zone::Battlefield);
+    assert_eq!(named(&state, P0, MUTAGEN).len(), 2);
+}
+
+/// A creature token with counters that dies to a state-based action (and
+/// then ceases to exist) still makes Mutagens.
+#[test]
+fn the_ooze_counts_a_token_creature_killed_by_state_based_actions() {
+    let mut state = plains();
+    put(&mut state, P0, OOZE, Zone::Battlefield);
+    let wolf = put(&mut state, P0, WOLF, Zone::Battlefield);
+    state.objects.get_mut(wolf).counters.plus1_plus1 = 2;
+    state.objects.get_mut(wolf).damage = 4;
+    // State-based actions are checked as a player would receive priority.
+    pass_until(&mut state, |s| s.step == Step::BeginCombat);
+    // Resolve the trigger if it was put on the stack as combat began.
+    settled(&mut state);
+    assert_ne!(zone(&state, wolf), Zone::Battlefield);
+    assert_eq!(named(&state, P0, MUTAGEN).len(), 2);
+}
+
+/// Starcage's batch also exiles an opponent's creature with counters: The
+/// Ooze sees only creatures its controller controlled.
+#[test]
+fn the_ooze_ignores_an_opponents_creature_exiled_in_the_same_batch() {
+    let mut state = plains();
+    let ooze = put(&mut state, P0, OOZE, Zone::Battlefield);
+    let mine = put(&mut state, P0, ELVES, Zone::Battlefield);
+    state.objects.get_mut(mine).counters.plus1_plus1 = 1;
+    let theirs = put(&mut state, P1, ELVES, Zone::Battlefield);
+    state.objects.get_mut(theirs).counters.plus1_plus1 = 3;
+    let cage = put(&mut state, P0, "Pinnacle Starcage", Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::W, ManaColor::W], 1);
+    cast(&mut state, cage);
+    settled(&mut state);
+    for object in [ooze, mine, theirs] {
+        assert_eq!(zone(&state, object), Zone::Exile);
+    }
+    assert_eq!(named(&state, P0, MUTAGEN).len(), 1);
+    assert!(named(&state, P1, MUTAGEN).is_empty());
+}
+
+/// Only a departure in The Ooze's own batch is seen after it left. Here the
+/// first Ooze leaves with the Elves; a second Ooze arrives; then the
+/// Mongrel leaves in a later batch, before any trigger is put on the
+/// stack. The second Ooze sees the Mongrel; the first sees only the Elves.
+#[test]
+fn the_ooze_does_not_see_a_creature_that_leaves_in_a_later_batch() {
+    let mut state = plains();
+    let first = put(&mut state, P0, OOZE, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    state.objects.get_mut(elves).counters.plus1_plus1 = 2;
+    let mongrel = put(&mut state, P0, MONGREL, Zone::Battlefield);
+    state.objects.get_mut(mongrel).counters.plus1_plus1 = 3;
+    let second = put(&mut state, P0, OOZE, Zone::Graveyard);
+    event::propose_and_commit_batch(
+        &mut state,
+        vec![
+            ProposedEvent::zone_change(first, Zone::Graveyard),
+            ProposedEvent::zone_change(elves, Zone::Graveyard),
+        ],
+    );
+    move_to(&mut state, second, Zone::Battlefield);
+    event::propose_and_commit_batch(
+        &mut state,
+        vec![ProposedEvent::zone_change(mongrel, Zone::Graveyard)],
+    );
+    settled(&mut state);
+    assert_eq!(zone(&state, mongrel), Zone::Graveyard);
+    assert_eq!(
+        named(&state, P0, MUTAGEN).len(),
+        5,
+        "2 for the Elves (first Ooze), 3 for the Mongrel (second Ooze)"
+    );
+}
+
+// ---- Michelangelo with a doubler ------------------------------------------------------
+
+/// Innkeeper's Talent at level 3 for P0 ("If you would put one or more
+/// counters on a permanent or player, put twice that many of each of those
+/// kinds of counters on that permanent or player instead"), levelled
+/// through its own abilities.
+fn innkeepers_talent_at_level_three(state: &mut GameState) {
+    let class = put(state, P0, "Innkeeper's Talent", Zone::Battlefield);
+    pool(state, P0, &[ManaColor::G], 0);
+    act(state, Action::ActivateAbility(class, 0));
+    settled(state);
+    pool(state, P0, &[ManaColor::G], 3);
+    act(state, Action::ActivateAbility(class, 1));
+    settled(state);
+}
+
+/// Plays on until the stack is empty, answering an X choice with `x`;
+/// whether the game halted on the way.
+fn halted(state: &mut GameState, x: u16) -> bool {
+    for _ in 0..50 {
+        match engine::advance_until_decision(state) {
+            Decision::Halted { .. } => return true,
+            Decision::OrderTriggers { pending, .. } => {
+                let order = (0..pending.len()).collect();
+                engine::step(state, Action::OrderTriggers(order)).unwrap();
+            }
+            Decision::CastSpellOrPass { .. }
+                if state.stack.is_empty() && state.engine.pending_triggers.is_empty() =>
+            {
+                return false
+            }
+            Decision::CastSpellOrPass { .. } => engine::step(state, Action::Pass).unwrap(),
+            Decision::ChooseEffectOption { option_count, .. } if option_count > 2 => {
+                engine::step(state, Action::ChooseEffectOption(x)).unwrap()
+            }
+            other => panic!("unexpected decision {other:?}"),
+        }
+    }
+    panic!("did not settle");
+}
+
+/// 616.1: with a doubler, the creature's controller would choose whether
+/// Michelangelo's "plus one" applies before or after the doubling. The
+/// engine offers no such choice for counters, so each kind of placement
+/// halts the game rather than pick an order.
+#[test]
+fn michelangelo_with_a_doubler_halts_instead_of_choosing_an_order() {
+    // Without Michelangelo, the doubler alone applies.
+    let mut state = plains();
+    innkeepers_talent_at_level_three(&mut state);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let mutagen = put(&mut state, P0, MUTAGEN, Zone::Battlefield);
+    pool(&mut state, P0, &[], 1);
+    activate_mutagen(&mut state, mutagen, elves);
+    settled(&mut state);
+    assert_eq!(counters(&state, elves), 2);
+
+    // A Mutagen's counter (an effect's counters on its target).
+    let mut state = plains();
+    innkeepers_talent_at_level_three(&mut state);
+    put(&mut state, P0, MICHELANGELO, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let mutagen = put(&mut state, P0, MUTAGEN, Zone::Battlefield);
+    pool(&mut state, P0, &[], 1);
+    activate_mutagen(&mut state, mutagen, elves);
+    assert!(halted(&mut state, 0));
+    assert_eq!(counters(&state, elves), 0);
+
+    // Practiced Offense (a counter on each creature).
+    let mut state = plains();
+    innkeepers_talent_at_level_three(&mut state);
+    put(&mut state, P0, MICHELANGELO, Zone::Battlefield);
+    let mongrel = put(&mut state, P0, MONGREL, Zone::Battlefield);
+    let offense = put(&mut state, P0, OFFENSE, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::W], 2);
+    cast_offense(&mut state, offense, P0, mongrel);
+    assert!(halted(&mut state, 0));
+    assert_eq!(counters(&state, mongrel), 0);
+
+    // Guiding Hydra entering with X counters.
+    let mut state = plains();
+    innkeepers_talent_at_level_three(&mut state);
+    put(&mut state, P0, MICHELANGELO, Zone::Battlefield);
+    let hydra = put(&mut state, P0, HYDRA, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::W], 2);
+    cast(&mut state, hydra);
+    assert!(halted(&mut state, 2));
+
+    // An opponent's Michelangelo doesn't apply to P0's creature.
+    let mut state = plains();
+    innkeepers_talent_at_level_three(&mut state);
+    put(&mut state, P1, MICHELANGELO, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let mutagen = put(&mut state, P0, MUTAGEN, Zone::Battlefield);
+    pool(&mut state, P0, &[], 1);
+    activate_mutagen(&mut state, mutagen, elves);
+    settled(&mut state);
+    assert_eq!(counters(&state, elves), 2);
+}
+
+// ---- Phased-out creatures -------------------------------------------------------------
+
+/// P0 activates Talon Gates of Madara from hand ({4}: put it onto the
+/// battlefield) at its priority; its entry trigger phases `target` out.
+/// Returns once `target` phased out, whatever else is on the stack.
+fn phase_out(state: &mut GameState, target: ObjectId) {
+    let gates = put(state, P0, "Talon Gates of Madara", Zone::Hand);
+    pool(state, P0, &[], 4);
+    act(state, Action::ActivateAbility(gates, 0));
+    for _ in 0..60 {
+        if mtg_kernel::state::object_is_phased_out(state, target) {
+            return;
+        }
+        match next(state) {
+            Decision::ChooseTargets { legal_targets, .. } => {
+                assert!(legal_targets.contains(&Target::Object(target)));
+                act(state, Action::ChooseTarget(Target::Object(target)));
+            }
+            Decision::OrderTriggers { pending, .. } => {
+                act(state, Action::OrderTriggers((0..pending.len()).collect()))
+            }
+            Decision::CastSpellOrPass { .. } => act(state, Action::Pass),
+            other => panic!("unexpected decision {other:?}"),
+        }
+    }
+    panic!("the target never phased out");
+}
+
+/// 702.26b: a phased-out creature is treated as though it doesn't exist, so
+/// "each creature target player controls" and "each other creature you
+/// control" skip it. Here it phases out while each ability waits.
+#[test]
+fn counters_on_each_creature_skip_a_phased_out_creature() {
+    let mut state = plains();
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let mongrel = put(&mut state, P0, MONGREL, Zone::Battlefield);
+    let offense = put(&mut state, P0, OFFENSE, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::W], 2);
+    cast_offense(&mut state, offense, P0, mongrel);
+    phase_out(&mut state, elves);
+    assert_eq!(zone(&state, offense), Zone::Stack);
+    resolve_offense(&mut state, 0);
+    assert_eq!(counters(&state, mongrel), 1);
+    assert_eq!(counters(&state, elves), 0);
+    assert!(mtg_kernel::state::object_is_phased_out(&state, elves));
+
+    let mut state = plains();
+    let hydra = put(&mut state, P0, HYDRA, Zone::Battlefield);
+    state.objects.get_mut(hydra).counters.plus1_plus1 = 2;
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let mongrel = put(&mut state, P0, MONGREL, Zone::Battlefield);
+    pass_until(&mut state, |s| {
+        s.step == Step::BeginCombat && !s.stack.is_empty() && s.priority_player == P0
+    });
+    phase_out(&mut state, elves);
+    hydra_choice(&mut state).expect("the Hydra's trigger");
+    act(
+        &mut state,
+        Action::ChooseEffectTarget(Target::Object(hydra)),
+    );
+    settled(&mut state);
+    assert_eq!(counters(&state, hydra), 1);
+    assert_eq!(counters(&state, mongrel), 1);
+    assert_eq!(counters(&state, elves), 0);
+}

@@ -25359,11 +25359,16 @@ fn execute_in_departure_scope_v1(
             #[cfg(feature = "popular-202612-fixtures")]
             let scaled = (
                 scaled.0.and_then(|count| {
-                    crate::popular_w12_v1::plus_one_counter_total(state, object, i32::from(count))
-                        .and_then(|count| {
-                            i16::try_from(count)
-                                .map_err(|_| "counter amount does not fit recipient storage".into())
-                        })
+                    crate::popular_w12_v1::plus_one_counter_total(
+                        state,
+                        object,
+                        i32::from(*plus1_plus1),
+                        i32::from(count),
+                    )
+                    .and_then(|count| {
+                        i16::try_from(count)
+                            .map_err(|_| "counter amount does not fit recipient storage".into())
+                    })
                 }),
                 scaled.1,
                 scaled.2,

@@ -14325,6 +14325,16 @@ fn commit_sacrifice_owned(state: &mut GameState, chosen: &[ObjectId], fiend_paym
         crate::linked_aura_operation_v1::end_batch(state).defer_crossing_v1();
         return;
     }
+    // The permanents leave together, though they move one at a time: The
+    // Ooze's view of the group (lane w12).
+    #[cfg(feature = "popular-202612-fixtures")]
+    let ooze_batch = crate::popular_w12_v1::DepartureBatch::capture(
+        state,
+        &chosen
+            .iter()
+            .map(|&id| ProposedEvent::zone_change(id, Zone::Graveyard))
+            .collect::<Vec<_>>(),
+    );
     for &id in chosen {
         // A crossing ends the payment: no further sacrifice, receipt or
         // deferred return runs (the interval's boundary settles it).
@@ -14347,6 +14357,8 @@ fn commit_sacrifice_owned(state: &mut GameState, chosen: &[ObjectId], fiend_paym
         }
         event::propose_and_commit(state, ProposedEvent::zone_change(id, Zone::Graveyard));
     }
+    #[cfg(feature = "popular-202612-fixtures")]
+    ooze_batch.finish(state);
     if crate::step_bound_v1::crossed_v1(state).is_err() {
         return;
     }

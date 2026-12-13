@@ -30,15 +30,25 @@
 //! counters a creature enters with, using the Michelangelos that were
 //! already on the battlefield before the entry
 //! (`ReplacementInputV48::plus_one_entry_bonuses_v1`). Each Michelangelo is
-//! a separate replacement effect and applies once to each placement. It
-//! applies after any doubling of the same placement.
+//! a separate replacement effect and applies once to each placement. When
+//! another replacement effect also changes how many +1/+1 counters a
+//! placement puts (a doubler: Doubling Season, Innkeeper's Talent), the
+//! creature's controller would choose the order of the two (616.1). The
+//! engine has no such choice for counter placements, so that placement
+//! halts the game (`UNORDERED_REPLACEMENTS`) instead of picking an order. No
+//! top-10 deck has a doubler, and no cost in the engine puts a +1/+1
+//! counter on a creature.
 //!
 //! The Ooze's leave trigger (`TriggerV1::ControlledCreatureWithPlusOneCounterLeaves`)
 //! reads the departed creature's last-known +1/+1 counters, which
 //! `event::record_counter_lki` keeps while an Ooze could see the departure
 //! (`reads_departure_counters`). The trigger looks back to the departure
 //! (603.10a), and its program is fixed as it triggers
-//! (`materialize_event`): one Mutagen token per counter.
+//! (`materialize_event`): one Mutagen token per counter. A batch of
+//! simultaneous moves is read before any member moves (`DepartureBatch`):
+//! an Ooze that leaves in the batch sees every creature with a +1/+1
+//! counter that leaves with it, even one the engine moves after the Ooze
+//! (`StateV1`).
 
 use crate::card_def::{CardType, DynamicValueDef, Keywords, Subtype, TargetSpec, CARD_DEFS};
 use crate::effect::{
@@ -46,10 +56,11 @@ use crate::effect::{
 };
 use crate::eternal_cards_v1::e3::{self, E3ChoiceKindV1, E3ChoiceV1};
 use crate::eternal_cards_v1::{EternalOpV1, EternalTriggerV1};
-use crate::event::{self, CommittedEvent};
+use crate::eternal_legacy_e9a_v1::TurnV1;
+use crate::event::{self, CommittedEvent, ProposedEvent};
 use crate::ids::{ObjectId, PlayerId};
 use crate::standard_cards_v1::{StandardOpV1, StandardTargetV1, StandardTriggerV1};
-use crate::state::{AbilitySourceContractV4, GameState, Target, Zone};
+use crate::state::{AbilitySourceContractV4, GameState, ObjectLinkV4, Target, Zone};
 use crate::trigger::{TriggerCondition, TriggeredAbilityDef};
 use serde::{Deserialize, Serialize};
 
@@ -141,7 +152,10 @@ pub(crate) fn execute(leaf: &OpV1, ctx: &ExecCtx, state: &mut GameState) {
 }
 
 /// Puts one +1/+1 counter, placed by `ctx.controller`, on each creature
-/// `player` controls as this runs, other than `except`.
+/// `player` controls as this runs, other than `except`. A phased-out
+/// creature is treated as though it doesn't exist (702.26b): phasing takes
+/// it out of the battlefield lists (`eternal_e5a_v1::phasing`), so it gets
+/// none.
 fn counter_on_each_creature(
     state: &mut GameState,
     ctx: &ExecCtx,
@@ -355,14 +369,25 @@ fn michelangelos(state: &GameState, controller: PlayerId) -> impl Iterator<Item 
     })
 }
 
+/// Michelangelo's replacement and another replacement effect that changes
+/// the number of +1/+1 counters (a doubler) both apply to one placement:
+/// their order is the creature's controller's choice (616.1), which the
+/// engine does not offer. The caller halts the game.
+pub(crate) const UNORDERED_REPLACEMENTS: &str =
+    "Michelangelo and another +1/+1 counter replacement need an order choice (616.1)";
+
 /// "If one or more +1/+1 counters would be put on a creature you control,
 /// that many plus one +1/+1 counters are put on it instead." The number of
 /// +1/+1 counters an effect puts on `recipient` once each Michelangelo its
-/// controller controls has applied (`count` is the number after any
-/// doubling). Fewer than one counter is not replaced.
+/// controller controls has applied. `original` is the number the effect
+/// puts and `count` the number after the engine's other counter
+/// replacements; if those changed it and a Michelangelo applies too, the
+/// placement is refused (`UNORDERED_REPLACEMENTS`). Fewer than one counter
+/// is not replaced.
 pub(crate) fn plus_one_counter_total(
     state: &GameState,
     recipient: ObjectId,
+    original: i32,
     count: i32,
 ) -> Result<i32, String> {
     if count < 1 {
@@ -377,6 +402,12 @@ pub(crate) fn plus_one_counter_total(
         return Ok(count);
     }
     let bonus = michelangelos(state, live.controller).count();
+    if bonus == 0 {
+        return Ok(count);
+    }
+    if count != original {
+        return Err(UNORDERED_REPLACEMENTS.into());
+    }
     let bonus = i32::try_from(bonus).map_err(|_| "+1/+1 counter overflow")?;
     count
         .checked_add(bonus)
@@ -398,7 +429,8 @@ pub(crate) fn plus_one_entry_bonuses(
 /// A creature entering under its controller with one or more +1/+1
 /// counters enters with that many plus one, for each Michelangelo that
 /// controller already controlled (614.1c, 614.12). Runs after every other
-/// entry counter, before any entry observer.
+/// entry counter, before any entry observer. If a doubler also applied to
+/// the entry's counters, the entry is refused (`UNORDERED_REPLACEMENTS`).
 pub(crate) fn apply_entry_counters(
     state: &mut GameState,
     entrant: ObjectId,
@@ -423,6 +455,17 @@ pub(crate) fn apply_entry_counters(
         .iter()
         .filter(|source| source.source != entrant)
         .count();
+    if bonus == 0 {
+        return Ok(());
+    }
+    // The doublers `doubling_season_v48::entry_amount` applied to the
+    // entry's counters.
+    let doublings = input.entry_talent_doublings.unwrap_or_else(|| {
+        crate::standard_cards_v1::counter_modifier_doublings_v48(state, input.controller)
+    });
+    if !input.seasons.is_empty() || doublings > 0 {
+        return Err(UNORDERED_REPLACEMENTS.into());
+    }
     let total = live
         .counters
         .plus1_plus1
@@ -487,16 +530,172 @@ pub(crate) fn reads_departure_counters(state: &GameState, object: ObjectId) -> b
 }
 
 /// The +1/+1 counters `object`'s battlefield incarnation `generation` had as
-/// it left, if it left as a creature.
+/// it left, if it left as a creature. When its Ooze left first in their
+/// batch, no counter LKI was kept as it moved; its batch recorded them.
 fn departed_plus_one_counters(state: &GameState, object: ObjectId, generation: u32) -> Option<i32> {
     if !crate::eternal_legacy_e9a_v1::left_as_creature(state, object, generation) {
         return None;
     }
-    Some(
-        state
-            .counter_lki_for(object, generation)
-            .map_or(0, |counters| counters.plus1_plus1.max(0)),
-    )
+    let creature = ObjectLinkV4 {
+        object,
+        zone_change_count: generation,
+    };
+    let counters = match state.counter_lki_for(object, generation) {
+        Some(counters) => counters.plus1_plus1,
+        None => simultaneous_departures(state)
+            .iter()
+            .find(|pair| pair.creature == creature)
+            .map_or(0, |pair| pair.plus_one_counters),
+    };
+    Some(counters.max(0))
+}
+
+// ---- The Ooze: simultaneous departures ----------------------------------------
+
+/// An Ooze and a creature with a +1/+1 counter that its controller
+/// controlled, both of which left the battlefield in one batch of
+/// simultaneous moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SimultaneousDepartureV1 {
+    /// The Ooze's battlefield incarnation.
+    pub ooze: ObjectLinkV4,
+    /// The creature's battlefield incarnation.
+    pub creature: ObjectLinkV4,
+    /// The +1/+1 counters the creature had as the batch began.
+    pub plus_one_counters: i32,
+}
+
+/// Per-game state of this lane.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StateV1 {
+    /// This turn's simultaneous departures (`DepartureBatch`). A batch in a
+    /// later turn replaces the list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    departures: Option<(TurnV1, Vec<SimultaneousDepartureV1>)>,
+}
+
+impl StateV1 {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.departures.is_none()
+    }
+}
+
+impl std::hash::Hash for StateV1 {
+    fn hash<H: std::hash::Hasher>(&self, hasher: &mut H) {
+        if !self.is_empty() {
+            b"popular-w12/v1".hash(hasher);
+            self.departures.hash(hasher);
+        }
+    }
+}
+
+/// This turn's recorded simultaneous departures.
+fn simultaneous_departures(state: &GameState) -> &[SimultaneousDepartureV1] {
+    state
+        .eternal_v1
+        .as_ref()
+        .and_then(|eternal| eternal.popular_w12.departures.as_ref())
+        .filter(|(turn, _)| *turn == TurnV1::now(state))
+        .map_or(&[][..], |(_, records)| records.as_slice())
+}
+
+/// Whether `object` is an Ooze on the battlefield whose leave trigger
+/// functions now: face up, not phased out, with its printed abilities.
+fn functioning_ooze(state: &GameState, object: ObjectId) -> bool {
+    let live = state.objects.get(object);
+    live.zone == Zone::Battlefield
+        && live.v4.face_index == 0
+        && CARD_DEFS
+            .get(usize::from(live.card_def))
+            .is_some_and(|def| def.name == OOZE && def.is_executable())
+        && !crate::state::object_is_phased_out(state, object)
+        && crate::continuous_characteristics_v1::printed_abilities_active(state, object)
+}
+
+/// One batch of simultaneous moves, read before any member moves (603.10a):
+/// each Ooze that leaves in it, paired with each creature with a +1/+1
+/// counter its controller controls that leaves with it. The engine moves
+/// the members one at a time, so an Ooze can be gone before such a creature
+/// moves; `finish` records the pairs for `trigger_matches`. Captured around
+/// every simultaneous departure: `event`'s effect batches, sacrifice groups
+/// and state-based death batches, and `engine`'s cost sacrifices.
+pub(crate) struct DepartureBatch(Vec<SimultaneousDepartureV1>);
+
+impl DepartureBatch {
+    pub(crate) fn capture(state: &GameState, events: &[ProposedEvent]) -> Self {
+        let leaving = || {
+            events.iter().filter_map(|event| match event {
+                ProposedEvent::ZoneChange(change) if change.to_zone != Zone::Battlefield => state
+                    .objects
+                    .try_get(change.object)
+                    .is_some_and(|live| live.zone == Zone::Battlefield)
+                    .then_some(change.object),
+                _ => None,
+            })
+        };
+        let link = |object: ObjectId| ObjectLinkV4 {
+            object,
+            zone_change_count: state.objects.get(object).zone_change_count,
+        };
+        let mut pairs = Vec::new();
+        for ooze in leaving().filter(|&object| functioning_ooze(state, object)) {
+            let controller = state.objects.get(ooze).controller;
+            for creature in leaving() {
+                let live = state.objects.get(creature);
+                // An animated Ooze's own departure is matched directly.
+                if creature != ooze
+                    && live.controller == controller
+                    && live.counters.plus1_plus1 > 0
+                    && crate::engine::object_has_type(state, creature, CardType::Creature)
+                    && !crate::state::object_is_phased_out(state, creature)
+                    && !pairs.iter().any(|pair: &SimultaneousDepartureV1| {
+                        pair.ooze.object == ooze && pair.creature.object == creature
+                    })
+                {
+                    pairs.push(SimultaneousDepartureV1 {
+                        ooze: link(ooze),
+                        creature: link(creature),
+                        plus_one_counters: live.counters.plus1_plus1,
+                    });
+                }
+            }
+        }
+        Self(pairs)
+    }
+
+    /// Records the pairs whose Ooze and creature both left in the batch (a
+    /// replacement effect may have kept one of them on the battlefield).
+    pub(crate) fn finish(self, state: &mut GameState) {
+        if self.0.is_empty() {
+            return;
+        }
+        let moved = |link: ObjectLinkV4| {
+            state
+                .objects
+                .try_get(link.object)
+                .is_none_or(|live| live.zone_change_count != link.zone_change_count)
+        };
+        let pairs = self
+            .0
+            .into_iter()
+            .filter(|pair| moved(pair.ooze) && moved(pair.creature))
+            .collect::<Vec<_>>();
+        if pairs.is_empty() {
+            return;
+        }
+        let turn = TurnV1::now(state);
+        let slot = &mut state
+            .eternal_v1
+            .get_or_insert_with(Default::default)
+            .popular_w12
+            .departures;
+        match slot {
+            Some((key, records)) if *key == turn => records.extend(pairs),
+            _ => *slot = Some((turn, pairs)),
+        }
+    }
 }
 
 /// `object`'s zone-change generation before the move at the start of
@@ -566,23 +765,61 @@ pub(crate) fn trigger_matches(
             let Some(live) = state.objects.try_get(*object) else {
                 return false;
             };
-            let counters =
+            let Some(generation) =
                 generation_before_move(*object, live.zone_change_count, &events[index..])
-                    .and_then(|generation| departed_plus_one_counters(state, *object, generation));
-            counters.is_some_and(|counters| counters > 0)
-                && saw_departure(state, events, index, source, *controller_before)
+            else {
+                return false;
+            };
+            let departed = ObjectLinkV4 {
+                object: *object,
+                zone_change_count: generation,
+            };
+            departed_plus_one_counters(state, *object, generation)
+                .is_some_and(|counters| counters > 0)
+                && saw_departure(state, events, index, source, *controller_before, departed)
         }
     }
 }
 
+/// `source`'s battlefield incarnation, if its last move to or from the
+/// battlefield before `events[index]` took it off the battlefield.
+fn left_before(
+    events: &[CommittedEvent],
+    index: usize,
+    source: ObjectId,
+    live_generation: u32,
+) -> Option<ObjectLinkV4> {
+    let at = events[..index].iter().rposition(|event| {
+        matches!(event, CommittedEvent::ZoneChange { object, from, to, .. }
+            if *object == source && (*from == Zone::Battlefield || *to == Zone::Battlefield))
+    })?;
+    let CommittedEvent::ZoneChange {
+        from: Zone::Battlefield,
+        to,
+        ..
+    } = &events[at]
+    else {
+        return None;
+    };
+    if *to == Zone::Battlefield {
+        return None;
+    }
+    Some(ObjectLinkV4 {
+        object: source,
+        zone_change_count: generation_before_move(source, live_generation, &events[at..])?,
+    })
+}
+
 /// Whether `source` was on the battlefield under `player`'s control, with
-/// its printed abilities, when the departure at `events[index]` happened.
+/// its printed abilities, when the departure of `departed` at
+/// `events[index]` happened.
 fn saw_departure(
     state: &GameState,
     events: &[CommittedEvent],
     index: usize,
     source: ObjectId,
     player: PlayerId,
+    departed: ObjectLinkV4,
 ) -> bool {
     let Some(live) = state.objects.try_get(source) else {
         return false;
@@ -598,6 +835,13 @@ fn saw_departure(
     if matches!(events.get(index), Some(CommittedEvent::ZoneChange { object, .. }) if *object == source)
     {
         return !abilities_removed_before(index);
+    }
+    // An Ooze the engine moved earlier in the same batch of simultaneous
+    // moves saw it too: its batch recorded the pair (`DepartureBatch`).
+    if let Some(ooze) = left_before(events, index, source, live.zone_change_count) {
+        return simultaneous_departures(state)
+            .iter()
+            .any(|pair| pair.ooze == ooze && pair.creature == departed);
     }
     let entered = |event: &CommittedEvent| matches!(event, CommittedEvent::ZoneChange { object, to: Zone::Battlefield, .. } if *object == source);
     let after = &events[index + 1..];
