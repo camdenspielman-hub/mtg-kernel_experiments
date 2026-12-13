@@ -10,8 +10,21 @@ use super::standard_lands::StandardLandFields;
 #[allow(unused_imports)]
 use super::{AbilityCostRecipe, AbilityEffectRecipe, ActivatedAbilityRecipe, Special};
 
-pub(super) fn special_for(_name: &str) -> Option<Special> {
-    None
+/// Theorix Charm's first mode is its printed program (Spell Pierce's
+/// counter); the other two are `mode2_for` and `mode3_for`. Winternight
+/// Stories' harmonize cost is `flashback_cost_for`.
+pub(super) fn special_for(name: &str) -> Option<Special> {
+    match name {
+        "Theorix Charm" => Some(Special::StandardProgram {
+            target_spec: "TargetSpec::NoncreatureSpellOnStack",
+            program: "crate::popular_w16_v1::theorix_counter",
+        }),
+        "Winternight Stories" => Some(Special::StandardProgram {
+            target_spec: "TargetSpec::None",
+            program: "crate::popular_w16_v1::winternight_stories",
+        }),
+        _ => None,
+    }
 }
 
 pub(super) fn keywords_for(_name: &str) -> &'static [&'static str] {
@@ -22,20 +35,36 @@ pub(super) fn activated_ability_recipes_for(_name: &str) -> &'static [ActivatedA
     &[]
 }
 
-pub(super) fn trigger_recipe_for(_name: &str) -> &'static str {
-    ""
+pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
+    match name {
+        "Theorix Charm" => "spell:choose_one:counter_noncreature_spell_unless_pays_2|target_creature_minus_2_minus_2_eot|mill_3_then_draw_1",
+        "Winternight Stories" => "spell:draw_3_then_discard_2_unless_discard_creature_card;harmonize:4U_tap_up_to_one_creature_reduce_generic_by_power",
+        _ => "",
+    }
 }
 
 pub(super) fn alt_cost_for(_name: &str) -> &'static str {
     "None"
 }
 
-pub(super) fn mode2_for(_name: &str) -> &'static str {
-    "None"
+pub(super) fn mode2_for(name: &str) -> &'static str {
+    match name {
+        "Theorix Charm" => concat!(
+            "Some(ModeDef { target_spec: TargetSpec::Creature, ",
+            "effect: crate::popular_w16_v1::theorix_shrink })"
+        ),
+        _ => "None",
+    }
 }
 
-pub(super) fn mode3_for(_name: &str) -> &'static str {
-    "None"
+pub(super) fn mode3_for(name: &str) -> &'static str {
+    match name {
+        "Theorix Charm" => concat!(
+            "Some(ModeDef { target_spec: TargetSpec::None, ",
+            "effect: crate::popular_w16_v1::theorix_mill })"
+        ),
+        _ => "None",
+    }
 }
 
 pub(super) fn additional_modes_for(_name: &str) -> &'static str {
@@ -54,8 +83,13 @@ pub(super) fn kicker_cost_for(_name: &str) -> Option<&'static str> {
     None
 }
 
-pub(super) fn flashback_cost_for(_name: &str) -> Option<&'static str> {
-    None
+/// Winternight Stories' harmonize cost, carried as its flashback cost
+/// (`popular_w16_v1::has_harmonize`).
+pub(super) fn flashback_cost_for(name: &str) -> Option<&'static str> {
+    match name {
+        "Winternight Stories" => Some("{4}{U}"),
+        _ => None,
+    }
 }
 
 pub(super) fn saga_for(_name: &str) -> &'static str {

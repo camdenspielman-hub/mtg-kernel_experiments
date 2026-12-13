@@ -31,7 +31,7 @@
   },
   {
    "name": "Theorix Charm",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{U}{B}",
    "mana_value": 2,
    "colors": [
@@ -51,8 +51,12 @@
     "standard-top10-dimir-reanimator"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "modal_spell",
+   "mechanics": [
+    "modal",
+    "counter_unless_pays",
+    "mill"
+   ]
   },
   {
    "name": "Uldaros Theorix",
@@ -86,7 +90,7 @@
   },
   {
    "name": "Winternight Stories",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{U}",
    "mana_value": 3,
    "colors": [
@@ -105,8 +109,11 @@
     "standard-top10-dimir-reanimator"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "harmonize",
+   "mechanics": [
+    "harmonize",
+    "discard_unless"
+   ]
   },
   {
    "name": "Doomsday Excruciator",
