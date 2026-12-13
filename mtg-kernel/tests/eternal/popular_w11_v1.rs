@@ -2501,3 +2501,83 @@ fn summon_esper_maduin_returned_to_hand_is_esper_origins_again() {
     assert_eq!(face(&state, origins), 0);
     assert_eq!(life(&state, P0), 24);
 }
+
+// ---------------------------------------------------------------------------
+// Review fixes: earthbend return controller, changeling Elves in hand
+// ---------------------------------------------------------------------------
+
+/// CR 701.66a: earthbend's delayed trigger reads "When that land dies or is
+/// put into exile, return it to the battlefield tapped under your control."
+/// A land P0 controls but P1 owns, earthbent by P0, comes back under P0's
+/// control, not its owner's.
+#[test]
+fn earthbent_land_returns_under_the_earthbending_players_control() {
+    let mut state = forests();
+    let ba_sing_se = put(&mut state, P0, BA_SING_SE, Zone::Battlefield);
+    let borrowed = put(&mut state, P1, "Forest", Zone::Battlefield);
+    give_control(&mut state, borrowed, P0);
+    assert_eq!(state.objects.get(borrowed).owner, P1);
+    earthbend_with_ba_sing_se(&mut state, ba_sing_se, borrowed);
+    assert_earthbent(&state, borrowed, 2);
+    opponent_casts(&mut state, "Lightning Bolt", ManaColor::R, borrowed);
+    assert_returned_tapped(&state, borrowed);
+    assert_eq!(state.objects.get(borrowed).owner, P1);
+    assert_eq!(
+        state.objects.get(borrowed).controller,
+        P0,
+        "701.66a: returns under the earthbending player's control"
+    );
+    assert!(state.players[P0.index()].battlefield.contains(&borrowed));
+    assert!(!state.players[P1.index()].battlefield.contains(&borrowed));
+}
+
+/// The same return through exile, from Earthbender Ascension's enter
+/// trigger: the borrowed land comes back under P0's control, so it is a
+/// landfall for P0's Ascension.
+#[test]
+fn earthbender_ascension_exiled_borrowed_land_returns_under_its_earthbenders_control() {
+    let mut state = forests();
+    let borrowed = put(&mut state, P1, "Forest", Zone::Battlefield);
+    give_control(&mut state, borrowed, P0);
+    let ascension = put(&mut state, P0, ASCENSION, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::G], 2);
+    cast(&mut state, ascension, &[]);
+    settle_with(&mut state, |_, decision| match decision {
+        Decision::ChooseTargets { legal_targets, .. } => {
+            assert_eq!(legal_targets, vec![Target::Object(borrowed)]);
+            Action::ChooseTarget(Target::Object(borrowed))
+        }
+        Decision::ChooseEffectTargets { legal_targets, .. } => {
+            Action::ChooseEffectTarget(legal_targets[0])
+        }
+        other => panic!("unexpected choice: {other:?}"),
+    });
+    assert_earthbent(&state, borrowed, 2);
+    assert_eq!(quests(&state, ascension), 1);
+    opponent_casts(&mut state, "Swords to Plowshares", ManaColor::W, borrowed);
+    assert_returned_tapped(&state, borrowed);
+    assert_eq!(state.objects.get(borrowed).owner, P1);
+    assert_eq!(state.objects.get(borrowed).controller, P0);
+    assert!(state.players[P0.index()].battlefield.contains(&borrowed));
+    // "Whenever a land you control enters": P0's landfall.
+    assert_eq!(quests(&state, ascension), 2);
+}
+
+/// 702.73a: changeling gives a card every creature type in every zone, so a
+/// changeling card in hand is an Elf card Elven Passage's controller may
+/// reveal to behold an Elf (701.4a).
+#[test]
+fn elven_passage_may_reveal_a_changeling_card_from_hand() {
+    let mut state = forests();
+    let passage = put(&mut state, P0, PASSAGE, Zone::Battlefield);
+    let vandal = put(&mut state, P0, "Masked Vandal", Zone::Hand);
+    assert!(
+        Subtype::Elf.is_in_subtype_ids(&state.objects.get(vandal).v4.effective_subtype_ids),
+        "Masked Vandal (changeling) is an Elf"
+    );
+    // Decline, or reveal Masked Vandal.
+    let land = passage_fetch(&mut state, passage, true, Some((2, 1))).unwrap();
+    assert!(!state.objects.get(land).tapped);
+    assert_eq!(zone(&state, vandal), Zone::Hand);
+    assert_eq!(state.known_hand_cards(P1, P0).len(), 1);
+}

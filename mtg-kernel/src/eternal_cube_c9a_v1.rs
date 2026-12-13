@@ -25,10 +25,10 @@
 //! - **Badgermole Cub**: ETB `BadgermoleEarthbendV1` animates target land you
 //!   control permanently as a 0/0 creature with haste that is still a land
 //!   (layers 4, 6, 7b), puts a +1/+1 counter on it, and links a delayed trigger
-//!   returning it to the battlefield tapped under its owner's control when it
-//!   dies or is exiled (`before_departure` + `EarthbendReturnV1`). Triggered
-//!   mana ability (`after_tapped_for_mana`) adds `{G}` whenever its controller
-//!   taps a creature for mana.
+//!   returning it to the battlefield tapped under the earthbending player's
+//!   control (701.66a) when it dies or is exiled (`before_departure` +
+//!   `EarthbendReturnV1`). Triggered mana ability (`after_tapped_for_mana`)
+//!   adds `{G}` whenever its controller taps a creature for mana.
 //! - **Batroc the Leaper**: `Multikicker {2}` (`multikicker_cost`); enters
 //!   with one +1/+1 counter per kick (`BatrocEnterV1` + `apply_entry_counters`
 //!   respecting counter replacements); ETB (`BatrocEtbDamageV1`) deals damage
@@ -229,7 +229,8 @@ pub enum C9aOpV1 {
     /// Badgermole Cub ETB: earthbend 1 target land you control.
     BadgermoleEarthbendV1,
     /// Earthbend delayed trigger: return `land` to the battlefield tapped
-    /// under its owner's control if still in `expected_zone` at `expected_zcc`.
+    /// under the trigger controller's control (the player who earthbent it,
+    /// 701.66a) if still in `expected_zone` at `expected_zcc`.
     EarthbendReturnV1 {
         land: ObjectId,
         expected_zone: Zone,
@@ -1477,10 +1478,13 @@ pub(crate) fn execute(op: &C9aOpV1, ctx: &ExecCtx, state: &mut GameState) {
             if !present {
                 return;
             }
+            // 701.66a: "return it to the battlefield tapped under your
+            // control": the delayed trigger's controller, the player who
+            // earthbent the land (603.7d), not necessarily its owner.
             let mut move_event = ProposedEvent::zone_change(*land, Zone::Battlefield);
             if let ProposedEvent::ZoneChange(ref mut change) = move_event {
                 change.force_battlefield_tapped = true;
-                change.battlefield_controller = Some(owner);
+                change.battlefield_controller = Some(ctx.controller);
             }
             event::propose_and_commit(state, move_event);
         }

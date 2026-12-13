@@ -492,18 +492,20 @@ fn elven_passage_search(state: &GameState, continuation: &mut EffectContinuation
 }
 
 /// The Elves `player` may behold: Elves they control, then Elf cards in their
-/// hand (a changeling card lists every creature type).
+/// hand. Both read the object's effective subtypes, so a changeling card in
+/// hand counts as an Elf card (702.73a: changeling applies in every zone);
+/// its printed subtypes alone would miss it.
 fn elves_to_behold(state: &GameState, player: PlayerId) -> Vec<ObjectLinkV4> {
     let seat = &state.players[player.index()];
     let controlled = seat.battlefield.iter().copied().filter(|&object| {
         state.objects.get(object).controller == player
             && crate::engine::has_effective_subtype(state, object, Subtype::Elf)
     });
-    let in_hand = seat.hand.iter().copied().filter(|&card| {
-        CARD_DEFS
-            .get(usize::from(state.objects.get(card).card_def))
-            .is_some_and(|def| def.subtypes.contains(&Subtype::Elf))
-    });
+    let in_hand = seat
+        .hand
+        .iter()
+        .copied()
+        .filter(|&card| crate::engine::has_effective_subtype(state, card, Subtype::Elf));
     controlled
         .chain(in_hand)
         .map(|object| link(state, object))
