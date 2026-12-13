@@ -738,6 +738,14 @@ pub(crate) fn library_card_filter(filter: LibraryCardFilter, out: &mut Collector
             out.atoms.push(Atom::Opaque);
             ObjF::AnyCard
         }
+        #[cfg(feature = "popular-202612-fixtures")]
+        LibraryCardFilter::InstantSorceryOrFlyingCreatureCardV1 => {
+            // An instant or sorcery card, or a creature card with flying
+            // (Steamcore Scholar). The vocabulary lacks the disjunction of
+            // types and a keyword refinement.
+            out.atoms.push(Atom::Opaque);
+            ObjF::AnyCard
+        }
     }
 }
 

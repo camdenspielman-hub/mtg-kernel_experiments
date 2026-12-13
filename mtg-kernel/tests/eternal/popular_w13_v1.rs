@@ -1680,3 +1680,558 @@ fn starfield_shepherd_warps_then_is_cast_normally_from_exile_on_a_later_turn() {
     to_opponents_main_phase(&mut state);
     assert_eq!(zone(&state, shepherd), Zone::Battlefield);
 }
+
+// ---------------------------------------------------------------------------
+// Batch three: Steamcore Scholar and The Naked Time
+// ---------------------------------------------------------------------------
+
+const SCHOLAR: &str = "Steamcore Scholar";
+const NAKED_TIME: &str = "The Naked Time";
+/// A {G} 1/1 without haste or an enter trigger.
+const ELVES: &str = "Llanowar Elves";
+
+#[test]
+fn w13_batch_three_definitions_are_full() {
+    let scholar = def(SCHOLAR);
+    assert_eq!(scholar.capability, CardCapability::Full);
+    assert_eq!(scholar.types, [CardType::Creature]);
+    assert_eq!(scholar.subtypes, [Subtype::Weird, Subtype::Detective]);
+    assert_eq!(scholar.colors, [U]);
+    assert_eq!(scholar.mana_value, 3);
+    assert_eq!((scholar.power, scholar.toughness), (Some(2), Some(2)));
+    assert!(scholar.keywords.has(Keywords::FLYING));
+    assert!(scholar.keywords.has(Keywords::VIGILANCE));
+
+    let saga = def(NAKED_TIME);
+    assert_eq!(saga.capability, CardCapability::Full);
+    assert_eq!(saga.types, [CardType::Enchantment]);
+    assert_eq!(saga.subtypes, [Subtype::Saga]);
+    assert_eq!(saga.colors, [R]);
+    assert_eq!(saga.mana_value, 2);
+    assert_eq!(
+        saga.saga
+            .as_ref()
+            .map(|chapters| chapters.chapter_effects.len()),
+        Some(3)
+    );
+
+    // The probes the tests below rely on.
+    assert!(!def(ELVES).keywords.has(Keywords::HASTE));
+    let copter = def("Smuggler's Copter");
+    assert!(copter.keywords.has(Keywords::FLYING));
+    assert!(!copter.types.contains(&CardType::Creature));
+    let delver = def("Delver of Secrets");
+    assert!(delver.types.contains(&CardType::Creature));
+    assert!(!delver.keywords.has(Keywords::FLYING), "its front face");
+    for flier in ["Kor Skyfisher", "Brazen Borrower"] {
+        assert!(def(flier).keywords.has(Keywords::FLYING), "{flier}");
+        assert!(def(flier).types.contains(&CardType::Creature), "{flier}");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Steamcore Scholar
+// ---------------------------------------------------------------------------
+
+/// Puts Steamcore Scholar onto `player`'s battlefield from their hand and
+/// settles its enter trigger up to its first choice.
+fn scholar_enters(state: &mut GameState, player: PlayerId) -> (ObjectId, Option<Decision>) {
+    let scholar = put(state, player, SCHOLAR, Zone::Hand);
+    move_to(state, scholar, Zone::Battlefield);
+    (scholar, settle(state))
+}
+
+/// The cards offered to discard instead of two, for `player`.
+fn offered_instead(decision: Option<Decision>, player: PlayerId) -> Vec<Target> {
+    match decision {
+        Some(Decision::ChooseEffectTargets {
+            player: chooser,
+            min_targets: 0,
+            max_targets: 1,
+            selected_count: 0,
+            can_finish: true,
+            legal_targets,
+            ..
+        }) => {
+            assert_eq!(chooser, player);
+            legal_targets
+        }
+        other => panic!("expected the discard-instead choice, got {other:?}"),
+    }
+}
+
+fn hand(state: &GameState, player: PlayerId) -> Vec<ObjectId> {
+    state.players[player.index()].hand.clone()
+}
+
+#[test]
+fn steamcore_scholar_draws_two_then_may_discard_an_instant_instead_of_two_cards() {
+    let mut state = islands();
+    let scholar = put(&mut state, P0, SCHOLAR, Zone::Hand);
+    let shock = put(&mut state, P0, "Shock", Zone::Hand);
+    let elves = put(&mut state, P0, ELVES, Zone::Hand);
+    let library = state.players[0].library.clone();
+    // {2}{U}.
+    assert!(!castable_with(&state, scholar, &[U], 1));
+    pool(&mut state, P0, &[U], 2);
+    cast_untargeted(&mut state, scholar);
+    assert!(empty_pool(&state, P0));
+    let offered = offered_instead(settle(&mut state), P0);
+    assert_eq!(zone(&state, scholar), Zone::Battlefield);
+    // It drew the top two cards first.
+    assert_eq!(state.players[0].library.len(), library.len() - 2);
+    for drawn in &library[..2] {
+        assert_eq!(zone(&state, *drawn), Zone::Hand);
+    }
+    assert_eq!(offered, vec![Target::Object(shock)]);
+    act(
+        &mut state,
+        Action::ChooseEffectTarget(Target::Object(shock)),
+    );
+    settled(&mut state);
+    assert_eq!(zone(&state, shock), Zone::Graveyard);
+    // Only that card: the two drawn cards and the Elves stay.
+    let mut kept = hand(&state, P0);
+    kept.sort();
+    let mut expected = vec![elves, library[0], library[1]];
+    expected.sort();
+    assert_eq!(kept, expected);
+}
+
+#[test]
+fn steamcore_scholar_offers_only_instants_sorceries_and_creature_cards_with_flying() {
+    let mut state = islands();
+    // Drawn by the trigger: an instant on top of the library.
+    let opt = put(&mut state, P0, "Opt", Zone::Library);
+    let shock = put(&mut state, P0, "Shock", Zone::Hand);
+    let thoughtseize = put(&mut state, P0, "Thoughtseize", Zone::Hand);
+    let skyfisher = put(&mut state, P0, "Kor Skyfisher", Zone::Hand);
+    let borrower = put(&mut state, P0, "Brazen Borrower", Zone::Hand);
+    // Not: a creature card without flying, a noncreature card with flying,
+    // a creature card whose back face flies, a land, or the opponent's
+    // instant.
+    let elves = put(&mut state, P0, ELVES, Zone::Hand);
+    let copter = put(&mut state, P0, "Smuggler's Copter", Zone::Hand);
+    let delver = put(&mut state, P0, "Delver of Secrets", Zone::Hand);
+    let island = put(&mut state, P0, "Island", Zone::Hand);
+    let theirs = put(&mut state, P1, "Shock", Zone::Hand);
+    let (_, decision) = scholar_enters(&mut state, P0);
+    let offered = offered_instead(decision, P0);
+    for card in [opt, shock, thoughtseize, skyfisher, borrower] {
+        assert!(offered.contains(&Target::Object(card)), "{card:?}");
+    }
+    for card in [elves, copter, delver, island, theirs] {
+        assert!(!offered.contains(&Target::Object(card)), "{card:?}");
+    }
+    assert_eq!(offered.len(), 5);
+    let before = hand(&state, P0).len();
+    // A creature card with flying is discarded instead.
+    act(
+        &mut state,
+        Action::ChooseEffectTarget(Target::Object(skyfisher)),
+    );
+    settled(&mut state);
+    assert_eq!(zone(&state, skyfisher), Zone::Graveyard);
+    assert_eq!(hand(&state, P0).len(), before - 1);
+    assert_eq!(zone(&state, theirs), Zone::Hand);
+}
+
+#[test]
+fn steamcore_scholar_declining_the_card_discards_two_cards() {
+    let mut state = islands();
+    let shock = put(&mut state, P0, "Shock", Zone::Hand);
+    let elves = put(&mut state, P0, ELVES, Zone::Hand);
+    let (_, decision) = scholar_enters(&mut state, P0);
+    assert_eq!(offered_instead(decision, P0), vec![Target::Object(shock)]);
+    act(&mut state, Action::FinishEffectSelection);
+    match next(&mut state) {
+        Decision::Discard {
+            player,
+            count,
+            choices,
+        } => {
+            assert_eq!((player, count), (P0, 2));
+            assert_eq!(choices.len(), 4, "the whole hand, the instant included");
+            assert!(choices.contains(&shock));
+        }
+        other => panic!("expected the two-card discard, got {other:?}"),
+    }
+    act(&mut state, Action::Discard(vec![shock, elves]));
+    settled(&mut state);
+    assert_eq!(zone(&state, shock), Zone::Graveyard);
+    assert_eq!(zone(&state, elves), Zone::Graveyard);
+    assert_eq!(hand(&state, P0).len(), 2);
+}
+
+#[test]
+fn steamcore_scholar_without_a_matching_card_discards_two_cards() {
+    let mut state = islands();
+    let elves = put(&mut state, P0, ELVES, Zone::Hand);
+    let copter = put(&mut state, P0, "Smuggler's Copter", Zone::Hand);
+    let (_, decision) = scholar_enters(&mut state, P0);
+    match decision {
+        Some(Decision::Discard {
+            player,
+            count,
+            choices,
+        }) => {
+            assert_eq!((player, count), (P0, 2));
+            assert_eq!(choices.len(), 4);
+            act(&mut state, Action::Discard(vec![elves, copter]));
+        }
+        other => panic!("expected the two-card discard, got {other:?}"),
+    }
+    settled(&mut state);
+    assert_eq!(zone(&state, elves), Zone::Graveyard);
+    assert_eq!(zone(&state, copter), Zone::Graveyard);
+    assert_eq!(hand(&state, P0).len(), 2);
+}
+
+#[test]
+fn steamcore_scholar_controlled_by_the_opponent_uses_their_library_and_hand() {
+    let mut state = islands();
+    state.active_player = P1;
+    state.priority_player = P1;
+    let opt = put(&mut state, P1, "Opt", Zone::Library);
+    let mine = put(&mut state, P0, "Shock", Zone::Hand);
+    let p0_library = state.players[0].library.len();
+    let (_, decision) = scholar_enters(&mut state, P1);
+    assert_eq!(offered_instead(decision, P1), vec![Target::Object(opt)]);
+    assert_eq!(state.players[0].library.len(), p0_library);
+    act(&mut state, Action::ChooseEffectTarget(Target::Object(opt)));
+    settled(&mut state);
+    assert_eq!(zone(&state, opt), Zone::Graveyard);
+    assert_eq!(hand(&state, P1).len(), 1);
+    assert_eq!(zone(&state, mine), Zone::Hand);
+}
+
+// ---------------------------------------------------------------------------
+// The Naked Time
+// ---------------------------------------------------------------------------
+
+/// Casts The Naked Time for {1}{R} and stops at chapter I's search,
+/// returning the offered cards.
+fn naked_time_enters(state: &mut GameState) -> (ObjectId, Vec<Target>) {
+    let saga = put(state, P0, NAKED_TIME, Zone::Hand);
+    assert!(!castable_with(state, saga, &[R], 0));
+    pool(state, P0, &[R], 1);
+    cast_untargeted(state, saga);
+    assert!(empty_pool(state, P0));
+    match settle(state) {
+        Some(Decision::ChooseEffectTargets {
+            player,
+            legal_targets,
+            can_finish,
+            ..
+        }) => {
+            assert_eq!(player, P0);
+            assert!(can_finish, "a stated quality may fail to find");
+            assert_eq!(zone(state, saga), Zone::Battlefield);
+            assert_eq!(state.objects.get(saga).counters.lore, 1);
+            (saga, legal_targets)
+        }
+        other => panic!("expected chapter I's search, got {other:?}"),
+    }
+}
+
+/// The Naked Time after its chapter II resolved in P0's next turn.
+fn naked_time_chapter_two(state: &mut GameState) -> ObjectId {
+    let (saga, _) = naked_time_enters(state);
+    act(state, Action::FinishEffectSelection);
+    settled(state);
+    to_main_phase_of(state, P0);
+    settled(state);
+    assert_eq!(state.objects.get(saga).counters.lore, 2);
+    assert_eq!(zone(state, saga), Zone::Battlefield);
+    saga
+}
+
+/// Casts a {G} Llanowar Elves for `player` and resolves it.
+fn cast_elves(state: &mut GameState, player: PlayerId) -> ObjectId {
+    let elves = put(state, player, ELVES, Zone::Hand);
+    pool(state, player, &[G], 0);
+    cast_untargeted(state, elves);
+    settled(state);
+    assert_eq!(zone(state, elves), Zone::Battlefield);
+    elves
+}
+
+fn has_haste(state: &GameState, object: ObjectId) -> bool {
+    engine::has_effective_keyword(state, object, Keywords::HASTE)
+}
+
+#[test]
+fn the_naked_time_chapter_one_puts_a_basic_mountain_onto_the_battlefield_tapped() {
+    let mut state = islands();
+    let mountain = put(&mut state, P0, "Mountain", Zone::Library);
+    let snow = put(&mut state, P0, "Snow-Covered Mountain", Zone::Library);
+    // Not: a nonbasic Mountain, another basic, or the opponent's Mountain.
+    let ground = put(&mut state, P0, "Stomping Ground", Zone::Library);
+    let plains = put(&mut state, P0, "Plains", Zone::Library);
+    let theirs = put(&mut state, P1, "Mountain", Zone::Library);
+    let library = state.players[0].library.len();
+    let (saga, offered) = naked_time_enters(&mut state);
+    let mut expected = vec![Target::Object(mountain), Target::Object(snow)];
+    let mut actual = offered.clone();
+    expected.sort_by_key(|target| format!("{target:?}"));
+    actual.sort_by_key(|target| format!("{target:?}"));
+    assert_eq!(actual, expected);
+    for excluded in [ground, plains, theirs] {
+        assert!(!offered.contains(&Target::Object(excluded)));
+    }
+    act(
+        &mut state,
+        Action::ChooseEffectTarget(Target::Object(mountain)),
+    );
+    settled(&mut state);
+    assert_eq!(zone(&state, mountain), Zone::Battlefield);
+    assert!(state.objects.get(mountain).tapped);
+    assert_eq!(state.objects.get(mountain).controller, P0);
+    assert_eq!(state.players[0].library.len(), library - 1);
+    assert_eq!(zone(&state, snow), Zone::Library);
+    assert_eq!(zone(&state, saga), Zone::Battlefield);
+}
+
+#[test]
+fn the_naked_time_chapter_one_may_find_nothing() {
+    let mut state = islands();
+    let mountain = put(&mut state, P0, "Mountain", Zone::Library);
+    let library = state.players[0].library.len();
+    let (saga, offered) = naked_time_enters(&mut state);
+    assert_eq!(offered, vec![Target::Object(mountain)]);
+    act(&mut state, Action::FinishEffectSelection);
+    settled(&mut state);
+    assert_eq!(zone(&state, mountain), Zone::Library);
+    assert_eq!(state.players[0].library.len(), library);
+    assert_eq!(zone(&state, saga), Zone::Battlefield);
+}
+
+#[test]
+fn the_naked_time_chapter_two_gives_each_creature_you_control_that_enters_a_counter_and_haste() {
+    let mut state = islands();
+    naked_time_chapter_two(&mut state);
+    let elves = cast_elves(&mut state, P0);
+    assert_eq!(plus_one_counters(&state, elves), 1);
+    assert!(has_haste(&state, elves));
+    assert_eq!(power_toughness(&state, elves), (2, 2));
+    // Every one this turn, a creature put onto the battlefield too.
+    let mastermind = put(&mut state, P0, MASTERMIND, Zone::Hand);
+    move_to(&mut state, mastermind, Zone::Battlefield);
+    settled(&mut state);
+    assert_eq!(plus_one_counters(&state, mastermind), 1);
+    assert!(has_haste(&state, mastermind));
+    // Not a noncreature permanent, nor a creature the opponent controls.
+    let copter = put(&mut state, P0, "Smuggler's Copter", Zone::Hand);
+    move_to(&mut state, copter, Zone::Battlefield);
+    settled(&mut state);
+    assert_eq!(plus_one_counters(&state, copter), 0);
+    let theirs = put(&mut state, P1, ELVES, Zone::Hand);
+    move_to(&mut state, theirs, Zone::Battlefield);
+    settled(&mut state);
+    assert_eq!(plus_one_counters(&state, theirs), 0);
+    assert!(!has_haste(&state, theirs));
+}
+
+#[test]
+fn the_naked_time_chapter_two_haste_ends_with_the_turn_and_the_counter_stays() {
+    let mut state = islands();
+    naked_time_chapter_two(&mut state);
+    let elves = cast_elves(&mut state, P0);
+    assert!(has_haste(&state, elves));
+    to_opponents_main_phase(&mut state);
+    assert!(!has_haste(&state, elves));
+    assert_eq!(plus_one_counters(&state, elves), 1);
+}
+
+#[test]
+fn the_naked_time_chapter_two_lasts_only_this_turn() {
+    let mut state = islands();
+    naked_time_chapter_two(&mut state);
+    to_opponents_main_phase(&mut state);
+    let later = put(&mut state, P0, ELVES, Zone::Hand);
+    move_to(&mut state, later, Zone::Battlefield);
+    settled(&mut state);
+    assert_eq!(plus_one_counters(&state, later), 0);
+    assert!(!has_haste(&state, later));
+}
+
+#[test]
+fn the_naked_time_chapter_two_works_after_the_saga_leaves() {
+    let mut state = islands();
+    let saga = naked_time_chapter_two(&mut state);
+    move_to(&mut state, saga, Zone::Graveyard);
+    let elves = cast_elves(&mut state, P0);
+    assert_eq!(plus_one_counters(&state, elves), 1);
+    assert!(has_haste(&state, elves));
+}
+
+/// From chapter II's turn, P0's next main phase: chapter III's trigger,
+/// settled up to its first choice. With no choice to make, the chapter
+/// resolves and the Saga is sacrificed (714.4), losing its counters.
+fn naked_time_chapter_three(state: &mut GameState, saga: ObjectId) -> Option<Decision> {
+    to_main_phase_of(state, P0);
+    let decision = settle(state);
+    if decision.is_some() {
+        assert_eq!(state.objects.get(saga).counters.lore, 3);
+        assert_eq!(zone(state, saga), Zone::Battlefield);
+    } else {
+        assert_eq!(zone(state, saga), Zone::Graveyard);
+    }
+    decision
+}
+
+#[test]
+fn the_naked_time_chapter_three_sacrifices_a_land_of_your_choice_then_the_saga() {
+    let mut state = islands();
+    let saga = naked_time_chapter_two(&mut state);
+    let mountain = put(&mut state, P0, "Mountain", Zone::Battlefield);
+    let island = put(&mut state, P0, "Island", Zone::Battlefield);
+    let theirs = put(&mut state, P1, "Mountain", Zone::Battlefield);
+    let creature = put(&mut state, P0, ELVES, Zone::Battlefield);
+    match naked_time_chapter_three(&mut state, saga) {
+        Some(Decision::ChooseEffectTargets {
+            player,
+            min_targets: 1,
+            max_targets: 1,
+            legal_targets,
+            ..
+        }) => {
+            assert_eq!(player, P0);
+            let mut actual = legal_targets.clone();
+            let mut expected = vec![Target::Object(mountain), Target::Object(island)];
+            actual.sort_by_key(|target| format!("{target:?}"));
+            expected.sort_by_key(|target| format!("{target:?}"));
+            assert_eq!(actual, expected);
+        }
+        other => panic!("expected the land to sacrifice, got {other:?}"),
+    }
+    act(
+        &mut state,
+        Action::ChooseEffectTarget(Target::Object(island)),
+    );
+    settled(&mut state);
+    assert_eq!(zone(&state, island), Zone::Graveyard);
+    assert_eq!(zone(&state, mountain), Zone::Battlefield);
+    assert_eq!(zone(&state, theirs), Zone::Battlefield);
+    assert_eq!(zone(&state, creature), Zone::Battlefield);
+    // Sacrificed after its last chapter (714.4).
+    assert_eq!(zone(&state, saga), Zone::Graveyard);
+}
+
+#[test]
+fn the_naked_time_chapter_three_with_one_land_sacrifices_it() {
+    let mut state = islands();
+    let saga = naked_time_chapter_two(&mut state);
+    let mountain = put(&mut state, P0, "Mountain", Zone::Battlefield);
+    let theirs = put(&mut state, P1, "Mountain", Zone::Battlefield);
+    assert_eq!(naked_time_chapter_three(&mut state, saga), None);
+    assert_eq!(zone(&state, mountain), Zone::Graveyard);
+    assert_eq!(zone(&state, theirs), Zone::Battlefield);
+    assert_eq!(zone(&state, saga), Zone::Graveyard);
+}
+
+#[test]
+fn the_naked_time_chapter_three_without_a_land_does_nothing() {
+    let mut state = islands();
+    let saga = naked_time_chapter_two(&mut state);
+    let theirs = put(&mut state, P1, "Mountain", Zone::Battlefield);
+    assert_eq!(naked_time_chapter_three(&mut state, saga), None);
+    assert_eq!(zone(&state, theirs), Zone::Battlefield);
+    assert_eq!(zone(&state, saga), Zone::Graveyard);
+}
+
+/// Steamcore Scholar and The Naked Time in best-of-one games through the
+/// public session, with a ranked policy that casts spells, attacks and
+/// answers every choice, breaking ties with a seeded choice: the Scholar's
+/// discard choice and the Saga's chapter choices are encoded, and the game
+/// reaches a natural end.
+#[test]
+fn steamcore_scholar_and_the_naked_time_play_through_the_public_session() {
+    use mtg_kernel::limited_session_v1::{CustomCardCountV1, CustomDeckV1, LimitedJsonlServerV1};
+    use serde_json::{json, Value};
+
+    let deck = CustomDeckV1 {
+        cards: [
+            (SCHOLAR, 4),
+            (NAKED_TIME, 4),
+            ("Shock", 4),
+            ("Opt", 4),
+            (MASTERMIND, 4),
+            ("Island", 20),
+            ("Mountain", 20),
+        ]
+        .into_iter()
+        .map(|(name, count)| CustomCardCountV1 {
+            name: name.into(),
+            count,
+        })
+        .collect(),
+        companion: None,
+    };
+    let rank = |action: &Value| -> u8 {
+        let semantic = &action["semantic"];
+        match semantic["action_kind"].as_str().unwrap() {
+            "play_land" => 0,
+            "cast_spell" => 1,
+            "choose_attacker_inclusion" | "choose_blocker_inclusion"
+                if semantic["include"] == true =>
+            {
+                2
+            }
+            "pass" => 10,
+            "activate_mana_ability" | "activate_ability" => 11,
+            _ => 5,
+        }
+    };
+    let (scholar, saga) = (u64::from(id(SCHOLAR)), u64::from(id(NAKED_TIME)));
+    let (mut scholar_actions, mut saga_actions) = (0, 0);
+    for seed in [0x5130_0001_u64, 0x5130_0002, 0x5130_0003] {
+        let mut server = LimitedJsonlServerV1::new_with_public_shroud_v1();
+        let mut request = json!({"schema_version":5,"request_type":"reset","request_id":"reset",
+            "decks":[deck.clone(), deck.clone()],"episode_id":seed,"env_seed":seed,
+            "max_physical_decisions":65536,"max_policy_steps":65536})
+        .to_string();
+        let mut random = seed;
+        let mut finished = false;
+        for index in 0..65536 {
+            let reply: Value = serde_json::from_str(&server.handle_line(&request)).unwrap();
+            assert_ne!(
+                reply["response_type"], "error",
+                "seed={seed} step={index}: {reply}"
+            );
+            if reply["response_type"] == "terminal" {
+                assert_eq!(
+                    reply["terminal"]["terminal_code"], "natural_game_over",
+                    "seed={seed}: {reply}"
+                );
+                finished = true;
+                break;
+            }
+            let decision = &reply["decision"];
+            let actions = decision["legal_actions"].as_array().unwrap();
+            let best = actions.iter().map(rank).min().unwrap();
+            let tied: Vec<&Value> = actions.iter().filter(|a| rank(a) == best).collect();
+            random = random
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let action = tied[((random >> 33) % tied.len() as u64) as usize];
+            let semantic = &action["semantic"];
+            // A choice made for the Scholar's trigger or a Saga chapter (not
+            // the cast itself).
+            if semantic["action_kind"] != "cast_spell" {
+                scholar_actions += usize::from(semantic["source"]["card_db_id"] == scholar);
+                saga_actions += usize::from(semantic["source"]["card_db_id"] == saga);
+            }
+            request = json!({"schema_version":5,"request_type":"step",
+                "request_id":format!("step-{index}"),"episode_id":decision["episode_id"],
+                "expected_step":decision["step"],"selected_index":action["selected_index"],
+                "selected_action_id":action["stable_id"]})
+            .to_string();
+        }
+        assert!(finished, "seed={seed} did not reach a natural end");
+    }
+    assert!(
+        scholar_actions > 0 && saga_actions > 0,
+        "Scholar choices {scholar_actions}, Saga choices {saga_actions}"
+    );
+}

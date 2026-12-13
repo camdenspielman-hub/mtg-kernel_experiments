@@ -34,9 +34,11 @@ pub(super) fn special_for(name: &str) -> Option<Special> {
 }
 
 /// Momo, Friendly Flier, Nurturing Pixie and Starfield Shepherd: "Flying".
+/// Steamcore Scholar: "Flying, vigilance".
 pub(super) fn keywords_for(name: &str) -> &'static [&'static str] {
     match name {
         "Momo, Friendly Flier" | "Nurturing Pixie" | "Starfield Shepherd" => &["Keywords::FLYING"],
+        "Steamcore Scholar" => &["Keywords::FLYING", "Keywords::VIGILANCE"],
         _ => &[],
     }
 }
@@ -67,6 +69,15 @@ pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
             "warp_1W:beginning_next_end_step_exile:cast_from_exile_later_turn"
         ),
         "Springleaf Drum" => "mana:tap_self_and_untapped_controlled_creature:any_color",
+        "Steamcore Scholar" => concat!(
+            "flying;vigilance;etb:draw_2:",
+            "then_discard_2_unless_discard_instant_or_sorcery_or_flying_creature_card"
+        ),
+        "The Naked Time" => concat!(
+            "saga;i:search_basic_mountain_battlefield_tapped_shuffle;",
+            "ii:this_turn_controlled_creature_enters:plus_one_counter_and_haste_until_eot;",
+            "iii:sacrifice_a_land"
+        ),
         "Torch the Tower" => concat!(
             "bargain;spell:2_damage_target_creature_or_planeswalker:",
             "bargained_3_damage_instead_and_scry_1;",
@@ -119,8 +130,15 @@ pub(super) fn flashback_cost_for(name: &str) -> Option<&'static str> {
     (name == "Daydream").then_some("{2}{W}")
 }
 
-pub(super) fn saga_for(_name: &str) -> &'static str {
-    "None"
+/// The Naked Time: "I -- Search your library for a basic Mountain card, put
+/// it onto the battlefield tapped, then shuffle. II -- Whenever a creature
+/// you control enters this turn, put a +1/+1 counter on it and it gains
+/// haste until end of turn. III -- Sacrifice a land."
+pub(super) fn saga_for(name: &str) -> &'static str {
+    match name {
+        "The Naked Time" => "Some(SagaDef { chapter_effects: &[crate::popular_w13_v1::naked_time_one, crate::popular_w13_v1::naked_time_two, crate::popular_w13_v1::naked_time_three] })",
+        _ => "None",
+    }
 }
 
 pub(super) fn transform_face_for(_name: &str) -> &'static str {

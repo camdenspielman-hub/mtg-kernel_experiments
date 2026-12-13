@@ -52,17 +52,31 @@
 //!   shuffles (`LibraryCardFilter::BasicLandSubtypeOrCreatureManaValueAtMostV1`;
 //!   a stated quality, so the search may fail to find). Warp {1}{W} is the
 //!   shared warp alternative cost and end-step exile.
+//! - Steamcore Scholar: flying, vigilance. Its entry trigger draws two
+//!   cards, then its controller discards two cards unless they discard an
+//!   instant or sorcery card or a creature card with flying
+//!   (`EffectOp::DiscardMatchingCardOrCardsV1`, Thirst for Discovery's
+//!   discard with a card filter: a private choice of zero or one matching
+//!   card from the exact hand, else an ordinary two-card discard).
+//! - The Naked Time: a Saga. I searches for a basic Mountain card and puts
+//!   it onto the battlefield tapped, then shuffles. II registers First Day
+//!   of Class's "whenever a creature you control enters this turn, put a
+//!   +1/+1 counter on it and it gains haste until end of turn" delayed
+//!   trigger (`eternal_pauper_e8b_v1`), owned by this Saga
+//!   (`delayed_effect_matches`). III makes its controller sacrifice a land.
 
 use crate::card_def::{
     AltCostCondition, CardDef, CardType, Keywords, OptionalAdditionalCostDef, Subtype, TargetSpec,
     CARD_DEFS,
 };
+use crate::effect::CreatureSacrificeFilter;
 use crate::effect::{
     EffectCond, EffectContinuation, EffectObjectBinding, EffectOp, ExecCtx, LibraryCardFilter,
     PlayerRef, TargetRef,
 };
 use crate::eternal_cards_v1::e3::E3ChoiceV1;
 use crate::eternal_cards_v1::{EternalOpV1, EternalTriggerV1};
+use crate::eternal_pauper_e8b_v1::E8bOpV1;
 use crate::event::{self, CommittedEvent, ProposedEvent, ZoneChangeProposed};
 use crate::ids::{ObjectId, PlayerId, StackItemId};
 use crate::standard_cards_v1::{StandardOpV1, StandardTargetV1, StandardTriggerV1};
@@ -121,6 +135,8 @@ pub(crate) fn execute(leaf: &OpV1, ctx: &ExecCtx, state: &mut GameState) {
 const MOMO: &str = "Momo, Friendly Flier";
 const PIXIE: &str = "Nurturing Pixie";
 const SHEPHERD: &str = "Starfield Shepherd";
+const SCHOLAR: &str = "Steamcore Scholar";
+const NAKED_TIME: &str = "The Naked Time";
 
 /// Trigger conditions owned by this lane, carried as
 /// `EternalTriggerV1::PopularW13V1`.
@@ -180,6 +196,23 @@ fn warp_exile() -> EffectOp {
     EffectOp::BindWarpExileToTriggerSource
 }
 
+/// Steamcore Scholar: "When this creature enters, draw two cards. Then
+/// discard two cards unless you discard an instant or sorcery card or a
+/// creature card with flying."
+fn scholar_draw_then_discard() -> EffectOp {
+    EffectOp::Sequence(vec![
+        EffectOp::DrawCards {
+            player: PlayerRef::Controller,
+            count: 2,
+        },
+        EffectOp::DiscardMatchingCardOrCardsV1 {
+            player: PlayerRef::Controller,
+            filter: LibraryCardFilter::InstantSorceryOrFlyingCreatureCardV1,
+            otherwise: 2,
+        },
+    ])
+}
+
 const MOMO_TRIGGERS: [TriggeredAbilityDef; 1] = [triggered(
     condition(TriggerV1::AnotherControlledCreatureWithFlyingEnters),
     momo_pump,
@@ -192,13 +225,29 @@ const SHEPHERD_TRIGGERS: [TriggeredAbilityDef; 2] = [
     triggered(TriggerCondition::BeginningEndStepAfterWarp, warp_exile),
 ];
 
+const SCHOLAR_TRIGGERS: [TriggeredAbilityDef; 1] =
+    [triggered(TriggerCondition::Etb, scholar_draw_then_discard)];
+
 pub(crate) fn triggers_for(name: &str) -> &'static [TriggeredAbilityDef] {
     match name {
         MOMO => &MOMO_TRIGGERS,
         PIXIE => &PIXIE_TRIGGERS,
         SHEPHERD => &SHEPHERD_TRIGGERS,
+        SCHOLAR => &SCHOLAR_TRIGGERS,
         _ => &[],
     }
+}
+
+/// Delayed triggers owned by this lane's cards: The Naked Time's chapter II
+/// trigger is First Day of Class's, created by this Saga.
+pub(crate) fn delayed_effect_matches(name: &str, effect: &EffectOp) -> bool {
+    name == NAKED_TIME
+        && matches!(
+            effect,
+            EffectOp::StandardV1(StandardOpV1::EternalV1(EternalOpV1::E8bV1(
+                E8bOpV1::FirstDayCounterV1 { .. }
+            )))
+        )
 }
 
 pub(crate) fn trigger_target_spec(name: &str, effect: &EffectOp) -> Option<TargetSpec> {
@@ -796,5 +845,36 @@ fn pixie_resolve(ctx: &ExecCtx, state: &mut GameState) {
             crate::engine::UnsupportedMechanic::InvalidEffectContinuation,
             ctx.source,
         ));
+    }
+}
+
+// ---- The Naked Time --------------------------------------------------------------------
+
+/// The Naked Time, chapter I: "Search your library for a basic Mountain
+/// card, put it onto the battlefield tapped, then shuffle."
+pub fn naked_time_one() -> EffectOp {
+    EffectOp::SearchLibraryToBattlefieldTapped {
+        player: PlayerRef::Controller,
+        filter: LibraryCardFilter::BasicLandWithAnySubtype([Subtype::Mountain; 3]),
+    }
+}
+
+/// The Naked Time, chapter II: "Whenever a creature you control enters this
+/// turn, put a +1/+1 counter on it and it gains haste until end of turn."
+/// First Day of Class's delayed trigger: it lasts the rest of this turn,
+/// whatever happens to the Saga, and its controller is the chapter
+/// ability's.
+pub fn naked_time_two() -> EffectOp {
+    EffectOp::StandardV1(StandardOpV1::EternalV1(EternalOpV1::E8bV1(
+        E8bOpV1::FirstDayOfClassV1,
+    )))
+}
+
+/// The Naked Time, chapter III: "Sacrifice a land." Its controller chooses
+/// one of their lands; with none, nothing happens.
+pub fn naked_time_three() -> EffectOp {
+    EffectOp::SacrificeCreature {
+        player: PlayerRef::Controller,
+        filter: CreatureSacrificeFilter::PermanentType(CardType::Land),
     }
 }

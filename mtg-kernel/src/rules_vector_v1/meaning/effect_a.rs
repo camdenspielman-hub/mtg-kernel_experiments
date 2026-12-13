@@ -342,6 +342,31 @@ pub(super) fn effect_op(op: &EffectOp, env: &Env, out: &mut Collector) {
                     .amount(AmtF::fixed(i64::from(*otherwise))),
             );
         }
+        #[cfg(feature = "popular-202612-fixtures")]
+        EffectOp::DiscardMatchingCardOrCardsV1 {
+            player,
+            filter,
+            otherwise,
+        } => {
+            // The player privately chooses zero or one hand card matching
+            // the filter to discard; declining falls through to an ordinary
+            // staged discard of `otherwise` cards.
+            let player = player_ref(*player);
+            let matching = reads::library_card_filter(*filter, out);
+            out.control(ControlF::ChooseObjects);
+            out.effect(
+                EffectAtom::moving(Some(ZoneF::Hand), ZoneF::Graveyard)
+                    .player(player)
+                    .obj(matching)
+                    .amount(AmtF::fixed(1)),
+            );
+            out.effect(
+                EffectAtom::moving(Some(ZoneF::Hand), ZoneF::Graveyard)
+                    .player(player)
+                    .obj(ObjF::AnyCard)
+                    .amount(AmtF::fixed(i64::from(*otherwise))),
+            );
+        }
         EffectOp::MoveObject { object, to_zone } => {
             let obj = object_ref(*object, env);
             // Zone changes put the card in its owner's zone.
