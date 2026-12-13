@@ -2645,13 +2645,23 @@ pub(crate) fn first_spell_this_game(state: &GameState, player: PlayerId) -> bool
 
 /// A graveyard permission determines the base cost. Bitter Triumph may
 /// still pay the life component printed on its existing alternative branch.
+///
+/// In the December catalog the same holds for a cast from exile: an exile
+/// permission or a resolving instruction determines the base cost, such as
+/// Uldaros Theorix's copies cast without paying their mana costs (lane w16).
+/// "Discard a card or pay 3 life" is an additional cost, which such a cast
+/// still pays, with either half (118.9d, 601.2b). The cast's mode chooses
+/// the half (`CastMode::Alternative` pays life); its method stays Normal.
 pub(crate) fn graveyard_life_choice(def: &CardDef, zone: Zone, method: CastMethodV4) -> bool {
-    zone == Zone::Graveyard
+    let graveyard = zone == Zone::Graveyard
         && matches!(
             method,
             CastMethodV4::Normal | CastMethodV4::Flashback | CastMethodV4::Escape
-        )
-        && bitter_triumph_life_cost(def).is_some()
+        );
+    let exile = cfg!(feature = "popular-202612-fixtures")
+        && zone == Zone::Exile
+        && method == CastMethodV4::Normal;
+    (graveyard || exile) && bitter_triumph_life_cost(def).is_some()
 }
 
 pub(crate) fn bitter_triumph_life_cost(def: &CardDef) -> Option<&'static [CostComponent]> {

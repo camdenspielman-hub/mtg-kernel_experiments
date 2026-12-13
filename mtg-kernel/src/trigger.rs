@@ -5520,6 +5520,9 @@ fn sba_fixed_point_with_protected_triggers(
         // the stack and the battlefield ceases to exist too.
         #[cfg(feature = "popular-202612-fixtures")]
         let leaving = crate::popular_w14_v1::with_ceasing_card_copies(state, leaving);
+        // Lane w16: Uldaros Theorix's copies of cards.
+        #[cfg(feature = "popular-202612-fixtures")]
+        let leaving = crate::popular_w16_v1::with_ceasing_card_copies(state, leaving);
         for id in leaving {
             if crate::step_bound_v1::work_exceeded_v1(state) {
                 return true;

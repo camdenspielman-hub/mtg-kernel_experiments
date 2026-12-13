@@ -22,12 +22,32 @@ fn airbend_improvise(state: &GameState, p: &PendingCast) -> bool {
 }
 
 fn mana_only_payment_allowed(state: &GameState, p: &PendingCast) -> bool {
-    escape(p) || airbend_improvise(state, p)
+    escape(p) || airbend_improvise(state, p) || harmonize(state, p)
+}
+
+/// A cast for a printed harmonize cost (702.180, popular lane w16), carried
+/// as the card's flashback cost. Its convoke stage chooses up to one
+/// untapped creature to tap, reducing the total by that creature's power.
+#[cfg(feature = "popular-202612-fixtures")]
+fn harmonize(state: &GameState, p: &PendingCast) -> bool {
+    p.source_contract.cast_method == CastMethodV4::Flashback
+        && !sphinx_lore_cast_v1::granted(p)
+        && crate::popular_w16_v1::has_harmonize(
+            &card_def::CARD_DEFS[state.objects.get(p.spell).card_def as usize],
+        )
+}
+#[cfg(not(feature = "popular-202612-fixtures"))]
+fn harmonize(_state: &GameState, _p: &PendingCast) -> bool {
+    false
 }
 
 pub(super) fn active(state: &GameState, p: &PendingCast) -> bool {
     if airbend_improvise(state, p) {
         return true;
+    }
+    if harmonize(state, p) {
+        // Only a caster with an untapped creature has a tap to choose.
+        return !pool(state, p).is_empty() || !p.convoke_chosen.is_empty() || p.convoke_finished;
     }
     if escape(p) {
         let def = &card_def::CARD_DEFS[state.objects.get(p.spell).card_def as usize];
@@ -131,6 +151,8 @@ fn selected(
 ) -> Option<spell_costs_v1::SelectedSpellManaCostsV1> {
     let method = if escape(p) {
         CastMethodV4::Escape
+    } else if harmonize(state, p) {
+        CastMethodV4::Flashback
     } else if airbend_improvise(state, p) {
         CastMethodV4::Normal
     } else {
@@ -188,6 +210,24 @@ pub(super) fn payment(
 ) -> Option<SpellManaPaymentV1> {
     if chosen.is_empty() && !mana_only_payment_allowed(state, p) {
         return None;
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
+    if harmonize(state, p) {
+        let live = pool(state, p);
+        if chosen.len() > 1 || chosen.iter().any(|b| !live.contains(b)) {
+            return None;
+        }
+        let s = selected(state, p)?;
+        let modifiers = spell_cost_generic_modifiers_v1(state, s.types, p.controller);
+        let objects = chosen.iter().map(|b| b.object).collect::<Vec<_>>();
+        return s.harmonize_payment(
+            p.selected_x_v59().unwrap_or(0),
+            p.controller,
+            state,
+            modifiers,
+            &[],
+            &objects,
+        );
     }
     if teamwork(state, p).is_some() {
         let live = pool(state, p);
@@ -324,6 +364,19 @@ fn can_complete(state: &GameState, p: &PendingCast, prefix: &[EffectObjectBindin
     if let Some(power) = teamwork(state, p) {
         return teamwork_can_complete(state, p, prefix, power);
     }
+    if harmonize(state, p) {
+        // At most one creature: a nonempty prefix is the whole choice.
+        return match prefix {
+            [] => {
+                payment(state, p, prefix).is_some()
+                    || pool(state, p)
+                        .into_iter()
+                        .any(|b| payment(state, p, &[b]).is_some())
+            }
+            [_] => payment(state, p, prefix).is_some(),
+            _ => false,
+        };
+    }
     let Some((pips, generic, _)) = cost(state, p) else {
         return false;
     };
@@ -399,6 +452,8 @@ fn candidates(state: &GameState, p: &PendingCast) -> Vec<ObjectId> {
 pub(super) fn decision(state: &GameState, p: &PendingCast) -> Decision {
     let max_targets = if teamwork(state, p).is_some() {
         pool(state, p).len()
+    } else if harmonize(state, p) {
+        1
     } else {
         let (pips, generic, _) = cost(state, p).expect("validated convoke cost");
         pips.len() + generic as usize
@@ -431,13 +486,11 @@ pub(super) fn choose(state: &mut GameState, target: Target) -> Result<(), String
         .into_iter()
         .find(|b| b.object == id)
         .unwrap();
-    state
-        .engine
-        .pending_cast
-        .as_mut()
-        .unwrap()
-        .convoke_chosen
-        .push(binding);
+    // Harmonize taps at most one creature, so choosing it ends the choice.
+    let last = harmonize(state, &p);
+    let pending = state.engine.pending_cast.as_mut().unwrap();
+    pending.convoke_chosen.push(binding);
+    pending.convoke_finished |= last;
     Ok(())
 }
 pub(super) fn finish(state: &mut GameState) -> Result<(), String> {

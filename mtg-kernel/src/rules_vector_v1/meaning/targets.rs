@@ -827,6 +827,8 @@ fn standard_target_obj(filter: crate::standard_cards_v1::StandardTargetV1) -> Ob
         S::PopularW15V1(_) => ObjF::AnyCard,
         #[cfg(feature = "popular-202612-fixtures")]
         S::PopularW13V1(_) => ObjF::NonlandPermanent,
+        #[cfg(feature = "popular-202612-fixtures")]
+        S::PopularW16V1(_) => ObjF::AnyCard,
         S::SpellOrPermanentV1 => ObjF::Permanent,
     }
 }
@@ -986,6 +988,8 @@ pub(super) fn standard_target_origin(
         S::PopularW15V1(_) => (Some(ZoneF::Graveyard), None),
         #[cfg(feature = "popular-202612-fixtures")]
         S::PopularW13V1(_) => (Some(ZoneF::Battlefield), Some(RelF::You)),
+        #[cfg(feature = "popular-202612-fixtures")]
+        S::PopularW16V1(_) => (Some(ZoneF::Graveyard), Some(RelF::You)),
         S::SpellOrPermanentV1 => (Some(ZoneF::Battlefield), None),
     }
 }
@@ -1560,6 +1564,14 @@ fn standard_target_spec(filter: crate::standard_cards_v1::StandardTargetV1, out:
             out.target(TargetAtom::UpTo);
             // The non-Faerie exclusion has no subtype class.
             out.atoms.push(Atom::Opaque);
+        }
+        // Uldaros Theorix: up to one nonland card of each card type from
+        // your graveyard.
+        #[cfg(feature = "popular-202612-fixtures")]
+        S::PopularW16V1(_) => {
+            object(out, ObjF::AnyCard, relation, zone);
+            out.target(TargetAtom::MultipleTargets);
+            out.target(TargetAtom::UpTo);
         }
         S::SpellOrPermanentV1 => {
             object(out, ObjF::Permanent, relation, zone);

@@ -533,6 +533,12 @@ pub struct EternalStateV1 {
         skip_serializing_if = "crate::popular_w13_v1::StateV1::is_empty"
     )]
     pub popular_w13: crate::popular_w13_v1::StateV1,
+    #[cfg(feature = "popular-202612-fixtures")]
+    #[serde(
+        default,
+        skip_serializing_if = "crate::popular_w16_v1::StateV1::is_empty"
+    )]
+    pub popular_w16: crate::popular_w16_v1::StateV1,
 }
 
 fn is_no_emblem(emblems: &[bool; 2]) -> bool {

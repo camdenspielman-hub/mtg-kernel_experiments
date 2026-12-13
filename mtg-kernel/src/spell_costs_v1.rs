@@ -213,6 +213,12 @@ pub(super) struct SelectedSpellManaCostsV1 {
     /// Emerge from artifact (Crabomination, wave C9a): reduces generic mana by
     /// the sacrificed artifact's mana value.
     pub(super) emerge_artifact: bool,
+    /// Harmonize (702.180, Winternight Stories, popular lane w16): a cast
+    /// for the harmonize cost (carried as the card's flashback cost) may tap
+    /// up to one untapped creature its caster controls, reducing the total
+    /// cost by generic mana equal to that creature's power. The creature is
+    /// not a mana source for the payment.
+    pub(super) harmonize: bool,
 }
 
 impl SelectedSpellManaCostsV1 {
@@ -548,6 +554,30 @@ impl SelectedSpellManaCostsV1 {
         reduction: u32,
         reserved: &[ObjectId],
     ) -> Option<SpellManaPaymentV1> {
+        #[cfg(feature = "popular-202612-fixtures")]
+        if self.harmonize {
+            // Harmonize: with no creature tapped, or tapping any one untapped
+            // creature the payer controls that the mana payment can do
+            // without.
+            let generic_modifiers = (increase, reduction);
+            return self
+                .harmonize_payment(x, player, state, generic_modifiers, reserved, &[])
+                .or_else(|| {
+                    super::standard_cast_convoke::teamwork_candidates(state, player)
+                        .into_iter()
+                        .filter(|object| !reserved.contains(object))
+                        .find_map(|object| {
+                            self.harmonize_payment(
+                                x,
+                                player,
+                                state,
+                                generic_modifiers,
+                                reserved,
+                                &[object],
+                            )
+                        })
+                });
+        }
         let Some(power) = self.teamwork else {
             return self.mana_payment_plan(x, player, state, increase, reduction, reserved);
         };
@@ -587,6 +617,41 @@ impl SelectedSpellManaCostsV1 {
         let (increase, reduction) = generic_modifiers;
         let mut payment =
             self.mana_payment_plan(x, player, state, increase, reduction, &excluded)?;
+        payment.convoke_tapped = chosen.to_vec();
+        Some(payment)
+    }
+
+    /// The harmonize payment that taps `chosen` (no creature, or one): the
+    /// total cost is reduced by generic mana equal to the tapped creature's
+    /// power (702.180a; none for power 0 or less), and the creature is not a
+    /// mana source for the rest.
+    #[cfg(feature = "popular-202612-fixtures")]
+    pub(super) fn harmonize_payment(
+        &self,
+        x: u16,
+        player: PlayerId,
+        state: &GameState,
+        generic_modifiers: (u32, u32),
+        reserved: &[ObjectId],
+        chosen: &[ObjectId],
+    ) -> Option<SpellManaPaymentV1> {
+        if !self.harmonize || chosen.len() > 1 {
+            return None;
+        }
+        let power = chosen.first().map_or(0, |&object| {
+            u32::try_from(super::effective_power(state, object)).unwrap_or(0)
+        });
+        let mut excluded = reserved.to_vec();
+        excluded.extend(chosen.iter().copied());
+        let (increase, reduction) = generic_modifiers;
+        let mut payment = self.mana_payment_plan(
+            x,
+            player,
+            state,
+            increase,
+            reduction.saturating_add(power),
+            &excluded,
+        )?;
         payment.convoke_tapped = chosen.to_vec();
         Some(payment)
     }
@@ -780,7 +845,7 @@ impl SelectedSpellManaCostsV1 {
         increase: u32,
         reduction: u32,
     ) -> Option<mana::PaymentPlan> {
-        if self.delve || self.convoke {
+        if self.delve || self.convoke || self.harmonize {
             return None;
         }
         self.payment_plan(x, player, state, increase, reduction, &[])
@@ -920,6 +985,7 @@ fn selected_spell_mana_costs_with_escape(
         emerge_artifact: cfg!(feature = "eternal-fixtures")
             && method == CastMethodV4::Alternative
             && crate::eternal_cube_c9a_v1::is_emerge_artifact(definition.name),
+        harmonize: false,
     };
     match method {
         CastMethodV4::Normal => {
@@ -938,7 +1004,13 @@ fn selected_spell_mana_costs_with_escape(
                 selected.teamwork = Some(power);
             }
         }
-        CastMethodV4::Flashback => selected.components(flashback_cost_v1(definition)?),
+        CastMethodV4::Flashback => {
+            selected.components(flashback_cost_v1(definition)?);
+            #[cfg(feature = "popular-202612-fixtures")]
+            {
+                selected.harmonize = crate::popular_w16_v1::has_harmonize(definition);
+            }
+        }
         CastMethodV4::Escape => {
             if escape_second_form {
                 let types = if let Some(adventure) = supported_adventure(definition) {
@@ -2514,7 +2586,14 @@ pub(super) fn prepare_final_spell_payment_v1(
             None,
         )
     };
-    let mana = if selected.convoke || selected.teamwork.is_some() {
+    // A harmonize cast with a creature to offer chose its tapper (or none)
+    // in the convoke stage; with none to offer it pays mana alone.
+    #[cfg(feature = "popular-202612-fixtures")]
+    let harmonize_tap =
+        selected.harmonize && super::standard_cast_convoke::active(resources, pending);
+    #[cfg(not(feature = "popular-202612-fixtures"))]
+    let harmonize_tap = false;
+    let mana = if selected.convoke || selected.teamwork.is_some() || harmonize_tap {
         if !pending.convoke_finished {
             return None;
         }

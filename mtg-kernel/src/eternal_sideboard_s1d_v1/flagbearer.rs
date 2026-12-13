@@ -296,6 +296,8 @@ fn standard_shape(filter: StandardTargetV1) -> TargetShape {
         // ability, which the obligation never binds).
         #[cfg(feature = "popular-202612-fixtures")]
         S::PopularW13V1(_) => Single,
+        #[cfg(feature = "popular-202612-fixtures")]
+        S::PopularW16V1(_) => NoPermanentSlot,
         S::CreatureThenGraveyardCardsV1 => LeadingPermanentSlot,
         S::PlayerThenPlayerV1
         | S::PlayerThenGraveyardCardsV1

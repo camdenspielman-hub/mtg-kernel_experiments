@@ -3,7 +3,7 @@
  "cards": [
   {
    "name": "Deceit",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{4}{U/B}{U/B}",
    "mana_value": 6,
    "colors": [
@@ -26,12 +26,18 @@
     "standard-top10-dimir-reanimator"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "evoke_color_spent",
+   "mechanics": [
+    "evoke",
+    "etb_trigger",
+    "mana_spent_condition",
+    "bounce",
+    "hand_reveal_discard"
+   ]
   },
   {
    "name": "Theorix Charm",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{U}{B}",
    "mana_value": 2,
    "colors": [
@@ -51,12 +57,16 @@
     "standard-top10-dimir-reanimator"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "modal_spell",
+   "mechanics": [
+    "modal",
+    "counter_unless_pays",
+    "mill"
+   ]
   },
   {
    "name": "Uldaros Theorix",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{3}{U}{B}{B}",
    "mana_value": 6,
    "colors": [
@@ -81,12 +91,19 @@
     "standard-top10-dimir-reanimator"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "copy_cast_free",
+   "mechanics": [
+    "flying",
+    "etb_trigger",
+    "cast_condition",
+    "graveyard_exile",
+    "card_copy",
+    "free_cast"
+   ]
   },
   {
    "name": "Winternight Stories",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{U}",
    "mana_value": 3,
    "colors": [
@@ -105,8 +122,11 @@
     "standard-top10-dimir-reanimator"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "harmonize",
+   "mechanics": [
+    "harmonize",
+    "discard_unless"
+   ]
   },
   {
    "name": "Doomsday Excruciator",
