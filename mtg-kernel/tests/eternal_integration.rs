@@ -255,3 +255,27 @@ mod popular_w15_v1;
 mod popular_w16_v1;
 #[path = "eternal/standard_top10_v1.rs"]
 mod standard_top10_v1;
+#[path = "eternal/xcheck_warp_v1.rs"]
+mod xcheck_warp_v1;
+#[path = "eternal/xcheck_copy_identity_v1.rs"]
+mod xcheck_copy_identity_v1;
+#[path = "eternal/xcheck_cavern_v1.rs"]
+mod xcheck_cavern_v1;
+#[path = "eternal/xcheck_resolution_v1.rs"]
+mod xcheck_resolution_v1;
+#[path = "eternal/xcheck_zone_entry_v1.rs"]
+mod xcheck_zone_entry_v1;
+#[path = "eternal/xcheck_payment_v1.rs"]
+mod xcheck_payment_v1;
+#[path = "eternal/xcheck_copies_v1.rs"]
+mod xcheck_copies_v1;
+#[path = "eternal/xcheck_ability_loss_v1.rs"]
+mod xcheck_ability_loss_v1;
+#[path = "eternal/xcheck_stack_v1.rs"]
+mod xcheck_stack_v1;
+#[path = "eternal/xcheck_lands_life_v1.rs"]
+mod xcheck_lands_life_v1;
+#[path = "eternal/xcheck_landfall_counters_v1.rs"]
+mod xcheck_landfall_counters_v1;
+#[path = "eternal/xcheck_misc_v1.rs"]
+mod xcheck_misc_v1;
