@@ -3102,6 +3102,10 @@ fn legacy_delayed_triggers(
 /// Delayed triggers this module creates, owned by their source's card.
 pub(crate) fn delayed_effect_matches(name: &str, effect: &EffectOp) -> bool {
     #[cfg(feature = "popular-202612-fixtures")]
+    if crate::popular_w12_v1::delayed_effect_matches(name, effect) {
+        return true;
+    }
+    #[cfg(feature = "popular-202612-fixtures")]
     if crate::popular_w07_v1::delayed_effect_matches(name, effect) {
         return true;
     }

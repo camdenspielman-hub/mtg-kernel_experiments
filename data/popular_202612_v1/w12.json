@@ -3,7 +3,7 @@
  "cards": [
   {
    "name": "Bejeweled Warg",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{1}{G}",
    "mana_value": 2,
    "colors": [
@@ -24,8 +24,15 @@
     "standard-top10-selesnya-aggro"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "trample",
+    "combat_damage_trigger",
+    "modal_trigger",
+    "plus_one_counter",
+    "treasure",
+    "token_creation"
+   ]
   },
   {
    "name": "Gene Pollinator",
@@ -64,7 +71,7 @@
   },
   {
    "name": "Guiding Hydra",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{X}{W}",
    "mana_value": 1,
    "colors": [
@@ -88,8 +95,13 @@
     "standard-top10-boros-momo"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "x_cost",
+    "enters_with_counters",
+    "plus_one_counter",
+    "beginning_of_combat_trigger"
+   ]
   },
   {
    "name": "Michelangelo, Weirdness to 11",
@@ -123,7 +135,7 @@
   },
   {
    "name": "Practiced Offense",
-   "engine_capability": "no_effect",
+   "engine_capability": "full",
    "mana_cost": "{2}{W}",
    "mana_value": 3,
    "colors": [
@@ -144,8 +156,12 @@
     "standard-top10-boros-momo"
    ],
    "sideboard_only": false,
-   "complexity": "pending",
-   "mechanics": []
+   "complexity": "moderate",
+   "mechanics": [
+    "plus_one_counter",
+    "keyword_grant",
+    "flashback"
+   ]
   },
   {
    "name": "The Ooze",

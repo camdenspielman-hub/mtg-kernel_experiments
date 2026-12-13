@@ -10,20 +10,44 @@ use super::standard_lands::StandardLandFields;
 #[allow(unused_imports)]
 use super::{AbilityCostRecipe, AbilityEffectRecipe, ActivatedAbilityRecipe, Special};
 
-pub(super) fn special_for(_name: &str) -> Option<Special> {
-    None
+/// Practiced Offense takes "target player" then "target creature"
+/// (Flame of Anor's two-slot filter). Guiding Hydra's spell program puts it
+/// onto the battlefield with its announced X +1/+1 counters (Walking
+/// Ballista's program).
+pub(super) fn special_for(name: &str) -> Option<Special> {
+    match name {
+        "Practiced Offense" => Some(Special::StandardProgram {
+            target_spec: "TargetSpec::StandardV1(crate::standard_cards_v1::StandardTargetV1::PlayerThenCreatureV1)",
+            program: "crate::popular_w12_v1::practiced_offense",
+        }),
+        "Guiding Hydra" => Some(Special::StandardProgram {
+            target_spec: "TargetSpec::None",
+            program: "crate::popular_w12_v1::guiding_hydra",
+        }),
+        _ => None,
+    }
 }
 
-pub(super) fn keywords_for(_name: &str) -> &'static [&'static str] {
-    &[]
+pub(super) fn keywords_for(name: &str) -> &'static [&'static str] {
+    match name {
+        "Bejeweled Warg" => &["Keywords::TRAMPLE"],
+        _ => &[],
+    }
 }
 
 pub(super) fn activated_ability_recipes_for(_name: &str) -> &'static [ActivatedAbilityRecipe] {
     &[]
 }
 
-pub(super) fn trigger_recipe_for(_name: &str) -> &'static str {
-    ""
+/// Identity tokens for the card-db hash. The triggers themselves are
+/// `popular_w12_v1::triggers_for`.
+pub(super) fn trigger_recipe_for(name: &str) -> &'static str {
+    match name {
+        "Bejeweled Warg" => "trample;combat_damage_to_player:choose_one:plus_one_counter_target_controlled_wolf|create_treasure_token",
+        "Guiding Hydra" => "enters_with_x_counters;beginning_of_your_combat:may_remove_plus_one_counter_from_source_if_you_do_plus_one_counter_each_other_controlled_creature",
+        "Practiced Offense" => "spell:plus_one_counter_each_creature_target_player_controls;target_creature_gains_choice_double_strike_or_lifelink_eot;flashback:1W",
+        _ => "",
+    }
 }
 
 pub(super) fn alt_cost_for(_name: &str) -> &'static str {
@@ -54,8 +78,11 @@ pub(super) fn kicker_cost_for(_name: &str) -> Option<&'static str> {
     None
 }
 
-pub(super) fn flashback_cost_for(_name: &str) -> Option<&'static str> {
-    None
+pub(super) fn flashback_cost_for(name: &str) -> Option<&'static str> {
+    match name {
+        "Practiced Offense" => Some("{1}{W}"),
+        _ => None,
+    }
 }
 
 pub(super) fn saga_for(_name: &str) -> &'static str {

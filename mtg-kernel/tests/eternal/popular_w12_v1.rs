@@ -2,7 +2,12 @@
 //! Selesnya Aggro counters, Gene Pollinator and The Ooze.
 #![cfg(feature = "popular-202612-fixtures")]
 
-use mtg_kernel::card_def::card_id_by_name;
+use mtg_kernel::card_def::{card_id_by_name, CardCapability, Keywords, Subtype, CARD_DEFS};
+use mtg_kernel::engine::{self, Action, Decision, OptionalCostChoice};
+use mtg_kernel::event::{self, ProposedEvent};
+use mtg_kernel::ids::{ObjectId, PlayerId};
+use mtg_kernel::mana::ManaColor;
+use mtg_kernel::state::{GameObject, GameState, ObjectStateV4, Step, Target, Zone};
 
 const CARDS: &[&str] = &[
     "Bejeweled Warg",
@@ -17,9 +22,738 @@ const CARDS: &[&str] = &[
     "Mutagen Token",
 ];
 
+const WARG: &str = "Bejeweled Warg";
+const HYDRA: &str = "Guiding Hydra";
+const OFFENSE: &str = "Practiced Offense";
+const WOLF: &str = "Wolf Token";
+const TREASURE: &str = "Treasure Token";
+const ELVES: &str = "Llanowar Elves";
+const MONGREL: &str = "Wild Mongrel";
+
+const P0: PlayerId = PlayerId::P0;
+const P1: PlayerId = PlayerId::P1;
+
 #[test]
 fn w12_cards_are_registered() {
     for name in CARDS {
         assert!(card_id_by_name(name).is_some(), "{name}");
     }
+}
+
+// ---- Harness ------------------------------------------------------------------
+
+fn id(name: &str) -> u16 {
+    card_id_by_name(name).unwrap_or_else(|| panic!("{name}"))
+}
+
+fn game(library: &[&str]) -> GameState {
+    let ids: Vec<u16> = library.iter().map(|name| id(name)).collect();
+    let mut state = GameState::new_from_libraries(
+        &ids,
+        &ids,
+        |id| CARD_DEFS[id as usize].object_name.into(),
+        0x5046_0000_0000 + 0x1201,
+    );
+    state.active_player = P0;
+    state.priority_player = P0;
+    state.step = Step::Main1;
+    state
+}
+
+fn plains() -> GameState {
+    game(&["Plains"; 20])
+}
+
+fn put(state: &mut GameState, player: PlayerId, name: &str, zone: Zone) -> ObjectId {
+    let card_def = id(name);
+    let object = state.objects.push(GameObject {
+        card_def,
+        name: CARD_DEFS[card_def as usize].object_name.into(),
+        owner: player,
+        controller: player,
+        zone,
+        tapped: false,
+        summoning_sick: false,
+        damage: 0,
+        counters: Default::default(),
+        attachments: Vec::new(),
+        v4: ObjectStateV4::from_card_def(card_def),
+        spell_copy_origin: None,
+        plotted_turn: None,
+        zone_change_count: 0,
+    });
+    let seat = &mut state.players[player.index()];
+    match zone {
+        Zone::Hand => seat.hand.push(object),
+        Zone::Battlefield => seat.battlefield.push(object),
+        Zone::Graveyard => seat.graveyard.push(object),
+        Zone::Exile => state.exile.push(object),
+        Zone::Library => seat.library.insert(0, object),
+        _ => panic!("helper zone"),
+    }
+    object
+}
+
+fn pool(state: &mut GameState, player: PlayerId, colored: &[ManaColor], colorless: u8) {
+    let pool = &mut state.players[player.index()].mana_pool;
+    for color in colored {
+        pool[color.pool_index()] += 1;
+    }
+    pool[ManaColor::C.pool_index()] += colorless;
+}
+
+fn zone(state: &GameState, object: ObjectId) -> Zone {
+    state.objects.get(object).zone
+}
+
+fn move_to(state: &mut GameState, object: ObjectId, to: Zone) {
+    event::propose_and_commit(state, ProposedEvent::zone_change(object, to));
+    assert_eq!(zone(state, object), to);
+}
+
+fn counters(state: &GameState, object: ObjectId) -> i32 {
+    state.objects.get(object).counters.plus1_plus1
+}
+
+fn power_toughness(state: &GameState, object: ObjectId) -> (i32, i32) {
+    (
+        engine::effective_power(state, object),
+        engine::effective_toughness(state, object),
+    )
+}
+
+fn keyword(state: &GameState, object: ObjectId, keyword: Keywords) -> bool {
+    engine::has_effective_keyword(state, object, keyword)
+}
+
+fn life(state: &GameState, player: PlayerId) -> i32 {
+    state.players[player.index()].life
+}
+
+/// Battlefield permanents `player` controls with this definition name.
+fn named(state: &GameState, player: PlayerId, name: &str) -> Vec<ObjectId> {
+    let card_def = id(name);
+    [P0, P1]
+        .into_iter()
+        .flat_map(|seat| state.players[seat.index()].battlefield.iter().copied())
+        .filter(|&object| {
+            let live = state.objects.get(object);
+            live.zone == Zone::Battlefield && live.controller == player && live.card_def == card_def
+        })
+        .collect()
+}
+
+fn next(state: &mut GameState) -> Decision {
+    let decision = engine::advance_until_decision(state);
+    assert!(
+        !matches!(decision, Decision::Halted { .. }),
+        "{decision:?}\nstack: {:#?}\npending triggers: {:#?}",
+        state.stack,
+        state.engine.pending_triggers
+    );
+    decision
+}
+
+fn act(state: &mut GameState, action: Action) {
+    // The answer replies to the decision the driver issues for this world.
+    let _ = engine::advance_until_decision(state);
+    engine::step(state, action.clone()).unwrap_or_else(|error| panic!("{action:?}: {error}"));
+}
+
+/// Passes priority and orders triggers until the stack and pending triggers
+/// are empty, returning the first other decision if one interrupts.
+fn settle(state: &mut GameState) -> Option<Decision> {
+    for _ in 0..200 {
+        match next(state) {
+            Decision::OrderTriggers { pending, .. } => {
+                act(state, Action::OrderTriggers((0..pending.len()).collect()))
+            }
+            Decision::CastSpellOrPass { .. }
+                if state.stack.is_empty() && state.engine.pending_triggers.is_empty() =>
+            {
+                return None
+            }
+            Decision::CastSpellOrPass { .. } => act(state, Action::Pass),
+            other => return Some(other),
+        }
+    }
+    panic!("did not settle");
+}
+
+fn settled(state: &mut GameState) {
+    if let Some(other) = settle(state) {
+        panic!("unexpected choice: {other:?}");
+    }
+}
+
+fn priority(state: &mut GameState) -> (Vec<ObjectId>, Vec<(ObjectId, u8)>) {
+    match next(state) {
+        Decision::CastSpellOrPass {
+            castable_spells,
+            activatable_abilities,
+            ..
+        } => (castable_spells, activatable_abilities),
+        other => panic!("expected priority, got {other:?}"),
+    }
+}
+
+fn castable(state: &mut GameState, spell: ObjectId) -> bool {
+    priority(state).0.contains(&spell)
+}
+
+fn cast(state: &mut GameState, spell: ObjectId) {
+    assert!(castable(state, spell), "{spell:?} castable");
+    act(state, Action::CastSpell(spell));
+}
+
+fn choose_target(state: &mut GameState, target: Target) {
+    let Decision::ChooseTargets { legal_targets, .. } = next(state) else {
+        panic!("target decision")
+    };
+    assert!(
+        legal_targets.contains(&target),
+        "{target:?} in {legal_targets:?}"
+    );
+    act(state, Action::ChooseTarget(target));
+}
+
+/// Trample: assign as little as possible to creatures, the rest to the
+/// player.
+fn trample_answer(recipient: Target) -> Action {
+    Action::ChooseCombatDamageRange {
+        upper_half: matches!(recipient, Target::Player(_)),
+    }
+}
+
+fn first_answer(decision: Decision) -> Action {
+    match decision {
+        Decision::ChooseTargets { legal_targets, .. } => Action::ChooseTarget(legal_targets[0]),
+        Decision::ChooseEffectTargets {
+            can_finish: true, ..
+        } => Action::FinishEffectSelection,
+        Decision::ChooseEffectTargets { legal_targets, .. } => {
+            Action::ChooseEffectTarget(legal_targets[0])
+        }
+        Decision::ChooseEffectOption { .. } => Action::ChooseEffectOption(0),
+        Decision::ChooseEffectBoolean { .. } => Action::ChooseEffectBoolean(false),
+        Decision::ChooseCostTargets { candidates, .. } => Action::ChooseCostTarget(candidates[0]),
+        Decision::ChooseSpellMode { legal_modes, .. } => Action::ChooseSpellMode(legal_modes[0]),
+        Decision::ChooseTriggerMode { legal_modes, .. } => {
+            Action::ChooseTriggerMode(legal_modes[0])
+        }
+        Decision::ChooseOptionalCost { .. } => {
+            Action::ChooseOptionalCost(OptionalCostChoice::Decline)
+        }
+        Decision::Discard { count, choices, .. } => {
+            Action::Discard(choices.into_iter().take(count as usize).collect())
+        }
+        other => panic!("unexpected choice: {other:?}"),
+    }
+}
+
+/// Plays on, answering with `answer` first and defaults otherwise, until
+/// `stop` holds for the world after a decision is issued.
+fn run_until(
+    state: &mut GameState,
+    stop: impl Fn(&GameState) -> bool,
+    mut answer: impl FnMut(&GameState, &Decision) -> Option<Action>,
+) {
+    for _ in 0..2000 {
+        let decision = next(state);
+        if stop(state) {
+            return;
+        }
+        if let Some(action) = answer(state, &decision) {
+            act(state, action);
+            continue;
+        }
+        let action = match decision {
+            Decision::CastSpellOrPass { .. } => Action::Pass,
+            Decision::DeclareAttackers { .. } => Action::DeclareAttackers(Vec::new()),
+            Decision::DeclareBlockers { .. } => Action::DeclareBlockers(Vec::new()),
+            Decision::OrderTriggers { pending, .. } => {
+                Action::OrderTriggers((0..pending.len()).collect())
+            }
+            Decision::ChooseCombatDamageRange { recipient, .. } => trample_answer(recipient),
+            Decision::ChooseAttackTarget {
+                player, candidates, ..
+            } => Action::ChooseAttackTarget(
+                if candidates.contains(&Target::Player(player.opponent())) {
+                    Target::Player(player.opponent())
+                } else {
+                    candidates[0]
+                },
+            ),
+            other => first_answer(other),
+        };
+        act(state, action);
+    }
+    panic!("did not reach target state");
+}
+
+fn pass_until(state: &mut GameState, stop: impl Fn(&GameState) -> bool) {
+    run_until(state, stop, |_, _| None);
+}
+
+#[test]
+fn w12_batch_one_definitions_are_full() {
+    for name in [WARG, HYDRA, OFFENSE] {
+        assert_eq!(
+            CARD_DEFS[id(name) as usize].capability,
+            CardCapability::Full,
+            "{name}"
+        );
+    }
+    let warg = &CARD_DEFS[id(WARG) as usize];
+    assert!(warg.keywords.has(Keywords::TRAMPLE));
+    assert!(warg.subtypes.contains(&Subtype::Wolf));
+    assert_eq!((warg.power, warg.toughness), (Some(3), Some(2)));
+    let hydra = &CARD_DEFS[id(HYDRA) as usize];
+    assert_eq!(hydra.cost.x_count, 1);
+    assert_eq!((hydra.power, hydra.toughness), (Some(1), Some(0)));
+    assert!(CARD_DEFS[id(OFFENSE) as usize].flashback.is_some());
+}
+
+// ---- Bejeweled Warg -------------------------------------------------------------
+
+/// Attacks with `attackers`, the defender blocking with `blocks`, and plays
+/// on to Bejeweled Warg's mode choice. Returns its legal modes.
+fn attack_to_warg_mode(
+    state: &mut GameState,
+    attackers: Vec<ObjectId>,
+    blocks: Vec<(ObjectId, ObjectId)>,
+) -> Vec<u8> {
+    pass_until(state, |s| s.step == Step::DeclareAttackers);
+    act(state, Action::DeclareAttackers(attackers));
+    let mut blocks = Some(blocks);
+    for _ in 0..200 {
+        match next(state) {
+            Decision::ChooseTriggerMode {
+                player,
+                mode_count,
+                legal_modes,
+                ..
+            } => {
+                assert_eq!((player, mode_count), (P0, 2));
+                return legal_modes;
+            }
+            Decision::DeclareBlockers { .. } => act(
+                state,
+                Action::DeclareBlockers(blocks.take().unwrap_or_default()),
+            ),
+            Decision::ChooseCombatDamageRange { recipient, .. } => {
+                act(state, trample_answer(recipient))
+            }
+            Decision::OrderTriggers { pending, .. } => {
+                act(state, Action::OrderTriggers((0..pending.len()).collect()))
+            }
+            Decision::CastSpellOrPass { .. } => {
+                assert_ne!(state.step, Step::Main2, "combat ended without the trigger");
+                act(state, Action::Pass)
+            }
+            other => panic!("unexpected decision {other:?}"),
+        }
+    }
+    panic!("no Bejeweled Warg trigger");
+}
+
+#[test]
+fn bejeweled_warg_puts_a_counter_on_target_wolf_you_control() {
+    let mut state = plains();
+    let warg = put(&mut state, P0, WARG, Zone::Battlefield);
+    let wolf = put(&mut state, P0, WOLF, Zone::Battlefield);
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let their_wolf = put(&mut state, P1, WOLF, Zone::Battlefield);
+    state.objects.get_mut(their_wolf).tapped = true;
+    let modes = attack_to_warg_mode(&mut state, vec![warg], Vec::new());
+    assert_eq!(modes, vec![0, 1]);
+    assert_eq!(life(&state, P1), 17);
+    act(&mut state, Action::ChooseTriggerMode(0));
+    // "Target Wolf you control": the Warg itself or the Wolf token, never a
+    // non-Wolf creature or an opponent's Wolf.
+    match next(&mut state) {
+        Decision::ChooseTargets { legal_targets, .. } => {
+            assert!(legal_targets.contains(&Target::Object(warg)));
+            assert!(legal_targets.contains(&Target::Object(wolf)));
+            assert!(!legal_targets.contains(&Target::Object(elves)));
+            assert!(!legal_targets.contains(&Target::Object(their_wolf)));
+        }
+        other => panic!("expected the Wolf target, got {other:?}"),
+    }
+    act(&mut state, Action::ChooseTarget(Target::Object(wolf)));
+    settled(&mut state);
+    assert_eq!(counters(&state, wolf), 1);
+    assert_eq!(power_toughness(&state, wolf), (3, 3));
+    assert_eq!(counters(&state, warg), 0);
+    assert_eq!(counters(&state, their_wolf), 0);
+    assert!(named(&state, P0, TREASURE).is_empty());
+}
+
+#[test]
+fn bejeweled_warg_can_create_a_treasure_instead() {
+    let mut state = plains();
+    let warg = put(&mut state, P0, WARG, Zone::Battlefield);
+    let modes = attack_to_warg_mode(&mut state, vec![warg], Vec::new());
+    assert_eq!(modes, vec![0, 1]);
+    act(&mut state, Action::ChooseTriggerMode(1));
+    settled(&mut state);
+    assert_eq!(named(&state, P0, TREASURE).len(), 1);
+    assert!(named(&state, P1, TREASURE).is_empty());
+    assert_eq!(counters(&state, warg), 0);
+    assert_eq!(life(&state, P1), 17);
+}
+
+#[test]
+fn bejeweled_warg_tramples_over_a_blocker_and_triggers_after_dying() {
+    let mut state = plains();
+    let warg = put(&mut state, P0, WARG, Zone::Battlefield);
+    let mongrel = put(&mut state, P1, MONGREL, Zone::Battlefield);
+    // Lethal to the 2/2 blocker, one tramples over; the blocker's two
+    // damage kills the Warg before its trigger is put on the stack, so no
+    // Wolf is left to target and only the Treasure mode is legal.
+    let modes = attack_to_warg_mode(&mut state, vec![warg], vec![(mongrel, warg)]);
+    assert_eq!(life(&state, P1), 19, "one damage trampled over");
+    assert_eq!(zone(&state, warg), Zone::Graveyard);
+    assert_eq!(zone(&state, mongrel), Zone::Graveyard);
+    assert_eq!(modes, vec![1]);
+    act(&mut state, Action::ChooseTriggerMode(1));
+    settled(&mut state);
+    assert_eq!(named(&state, P0, TREASURE).len(), 1);
+}
+
+#[test]
+fn bejeweled_warg_blocked_without_excess_damage_does_not_trigger() {
+    let mut state = plains();
+    let warg = put(&mut state, P0, WARG, Zone::Battlefield);
+    let angler = put(&mut state, P1, "Gurmag Angler", Zone::Battlefield);
+    pass_until(&mut state, |s| s.step == Step::DeclareAttackers);
+    act(&mut state, Action::DeclareAttackers(vec![warg]));
+    run_until(
+        &mut state,
+        |s| s.step == Step::Main2,
+        |_, decision| match decision {
+            Decision::DeclareBlockers { .. } => Some(Action::DeclareBlockers(vec![(angler, warg)])),
+            Decision::ChooseTriggerMode { .. } => panic!("no damage to a player"),
+            _ => None,
+        },
+    );
+    assert_eq!(life(&state, P1), 20);
+    assert!(named(&state, P0, TREASURE).is_empty());
+}
+
+#[test]
+fn bejeweled_warg_counter_does_nothing_when_its_target_wolf_leaves() {
+    let mut state = plains();
+    let warg = put(&mut state, P0, WARG, Zone::Battlefield);
+    let other = put(&mut state, P0, WARG, Zone::Battlefield);
+    attack_to_warg_mode(&mut state, vec![warg], Vec::new());
+    act(&mut state, Action::ChooseTriggerMode(0));
+    choose_target(&mut state, Target::Object(other));
+    priority(&mut state);
+    assert_eq!(state.stack.len(), 1);
+    // Leaves and returns: a new object the trigger no longer targets.
+    move_to(&mut state, other, Zone::Graveyard);
+    move_to(&mut state, other, Zone::Battlefield);
+    settled(&mut state);
+    assert!(state.stack.is_empty());
+    assert_eq!(counters(&state, other), 0);
+    assert_eq!(counters(&state, warg), 0);
+    assert!(named(&state, P0, TREASURE).is_empty());
+}
+
+// ---- Guiding Hydra --------------------------------------------------------------
+
+/// Casts Guiding Hydra from P0's hand with X = `x`, then lets it resolve.
+fn cast_hydra(state: &mut GameState, x: u16) -> ObjectId {
+    let hydra = put(state, P0, HYDRA, Zone::Hand);
+    cast(state, hydra);
+    while let Some(decision) = settle(state) {
+        match decision {
+            Decision::ChooseEffectOption { .. } => act(state, Action::ChooseEffectOption(x)),
+            other => panic!("expected X, got {other:?}"),
+        }
+    }
+    hydra
+}
+
+#[test]
+fn guiding_hydra_enters_with_x_counters() {
+    let mut state = plains();
+    pool(&mut state, P0, &[ManaColor::W], 3);
+    let hydra = cast_hydra(&mut state, 3);
+    assert_eq!(zone(&state, hydra), Zone::Battlefield);
+    assert_eq!(counters(&state, hydra), 3);
+    assert_eq!(power_toughness(&state, hydra), (4, 3));
+    assert_eq!(state.players[0].mana_pool, [0; 6], "paid {{3}}{{W}}");
+}
+
+#[test]
+fn guiding_hydra_cast_with_x_zero_dies_as_a_one_zero() {
+    let mut state = plains();
+    pool(&mut state, P0, &[ManaColor::W], 0);
+    let hydra = cast_hydra(&mut state, 0);
+    assert_eq!(zone(&state, hydra), Zone::Graveyard);
+}
+
+/// Plays P0's turn on to the Hydra's beginning-of-combat choice and returns
+/// its candidates, or `None` if combat began without one.
+fn hydra_choice(state: &mut GameState) -> Option<Vec<Target>> {
+    for _ in 0..200 {
+        match next(state) {
+            Decision::ChooseEffectTargets {
+                player,
+                legal_targets,
+                can_finish,
+                ..
+            } => {
+                assert_eq!(player, P0);
+                assert!(can_finish, "the removal is optional");
+                return Some(legal_targets);
+            }
+            Decision::DeclareAttackers { .. } => return None,
+            Decision::OrderTriggers { pending, .. } => {
+                act(state, Action::OrderTriggers((0..pending.len()).collect()))
+            }
+            Decision::CastSpellOrPass { .. } => act(state, Action::Pass),
+            other => panic!("unexpected decision {other:?}"),
+        }
+    }
+    panic!("never reached combat");
+}
+
+#[test]
+fn guiding_hydra_moves_a_counter_onto_each_other_creature_you_control() {
+    let mut state = plains();
+    let hydra = put(&mut state, P0, HYDRA, Zone::Battlefield);
+    state.objects.get_mut(hydra).counters.plus1_plus1 = 2;
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let mongrel = put(&mut state, P0, MONGREL, Zone::Battlefield);
+    let theirs = put(&mut state, P1, ELVES, Zone::Battlefield);
+    let candidates = hydra_choice(&mut state).expect("the Hydra's trigger");
+    assert_eq!(state.step, Step::BeginCombat);
+    assert_eq!(candidates, vec![Target::Object(hydra)]);
+    act(
+        &mut state,
+        Action::ChooseEffectTarget(Target::Object(hydra)),
+    );
+    settled(&mut state);
+    assert_eq!(counters(&state, hydra), 1);
+    assert_eq!(power_toughness(&state, hydra), (2, 1));
+    assert_eq!(counters(&state, elves), 1);
+    assert_eq!(counters(&state, mongrel), 1);
+    assert_eq!(counters(&state, theirs), 0, "only creatures you control");
+}
+
+#[test]
+fn guiding_hydra_may_decline_to_remove_a_counter() {
+    let mut state = plains();
+    let hydra = put(&mut state, P0, HYDRA, Zone::Battlefield);
+    state.objects.get_mut(hydra).counters.plus1_plus1 = 2;
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    hydra_choice(&mut state).expect("the Hydra's trigger");
+    act(&mut state, Action::FinishEffectSelection);
+    settled(&mut state);
+    assert_eq!(counters(&state, hydra), 2);
+    assert_eq!(counters(&state, elves), 0);
+}
+
+#[test]
+fn guiding_hydra_removing_its_last_counter_still_counts_and_it_dies() {
+    let mut state = plains();
+    let hydra = put(&mut state, P0, HYDRA, Zone::Battlefield);
+    state.objects.get_mut(hydra).counters.plus1_plus1 = 1;
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    hydra_choice(&mut state).expect("the Hydra's trigger");
+    act(
+        &mut state,
+        Action::ChooseEffectTarget(Target::Object(hydra)),
+    );
+    settled(&mut state);
+    assert_eq!(counters(&state, elves), 1);
+    assert_eq!(zone(&state, hydra), Zone::Graveyard, "a 1/0 dies");
+}
+
+#[test]
+fn guiding_hydra_offers_nothing_once_it_left_the_battlefield() {
+    let mut state = plains();
+    let hydra = put(&mut state, P0, HYDRA, Zone::Battlefield);
+    state.objects.get_mut(hydra).counters.plus1_plus1 = 2;
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    // The trigger goes on the stack at the beginning of combat.
+    pass_until(&mut state, |s| {
+        s.step == Step::BeginCombat && !s.stack.is_empty()
+    });
+    assert_eq!(state.stack.len(), 1);
+    // In response the Hydra leaves and comes back as a new object.
+    move_to(&mut state, hydra, Zone::Graveyard);
+    move_to(&mut state, hydra, Zone::Battlefield);
+    state.objects.get_mut(hydra).counters.plus1_plus1 = 2;
+    settled(&mut state);
+    assert_eq!(counters(&state, hydra), 2);
+    assert_eq!(counters(&state, elves), 0);
+}
+
+#[test]
+fn guiding_hydra_triggers_only_at_the_beginning_of_your_combat() {
+    let mut state = plains();
+    state.active_player = P1;
+    state.priority_player = P1;
+    let hydra = put(&mut state, P0, HYDRA, Zone::Battlefield);
+    state.objects.get_mut(hydra).counters.plus1_plus1 = 2;
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    run_until(
+        &mut state,
+        |s| s.step == Step::Main2,
+        |_, decision| match decision {
+            Decision::ChooseEffectTargets { .. } => panic!("not on the opponent's turn"),
+            _ => None,
+        },
+    );
+    assert_eq!(state.active_player, P1);
+    assert_eq!(counters(&state, hydra), 2);
+    assert_eq!(counters(&state, elves), 0);
+}
+
+// ---- Practiced Offense ----------------------------------------------------------
+
+/// Casts Practiced Offense (from hand or, by flashback, from the
+/// graveyard) targeting `player` then `creature`.
+fn cast_offense(state: &mut GameState, offense: ObjectId, player: PlayerId, creature: ObjectId) {
+    cast(state, offense);
+    choose_target(state, Target::Player(player));
+    choose_target(state, Target::Object(creature));
+}
+
+/// Resolves Practiced Offense, answering the keyword choice with `option`
+/// (0 is double strike, 1 lifelink).
+fn resolve_offense(state: &mut GameState, option: u16) {
+    match settle(state) {
+        Some(Decision::ChooseEffectOption {
+            player,
+            option_count,
+            ..
+        }) => assert_eq!((player, option_count), (P0, 2)),
+        other => panic!("expected the keyword choice, got {other:?}"),
+    }
+    act(state, Action::ChooseEffectOption(option));
+    settled(state);
+}
+
+#[test]
+fn practiced_offense_counters_target_players_creatures_and_grants_double_strike() {
+    let mut state = plains();
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let mongrel = put(&mut state, P0, MONGREL, Zone::Battlefield);
+    let theirs = put(&mut state, P1, ELVES, Zone::Battlefield);
+    let bogle = put(&mut state, P1, "Slippery Bogle", Zone::Battlefield);
+    let offense = put(&mut state, P0, OFFENSE, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::W], 2);
+    cast(&mut state, offense);
+    // Any player, then any creature (but not an opponent's hexproof one).
+    match next(&mut state) {
+        Decision::ChooseTargets { legal_targets, .. } => {
+            assert!(legal_targets.contains(&Target::Player(P0)));
+            assert!(legal_targets.contains(&Target::Player(P1)));
+        }
+        other => panic!("expected the player target, got {other:?}"),
+    }
+    act(&mut state, Action::ChooseTarget(Target::Player(P0)));
+    match next(&mut state) {
+        Decision::ChooseTargets { legal_targets, .. } => {
+            assert!(legal_targets.contains(&Target::Object(mongrel)));
+            assert!(legal_targets.contains(&Target::Object(theirs)));
+            assert!(!legal_targets.contains(&Target::Object(bogle)));
+        }
+        other => panic!("expected the creature target, got {other:?}"),
+    }
+    act(&mut state, Action::ChooseTarget(Target::Object(mongrel)));
+    resolve_offense(&mut state, 0);
+    assert_eq!(counters(&state, elves), 1);
+    assert_eq!(counters(&state, mongrel), 1);
+    assert_eq!(counters(&state, theirs), 0);
+    assert_eq!(counters(&state, bogle), 0);
+    assert!(keyword(&state, mongrel, Keywords::DOUBLE_STRIKE));
+    assert!(!keyword(&state, mongrel, Keywords::LIFELINK));
+    assert!(!keyword(&state, elves, Keywords::DOUBLE_STRIKE));
+    assert_eq!(zone(&state, offense), Zone::Graveyard);
+    // Until end of turn only; the counters stay.
+    pass_until(&mut state, |s| {
+        s.active_player == P1 && s.step == Step::Main1
+    });
+    assert!(!keyword(&state, mongrel, Keywords::DOUBLE_STRIKE));
+    assert_eq!(counters(&state, mongrel), 1);
+}
+
+#[test]
+fn practiced_offense_can_target_an_opponent_and_grant_lifelink() {
+    let mut state = plains();
+    let mine = put(&mut state, P0, MONGREL, Zone::Battlefield);
+    let theirs = put(&mut state, P1, ELVES, Zone::Battlefield);
+    let other = put(&mut state, P1, MONGREL, Zone::Battlefield);
+    let offense = put(&mut state, P0, OFFENSE, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::W], 2);
+    cast_offense(&mut state, offense, P1, mine);
+    resolve_offense(&mut state, 1);
+    assert_eq!(counters(&state, theirs), 1);
+    assert_eq!(counters(&state, other), 1);
+    assert_eq!(counters(&state, mine), 0);
+    assert!(keyword(&state, mine, Keywords::LIFELINK));
+    assert!(!keyword(&state, mine, Keywords::DOUBLE_STRIKE));
+}
+
+#[test]
+fn practiced_offense_still_counters_when_its_creature_target_is_gone() {
+    let mut state = plains();
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let mongrel = put(&mut state, P0, MONGREL, Zone::Battlefield);
+    let offense = put(&mut state, P0, OFFENSE, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::W], 2);
+    cast_offense(&mut state, offense, P0, mongrel);
+    priority(&mut state);
+    // The creature target leaves and returns as a new object.
+    move_to(&mut state, mongrel, Zone::Graveyard);
+    move_to(&mut state, mongrel, Zone::Battlefield);
+    // No keyword choice: the creature target is illegal.
+    settled(&mut state);
+    assert_eq!(counters(&state, elves), 1);
+    assert_eq!(counters(&state, mongrel), 1, "still a creature P0 controls");
+    assert!(!keyword(&state, mongrel, Keywords::DOUBLE_STRIKE));
+    assert!(!keyword(&state, mongrel, Keywords::LIFELINK));
+    assert_eq!(zone(&state, offense), Zone::Graveyard);
+}
+
+#[test]
+fn practiced_offense_grants_the_keyword_when_its_player_target_is_illegal() {
+    let mut state = plains();
+    let mine = put(&mut state, P0, MONGREL, Zone::Battlefield);
+    let theirs = put(&mut state, P1, ELVES, Zone::Battlefield);
+    let offense = put(&mut state, P0, OFFENSE, Zone::Hand);
+    pool(&mut state, P0, &[ManaColor::W], 2);
+    cast_offense(&mut state, offense, P1, mine);
+    priority(&mut state);
+    // The targeted opponent gains hexproof before it resolves.
+    put(&mut state, P1, "Leyline of Sanctity", Zone::Battlefield);
+    resolve_offense(&mut state, 0);
+    assert_eq!(counters(&state, theirs), 0);
+    assert_eq!(counters(&state, mine), 0);
+    assert!(keyword(&state, mine, Keywords::DOUBLE_STRIKE));
+}
+
+#[test]
+fn practiced_offense_has_flashback_one_white() {
+    let mut state = plains();
+    let elves = put(&mut state, P0, ELVES, Zone::Battlefield);
+    let offense = put(&mut state, P0, OFFENSE, Zone::Graveyard);
+    // Flashback {1}{W}: not without white mana.
+    pool(&mut state, P0, &[ManaColor::G], 1);
+    assert!(!castable(&mut state, offense));
+    state.players[0].mana_pool = [0; 6];
+    pool(&mut state, P0, &[ManaColor::W], 1);
+    cast_offense(&mut state, offense, P0, elves);
+    resolve_offense(&mut state, 1);
+    assert_eq!(counters(&state, elves), 1);
+    assert!(keyword(&state, elves, Keywords::LIFELINK));
+    assert_eq!(zone(&state, offense), Zone::Exile, "flashback exiles it");
+    assert_eq!(state.players[0].mana_pool, [0; 6]);
+    assert!(!castable(&mut state, offense));
 }
