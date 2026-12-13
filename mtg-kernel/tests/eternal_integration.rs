@@ -279,3 +279,15 @@ mod xcheck_lands_life_v1;
 mod xcheck_landfall_counters_v1;
 #[path = "eternal/xcheck_misc_v1.rs"]
 mod xcheck_misc_v1;
+#[path = "eternal/xcheck_autopay_v1.rs"]
+mod xcheck_autopay_v1;
+#[path = "eternal/xcheck_combat_v1.rs"]
+mod xcheck_combat_v1;
+#[path = "eternal/xcheck_hardening_v1.rs"]
+mod xcheck_hardening_v1;
+#[path = "eternal/xcheck_kaito_v1.rs"]
+mod xcheck_kaito_v1;
+#[path = "eternal/xcheck_q_copies_v1.rs"]
+mod xcheck_q_copies_v1;
+#[path = "eternal/xcheck_removal_zones_v1.rs"]
+mod xcheck_removal_zones_v1;

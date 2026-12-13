@@ -822,3 +822,791 @@ All 141 cards were reviewed, and every ruling was checked (374/374).
 - TG-01..TG-52: source IDs are listed inline in §2.6.
 
 The working card list with ruling counts and deck membership is at `/tmp/claude-0/s/870455235579/scratchpad/cards.txt`.
+
+---
+
+# Round 2
+
+## Lead rulings, round 2 (2026-12-13)
+
+1. **Q2 is settled.** The printed card (TRK 165, image checked on Scryfall) and the Oracle text both say "You may cast the copy." Neither says "without paying its mana cost". The copy is a paid cast, made during resolution under CR 608.2g. Q's rulings 2 and 3 describe a free cast and do not apply to this card. The engine stays as it is, and the tests that pin the paid cast stay.
+2. **Q3 stays open; it is a judge question.** X14's fix applies only when the planeswalker was still on the battlefield when ninjutsu was activated, using a capture-time marker. For Q3 the engine keeps its current behaviour, and no test asserts either answer.
+3. **X13 goes to lane A now.** The lane edits only `mana.rs` `plan_activation_mana_v1`. The other `mana.rs` functions belong to lane T. The hunks are disjoint, so I accept the parallel edit.
+4. **X14 and X15 go to lane C now.** I accept that its `advance_step` hunk is disjoint from the other `engine.rs` hunks. X15's fix keeps the current skip when Foundations combat is off.
+5. **D8 and D9 go to lane H now.** D8 covers all three sites. Its two `effect.rs` hunks are disjoint from R1's.
+6. **Three test lanes start now:**
+   - X7: TG-53 and TG-56.
+   - X8: TG-54, TG-55 and TG-57, plus ignored tests for X16 and X17.
+   - X9: TG-58, TG-59, TG-60 and TG-61.
+   Every round-2 lane builds at low priority, so the round-1 fix lanes go first.
+7. **X06 (lane P): I accept the critic's grafted design and plan (R2.6) with these answers to its open questions.**
+   1. A new `Decision::ChooseManaPaymentV1` variant.
+   2. The pruned exact reachability search.
+   3. One composite preset for the December decks, "standard-december-rules-v1": the noncast payment window plus `loss_ends_game`. Under CR 104.2a, in a two-player game the game ends as soon as a player loses, so a player who has lost must never get a decision. Training adopts the preset when its design gate reopens. Training is on hold, and the gate reopens anyway for the encoder changes.
+   4. Add a runtime-rules option to the `LimitedJsonlServerV1` reset request, so that the soak and the website play under the same rules as training.
+   5. Accept that `uniform_legal_v1` behaves differently at tax and ward decisions.
+   6. Mana that was floated before the window pays generic costs in the engine's fixed order. This is a model limit, recorded as D11: the engine, not the player, chooses which floated mana pays a generic cost.
+   7. Show the tax amount ({2} or {4} for We Say Thee Nay!) to the policy. It is public information, so it goes in the next encoder round. This follows the standard the user set for Q's grant.
+   8. Refuse in `set_runtime_rules_v1`; no activation cap.
+   9. Not applicable now.
+   10. Defer the cast-payment window (CR 601.2g-h). Record it as D12: with Sackville, a drain caused by a Treasure spent on a cast resolves below that spell instead of above it. Soak counts it.
+   11. X16 is not deferred indefinitely. It becomes lane P2 after P merges, reusing P's machinery for casts made during resolution.
+   Lane P starts after T, R1, encfill and encode merge.
+8. **X17, D7 and D10 go to lane G after T and P merge.**
+9. **Soak counters.** The counters from residual risk 9 and R2.8 go into the soak harness when the current soak run ends.
+
+# Round 2 addendum (2026-12-13): residual risks 2 and 3, and the X06 design gate
+
+Round 2 was read-only, like round 1. Six finder/verifier pairs covered these areas:
+- **R2-F1:** Q's grant against the field, Kaito's ninjutsu identity, and Three Steps Ahead × Superior Spider-Man.
+- **R2-F2:** cast permissions and cast methods (Thor, Tablet, Cori, Flashback, harmonize, impending, warp, prepare, Q, Uldaros, Icetill), and how cast copies are counted under CR 707.12.
+- **R2-F3:** sweeps for the systemic patterns in residual risk 3 (token identity, ObjectId-only bindings, counter writes, name-keyed code, current-type reads).
+- **R2-F4:** removal and targeting against special characteristics (hexproof, ward, uncounterable, indestructible, Torch's exile-instead, earthbend, linked exile, Spell Snare MV, prepared).
+- **R2-F5:** Foundations combat from end to end.
+- **R2-F6:** the payment model (residual risk 4).
+
+A critic also reviewed the two X06 designs (R2.6).
+
+Code references are to `/home/user/mtg-kernel_experiments/mtg-kernel` at c11d202. The integration HEAD a34e68a differs only in `src/popular_w16_v1.rs`, `src/eternal_cube_c7c_v1.rs`, `src/spell_costs_v1.rs` and `tests/eternal/popular_w16_v1.rs`. Every other file cited has the same line numbers at both commits. Nothing was built or run. Round-1 IDs (X01-X12, D1-D6, TG-01..52, Q1) are referred to, not repeated.
+
+## R2.0 Summary
+
+- **5 new engine bugs, X13-X17.** All are low or low-medium. None halts the engine, and none is in the Deceit/Spider-Man name-keyed class.
+- **4 latent deviations, D7-D10.** None can be reached with the 141 mainboard cards, which puts them in the same class as D1 and D5. D6's wording is also refined.
+- **9 new test gaps,** TG-53 to TG-61.
+- **2 new open questions:** Q2 (is Q's copy cast free?) and Q3 (ninjutsu when the attacked planeswalker left before the activation).
+- **Nothing was refuted.** R2-F5-03 is a duplicate of D6, and four items were merged across finders (Appendix R2-A).
+- **Residual risks 2 and 3 are closed** for every path these decks reach (R2.7).
+- **Training gate:** keep training on hold until X01-X05 land, as round 1 said. Add two items to that gate:
+  - Settle Q2. If the rulings are right, Q (jund) is an order of magnitude stronger than the engine plays it.
+  - Fix X13. It is an auto-pay trap on a main line of three Dimir decks, the same kind of trap as X04.
+  - X14-X17 and D7-D10 do not block training.
+
+### Ranked findings (severity × frequency in games between these decks)
+
+| Rank | ID | Kind | Sev | Frequency | Cards / matchups | Verification | Lane |
+|---|---|---|---|---|---|---|---|
+| 1 | X13 | payment trap (the outcome is legal) | low-med | common | Restless Reef (dm 2, dc 1, dr 4), Soulstone Sanctuary (dm 2), Great Hall (4c 4, dc 1) and Restless Anchorage (ac 1), animated with auto-pay | CONFIRMED: traced by the verifier; engine.rs:13809-13815, mana.rs:2216-2244 and the Reef recipe re-read during synthesis | T (scope addition) or A |
+| 2 | X14 | bug | low | rare | Kaito (dm 4) ninjutsu returning an attacker of The Theorist (ac 4, dc 4, dr 2), a Jace token or an opposing Kaito, when that planeswalker leaves before the ninjutsu resolves | CONFIRMED by two finders and two verifiers (R2-F1-02, R2-F5-02) | C |
+| 3 | X15 | deviation (step sequence) | low | occasional | Any attacker, when every declared attacker is killed by an instant in the declare-attackers step | CONFIRMED (R2-F5-01) | C |
+| 4 | X16 | bug (X06 class) | low | rare | A Q (jund 1) copy whose cost needs a Treasure, Gene Pollinator, Starting Town's colored mana or a Verge's second color | CONFIRMED at the offer gate (re-read during synthesis); the staged payment itself is PLAUSIBLE (not stepped through) | P (scope decision) |
+| 5 | X17 | deviation | low | very rare | Tablet of Discovery's permission (4c 4) plus the card Flashback (4c 2) on the same instant or sorcery in the graveyard | CONFIRMED (R2-F2-03) | G |
+| — | D7-D10 | latent | low | zero in these decks | see R2.2 | 3 CONFIRMED, D10 PLAUSIBLE | H, G |
+| — | Q2, Q3 | open questions | — | — | see R2.3 | — | lead |
+
+Test-gap tiers:
+- **P1:** TG-53 (Kaito's ninjutsu, a common line) and TG-60 (guards Lane W's rewrite).
+- **P2:** TG-54, TG-56, TG-59.
+- **P3:** TG-55, TG-57, TG-58, TG-61.
+
+## R2.1 New bugs
+
+### X13. The auto-payer taps a manland to pay for its own animation.
+
+**Source:** R2-F6, item M1 that its verifier found.
+
+**Cards:**
+- Restless Reef {2}{U}{B} (dm 2, dc 1, dr 4).
+- Soulstone Sanctuary {4} (dm 2). Its vigilance doesn't help once it is tapped.
+- Great Hall of the Biblioplex {5} (4c 4, dc 1).
+- Restless Anchorage {1}{W}{U} (ac 1).
+
+**Expected:**
+- CR 601.2g-h and 602.2b: the player chooses which mana abilities to activate. Tapping Restless Reef for mana to pay its own animation is legal, so the engine breaks no rule.
+- No real player does it, though. A tapped creature can't be declared as an attacker (CR 508.1a) or a blocker (509.1a), so the animation is wasted.
+- Today a player can get any other payment only by floating mana first. Auto-pay is the obvious action, and it is a trap, as X04 is.
+
+**Engine:**
+- `validate_cost_component_choices_v1` reserves the source only for `CostComponent::Tap` (engine.rs:13809-13815). It feeds `try_pay_cost_components_spending_mana` (engine.rs:13860-13906). The castability check does the same (engine.rs:12955-12965).
+- `plan_activation_mana_v1` (mana.rs:2216-2244) calls `can_pay_excluding_sources(.., excluded=[])` for a non-creature source with no restricted pool. That reaches `plan_excluding_sources_v1` (mana.rs:1696-1705), whose `gather_sources` walks the battlefield in entry order (mana.rs:1490).
+- The pip loop takes the first source that can make the color (mana.rs:2002-2040). The generic loop taps in index order (mana.rs:2171-2181). The Restless lands enter tapped and are usually played early, so they usually come first.
+- The Reef recipe is `ManaCost("{2}{U}{B}")` plus `AnimateSource`, with no {T} (`/home/user/mtg-kernel_experiments/build_support/standard_lands_v1.rs:415-423`).
+- The only animation test floats its mana first (`tests/eternal/popular_w05_v1.rs:523-531`).
+
+**Tests** (`tests/eternal/xcheck_autopay_v1.rs`):
+1. P0 is dimir-reanimator, in main phase 1 with an empty pool. P0's battlefield, in this entry order: Restless Reef (entered on an earlier turn), Island, Swamp, Watery Grave and Undercity Sewers, all untapped. Activate the Reef's animation without floating mana and let it resolve. Assert the Reef is untapped, is a 4/4 deathtouch Shark, and is among the declare-attackers candidates. Today it is tapped.
+2. Variants:
+   - Soulstone Sanctuary first in order, plus 4 lands; activate {4}.
+   - Great Hall first in order, plus 5 lands; activate {5}, then repeat with an instant-speed animation to block on the opponent's turn.
+3. Fallback: with exactly four lands, the Reef among them, the activation is still offered and taps the Reef, because no other payment exists.
+4. Control: float U, B, C, C from the other four lands first. The Reef stays untapped; this already works today.
+
+**Likely fix:** when the activated ability's source is itself a mana source, plan the payment with the source excluded first. Fall back to the plan that includes it only when no other plan exists. Put this in `plan_activation_mana_v1` (mana.rs only), so the castability check and the payment agree.
+
+**XMage:** a human picks the mana. XMage's AI payer was not compared.
+
+**Lane:** T owns mana.rs, so give X13 to T as a one-function scope addition. If T can't take it, a short follow-up lane A starts after T merges and lands before P branches.
+
+### X14. Ninjutsu puts its creature into combat attacking a planeswalker that has left the battlefield.
+
+**Sources:** R2-F1-02 and R2-F5-02 (two finders, two verifiers).
+
+**Cards:**
+- Kaito, Bane of Nightmares (dm 4).
+- Planeswalkers dimir-midrange can attack:
+  - The Theorist (ac 4, dc 4, dr 2).
+  - Jace planeswalker tokens created by empower (Countersculpt, Jace's Machinations, Theorist's Sanctum; ac, dc).
+  - An opposing Kaito in the dm mirror.
+- Ways the planeswalker leaves: Bitter Triumph (dm 2), or the opponent's own sacrifice or bounce.
+
+**Expected:**
+- CR 702.49c: "The creature put onto the battlefield with the ninjutsu ability enters attacking the same player, planeswalker, or battle as the creature that was returned to its owner's hand."
+- CR 508.4a: "The same is true if a creature would be put onto the battlefield attacking a planeswalker or battle and that permanent is no longer on the battlefield, is no longer a planeswalker or battle, is a planeswalker that is no longer controlled by a defending player..." Such a creature "is put onto the battlefield but is never considered an attacking creature."
+- So when the planeswalker leaves between the activation and the resolution, Kaito enters tapped and not attacking. He is not an "unblocked attacker" for a second ninjutsu, and he deals no combat damage.
+
+**Engine:**
+- `try_put_ninjutsu_source_onto_battlefield_attacking` commits the zone change, taps Kaito and runs `combat.attackers.push(source)` with no condition (engine.rs:36981-37038; the push is at 37036).
+- `EffectOp::PutSourceOntoBattlefieldTappedAndAttacking` (effect.rs:25144-25159) then calls `attack_target_v1::inherit_ninjutsu_target` (attack_target_v1.rs:224-238). It passes the link captured at activation (engine.rs:43990-43996), recorded at 44163-44168 through `standard_cards_v1::record_ninjutsu_target` and read at standard_cards_v1.rs:6932. Nothing checks that the link is still live.
+- Nothing prunes `planeswalker_attacks` when a planeswalker leaves. Its only writers are attack_target_v1.rs:160, 216 and 235.
+- Damage is already right: `damage_recipient` (attack_target_v1.rs:192-209) returns None for the departed incarnation (CR 506.4c).
+- `unblocked_attacker_return_candidates` (engine.rs:12216-12245) filters `combat.attackers` only by blocked status, so it offers the not-really-attacking Kaito as the cost of a second ninjutsu.
+- No test covers it. The only test of ninjutsu against a planeswalker (`src/engine/t17_r12_source_tests.rs:632`) uses a live Karn.
+
+**Tests** (`tests/eternal/xcheck_combat_v1.rs`):
+- Setup: P0 is dimir-midrange and P1 is dimir-control. P1 controls The Theorist. P0 attacks The Theorist with Spyglass Siren and attacks P1 with Dream Beavers. P1 declares no blocks.
+- In the declare-blockers step, P0 activates Kaito #1's ninjutsu, returning Siren. Priority returns to P0 (engine.rs:44153-44154).
+- Holding priority, P0 casts Bitter Triumph on The Theorist and pays 3 life (not the discard, so the second Kaito stays in hand). Triumph resolves, then the ninjutsu resolves.
+- Give P0 at least 8 mana (Triumph {1}{B} plus two ninjutsu at {1}{U}{B}), or force the pool.
+- Assert:
+  - Kaito #1 is on the battlefield and tapped.
+  - Kaito #1 is not in `combat.attackers` and has no planeswalker link.
+  - The only ninjutsu candidate for Kaito #2 is Dream Beavers.
+  - Kaito #1 deals no combat damage.
+- Regression: a live Theorist still loses 3 loyalty to a ninjutsu Kaito (TG-53(a)).
+- Do not assert the Q3 variant (the planeswalker left before the activation) until it is ruled.
+
+**Likely fix** (it needs no edit to engine.rs or effect.rs):
+- In `attack_target_v1::inherit_ninjutsu_target`, check before linking that the target incarnation:
+  - is on the battlefield with the same zone-change count;
+  - is still a planeswalker;
+  - is still controlled by the defending player.
+- If any check fails, remove the attacker from `combat.attackers` and `blocked_by` and return. Kaito stays on the battlefield tapped; CR 508.4a takes away only the attacking status. effect.rs calls `inherit` only after the push, so the state at the end of the resolution is right.
+- The fix depends on Q3:
+  - If Q3 is ruled "Kaito attacks nothing", the check must spare links that were already dead at activation. Add a capture-time marker in `standard_cards_v1::record_ninjutsu_target` with `#[serde(default)]`, so existing snapshots don't change.
+  - If Q3 is ruled "not attacking", the one check covers both cases.
+- Every ninjutsu card uses this path. Kaito is the only one in these decks.
+
+**XMage:** XMage has the same bug.
+- `NinjutsuAbility` records `getDefenderId(returned)`.
+- `Combat.defenders` is never pruned when a planeswalker dies; Combat.java writes it only at lines 90, 193, 1484, 1546 and 1550.
+- `addAttackerToCombat` (Combat.java:1576-1605) then builds a combat group against the stale UUID.
+- XMage gets phase-out and control change right, because there it clears the defender.
+
+**Frequency:** rare. dm must attack a planeswalker, ninjutsu off that attacker, and the planeswalker must leave before the ninjutsu resolves. The wrong state affects play only through a second ninjutsu in the same step, combat-state invariants and the encoder.
+
+### X15. The engine skips the declare-blockers and combat-damage steps once every declared attacker has left.
+
+**Source:** R2-F5-01.
+
+**Cards:** any attacker in the ten decks, killed in the declare-attackers step by instant-speed removal: Bitter Triumph, Sear, Torch the Tower, Shoot the Sheriff, Break Under Pressure, Feed the Cycle, Erode, Get Lost or Jeskai Revelation.
+
+**Expected:** CR 508.8: "If no creatures are declared as attackers or put onto the battlefield attacking, skip the declare blockers and combat damage steps." Once an attacker has been declared, both steps happen (506.1), and the active player gets priority in each (509.2, 510.3).
+
+**Engine:**
+- `advance_step` (engine.rs:33299-33307) sets `next = Step::EndCombat` when every entry of `combat.attackers` fails `is_still_in_combat` (engine.rs:36627).
+- A dead attacker is removed from that list at once (event.rs:10142-10144 → `CombatState::remove_from_combat`, engine.rs:1674). The list ends up empty, so `.all(..)` is trivially true.
+- The comment at engine.rs:33278-33298 says the skip was added to match XMage in a Pauper replay (`game_20260713_002153_0010.txt`).
+- Effect: two priority windows are dropped, and the sequence of steps and decisions differs from the CR. Outcomes don't change: no December card acts in those two steps specifically. An oracle grep for blockers, combat-damage-step and end-of-combat text finds only Escape Tunnel, Kaito, Meltstrider's Resolve, Mossborn Hydra and Obsessive Pursuit, and none of them applies here.
+
+**Tests** (`tests/eternal/xcheck_combat_v1.rs`):
+1. Foundations combat is on. P0 declares a 2/2 as its only attacker. In the declare-attackers priority window, P1 casts Bitter Triumph on it, paying 3 life or discarding a spare card. The 2/2 dies, and both players pass with an empty stack.
+2. Assert the step is DeclareBlockers, with an empty block declaration and P0 holding priority. Next, the step is CombatDamage, with P1's life unchanged and no damage events. Then the step is EndCombat.
+3. Pin: with Foundations combat off (the Pauper parity path), the skip still happens.
+4. If the attackers leave during the declare-blockers step, the game still goes to CombatDamage. This is already right.
+
+**Likely fix:**
+- Keep the skip only when `state.engine.combat.foundations_v1.is_none()`, so legacy replay parity is unchanged.
+- Under Foundations combat, skip only if no creature was declared or put onto the battlefield attacking this combat. `combat.attackers` drops dead entries, so get this from `event_history` (a `DeclaredAttacker` event this combat; emitted around engine.rs:41322-41710) or from a new `CombatState` flag with `#[serde(default)]`.
+
+**XMage:** the same deviation. `DeclareBlockersStep.skipStep` and `CombatDamageStep.skipStep` return `Combat.noAttackers()` (Combat.java:1799). XMage is not the source of truth over CR 508.8.
+
+**Frequency:** occasional.
+
+### X16. Q's copy is cast with no chance to activate mana abilities.
+
+**Source:** R2-F6, item M2 that its verifier found. It was traced to the offer gate; the staged payment itself was not stepped through.
+
+**Cards:** Q, Stacking the Deck (jund 1). Jund's non-automatic mana sources:
+- Treasure (Greedy Freebooter, Smaug, Sackville).
+- Gene Pollinator (4).
+- Starting Town's pay-1-life colored mana (4).
+- The second color of Blazemire, Thornspire and Wastewood Verge.
+
+**Expected:**
+- CR 707.12: casting a copy "follows steps 601.2a–h".
+- CR 601.2g: "the player then has a chance to activate mana abilities."
+- CR 605.3a: mana abilities can be activated "in the middle of casting or resolving a spell or activating or resolving an ability."
+
+**Engine:**
+- `q_copy` offers `ChoiceV1::QCastCopy` only when `resolution_cast_v1::can_cast_exiled_without_mana` holds (`src/popular_w14_v1.rs:705-717`; `src/resolution_cast_v1.rs:397-460`). That check quotes the payment with the ordinary planner, which sees only automatic sources and the pool (mana.rs:1478-1682).
+- If the quote fails, `cease_copy` runs at once. The hand card exiled as the cost is gone, and the copy is never cast.
+- Even when the cast is offered, `decision_offers_v1` accepts mana actions only under `Decision::CastSpellOrPass` (engine.rs:2106-2132). No mana ability can be activated during the staged cast.
+
+**Workaround and why it isn't equivalent:** the player can float mana before activating the granted ability. But if Tishana's Tidebinder (dm 2) counters that ability, or the player then declines the cast, the Treasure is already sacrificed or Pollinator already tapped.
+
+**Tests** (`tests/eternal/xcheck_q_copies_v1.rs`; ignored until fixed):
+- P0 is jund, in main phase 1 with an empty pool. Q's grant is forced onto an exiled Torch the Tower ({R}). P0 controls an untapped Gene Pollinator that is not summoning-sick and one untapped Forest. P0 has no other red source and one card in hand.
+- Activate the grant and let it resolve.
+- Expected: P0 may activate Pollinator (tapping the Forest) for {R}, cast the copy and target a creature. Today nothing is offered and the copy ceases.
+- Variants: a Treasure plus a Swamp; Starting Town plus a Forest.
+- Control: float {R} first, and the cast is offered.
+
+**Likely fix:** this is a mana payment for a cast made during resolution (CR 608.2g). The X06 critic recommends deferring the general cast-payment window (R2.6). Two options:
+- (a) Make P's window, with its activator and admission rules, also serve casts made during resolution. Its reachability check must then handle colored pips.
+- (b) Defer X16 together with the cast-payment window, and count it in soak.
+
+If Q2 is ruled "free", the only mana left to pay here is Lively Dirge's spree surcharges ({1} and {2}).
+
+**XMage:** XMage has no Q.
+
+**Frequency:** rare. Q is a 1-of, and most copies can be paid from automatic sources.
+
+**Lane:** P, as a scope decision (open question 11). Files: `src/popular_w14_v1.rs` (owned by encfill), `src/resolution_cast_v1.rs`, and engine.rs:2106-2132 (inside P's hunk).
+
+### X17. A graveyard card with both a cast permission and flashback can be cast only with flashback.
+
+**Sources:** R2-F2-03, plus its printed-keyword twin R2-F2-M1 (zero frequency; fix both together).
+
+**Cards:** Tablet of Discovery (4c 4) mills a card and grants "You may play that card this turn". The card Flashback (4c 2) then gives that same instant or sorcery flashback. Example: Sear, which has no printed flashback.
+
+**Expected:**
+- CR 702.34a: flashback is an alternative cost ("by paying [cost] rather than paying its mana cost"). The card is exiled only if the flashback cost was paid.
+- CR 601.2b and 118.9a: the caster chooses whether to use an alternative cost.
+- So P1 may cast the card through Tablet's permission for its mana cost, and it then goes to the graveyard. That matters in 4c, because Thor can later exile a graveyard instant and recast it.
+
+**Engine:**
+- `granted_graveyard_cast_method_v1` (engine.rs:18554-18590) returns Flashback whenever `eternal_lurrus_v1::flashback_granted` holds (18568-18573). It returns before it checks `graveyard_permission_zone_change_count` (18576-18580), which reads Tablet's `standard_v1.graveyard_casts` entry (popular_w07_v1.rs:378-385).
+- At announcement (engine.rs:42282-42303), `graveyard_permission` is None unless the granted method is Normal. The route then becomes `GraveyardFlashback` (engine.rs:42356).
+- `Action::CastSpell(ObjectId)` carries no method, and the castable list (engine.rs:19174-19182) uses the same helper. The player has no way to choose.
+- Twin: `unambiguous_graveyard_cast_method` (engine.rs:18505-18514) forces printed flashback, escape or harmonize, and never considers a permission. No December card can reach this: nothing grants a graveyard permission to Practiced Offense, Daydream, Esper Origins or Winternight Stories.
+
+**Tests** (in X8's file; ignored until fixed):
+- P1 is 4c-control, in main phase 1 with an empty stack. Sear is on top of P1's library, and P1 has enough mana.
+- P1 casts Tablet; its ETB mills Sear. P1 casts Flashback targeting Sear and lets it resolve.
+- P1 casts Sear from the graveyard at an opponent's creature.
+- Expected: both routes are offered. The Normal route leaves Sear in the graveyard; the flashback route exiles it. Today only flashback is offered.
+
+**Likely fix:** when both a permission route and an alternative-cost route apply, stage a cast-mode choice at announcement. Reuse the ChooseCastMode stage that evoke and warp already use. Apply the same choice to the printed twin.
+
+**XMage:** not traced line by line. Tablet uses `makeCardPlayable`, and Flashback adds a separate `FlashbackAbility`. XMage normally lists each castable SpellAbility on its own, so the player would get the choice.
+
+**Frequency:** very rare. The natural line (cast the milled card, then Flashback it) is unaffected, because by then the card is a new object. The cost is the same either way; only where the card ends up differs.
+
+**Lane:** G, after T and P merge. The change touches the cast-announcement path and the action surface, which P also changes.
+
+## R2.2 Latent deviations (zero frequency in these decks; same class as D1 and D5)
+
+### D7. Impending, disguise, web-slinging and dash are allowed only from hand.
+
+- **Source:** R2-F2-02 and R2-F2-M2.
+- **Rule:** 702.176a, 702.168a ("functions in any zone from which you could play the card"), 702.188a and 702.109a. Only warp says "from your hand" (702.185a).
+- **Engine:**
+  - engine.rs:14871-14873 (`ImpendingFromHand`, `DisguiseFromHand`);
+  - engine.rs:14880 (`WebSlingingV1`);
+  - engine.rs:14903 (`DashV1`).
+- **Fix:** allow every zone the card may be cast from. Warp stays hand-only. Free casts still refuse alternative costs (118.9a).
+- **XMage:** `ImpendingAbility` uses Zone.ALL.
+- **Lane:** G.
+
+### D8. Three token-identity reads still use only the definition's `is_token` (lead ruling 3).
+
+- **Source:** R2-F3-02.
+- **Rule:** 111.1, 108.2 and 700.11.
+- **Engine:**
+  - effect.rs:7488 (`surveil_top_card`);
+  - effect.rs:21294 (`matching_graveyard_bindings`; its only user is Masked Vandal, which is not a December card);
+  - standard_keywords_v1.rs:473 (`record_descended_zone_change_v1`; the flag lasts the whole turn in `state.descended_v1`).
+- **Fix:** `|| live.v4.is_token` at each site.
+- **Lane:** the two effect.rs hunks go to R1 if R1 is still open, otherwise to H after R1 merges. The standard_keywords_v1.rs hunk goes to H.
+
+### D9. The Naked Time's chapter II delayed trigger is dropped while the Saga card is on the stack.
+
+- **Source:** R2-F3-03.
+- **Rule:** 603.7b, 603.7e and 113.7a.
+- **Engine:**
+  - `spell_delayed_source` returns None for Zone::Stack (eternal_pauper_e8b_v1.rs:428-445). Callers are at 1554-1588.
+  - The Naked Time hook is at popular_w13_v1.rs:245-255 and 866-875.
+  - The same helper exists at eternal_legacy_e7a_v1.rs:2561 and eternal_lurrus_v1.rs:1167.
+- **Fix:** drop the stack exclusion, or fall back to the recorded source contract. Check the two other copies in the same pass, and fix them only where the same stack case applies.
+- **Repro:** P0 resolves chapter II. Nurturing Pixie bounces the Saga and P0 recasts it. While the Saga is on the stack, a test helper moves a creature onto P0's battlefield.
+- **Lane:** H.
+
+### D10. An aborted cast through a permission loses the permission. (PLAUSIBLE)
+
+- **Source:** R2-F2-04.
+- **Rule:** 734.1-734.2 and 601.2e (not 726, which is the monarch).
+- **Engine:**
+  - `materialize_aborted_cast_v1` (engine.rs:43684) adds 1 to the card's zone-change count at 43744, on top of the 1 from `move_to_stack` (44751). The card comes back two generations newer.
+  - Only Adventure and plot state are restored (43757-43769).
+  - `active_permission_for` requires the generation to match (19287-19300), so the PlayPermission or Tablet grant is lost.
+  - None of the 21 production `abort_cast` sites was found reachable by a player.
+- **Fix:** re-stamp the `exile_play_permissions` and `graveyard_casts` entries on abort.
+- **Test:** force an abort by tampering, as the test near engine.rs:62015-62039 does, then assert the card is still castable.
+- **Lane:** G.
+
+### D6 refinement (from R2-F5-03)
+
+- **What:** the legacy London branch, which has no Foundations combat, is taken whenever neither seat is EngineWindowsV1: HarnessV2, ActionWindowsV1 or ActionWindowsEndStepV1 (priority_action_windows_v1.rs:36-53). Mixed seats, and EngineWindowsV1 without Limited40V1, are refused rather than demoted (pauper_london_v1.rs:298-307).
+- **Engine:** `src/rl_session/pauper_london_v1.rs:333-344`.
+- **Fix:** D6's guard (refuse Standard top-10 decks unless `foundations_v1` is Some) covers every case.
+- **Lane:** deferred, as before.
+
+## R2.3 Open questions (add to Appendix B)
+
+**Q2. Is Q's copy cast without paying its mana cost?**
+
+- **Oracle text:** "...Create a copy of this card. You may cast the copy. ..." It says nothing about not paying. Scryfall, `data/standard_top10_202612_v1/missing_oracle_20261212.json` and the pinned oracle file all agree.
+- **Rulings 2 and 3 (2026-10-07):** they are the standard rulings for "without paying its mana cost": no alternative costs, mandatory additional costs still paid, X=0. They change nothing for a paid cast.
+- **The engine follows the oracle text** (the copy is paid for):
+  - `src/popular_w14_v1.rs:672-717` and 737-753 (`is_paid_copy_cast`);
+  - `src/eternal_cube_c7a_v1.rs:902-908` (`is_chandra_paid_cast`);
+  - engine.rs:42461-42469 (`without_mana_cost` is false);
+  - `src/resolution_cast_v1.rs:84-115` and 321-324 (`chandra_alt` allows `def.alt_cost`).
+- **Tests that pin the paid reading:** `tests/eternal/popular_w14_v1.rs:1998`, 2069, 2256 and 2278.
+- **What changes between the readings:**
+  - In jund, only whether the mana cost is paid. No jund nonland card has {X} or an alternative cost, and Lively Dirge's spree and Torch's bargain stay payable either way.
+  - X=0 and "no alternative costs" matter only when Superior Spider-Man copies Q (for example, Deceit's evoke).
+- **Weak evidence for the oracle text:** a free cast with no per-turn limit would be far above the power of a 4-mana card that the top list runs as a 1-of.
+- **XMage:** no Q.
+- **A small difference that nothing can observe:** the engine ceases an uncast copy at once; ruling 4 says it ceases at the next state-based-action check.
+- **Action:** a person checks Gatherer or the printed card before training.
+  - If the oracle text stands, mark rulings 2 and 3 as not applicable in the data, so that later agents don't "fix" the engine toward them.
+  - If the copy is free, open a fix lane after encfill merges (it owns popular_w14_v1.rs). Use Uldaros's `form_allowed_for` path as the template: 608.2g timing, no alternative costs, X=0, additional costs kept. `can_cast_exiled_without_mana` must stop requiring the copy to be affordable, and `is_chandra_paid_cast` must exclude Q copies. Rewrite the four tests above.
+
+**Q3. Ninjutsu off an attacker whose planeswalker left before the activation.**
+
+- **Example:** The Theorist dies to combat damage. Kaito then ninjutsus in during the combat-damage step or the end-of-combat step, which Kaito's ruling 5 allows.
+- **The rules:**
+  - CR 506.4c: the returned creature "continues to be an attacking creature, although it is not attacking any player, planeswalker, or battle."
+  - CR 702.49c then tells Kaito to copy a target that does not exist.
+- **Possible readings:**
+  - (a) Kaito is attacking but attacks nothing. This is what the engine does today, and he deals no damage.
+  - (b) CR 508.4a applies by analogy, and Kaito is not attacking.
+  - (c) CR 508.4's default applies, and Kaito's controller chooses what he attacks.
+- **Action:** get a judge ruling before any test asserts an answer. The shape of X14's fix depends on it.
+
+## R2.4 New test gaps
+
+These need tests only. "corr" means the verifier's correction is applied, and the corrected version is the one written here.
+
+**TG-53 (from R2-F1-03, corr; P1). Kaito's ninjutsu branches that TG-26 doesn't reach.** P0 is dm, P1 is dc.
+- (a) Siren attacks The Theorist, and P1 doesn't block. Kaito's ninjutsu returns Siren. Assert:
+  - `attacked_planeswalker(Kaito)` is the Theorist link;
+  - Kaito is tapped, in `combat.attackers` and unblocked;
+  - his 3 combat damage removes 3 loyalty, and P1 loses no life;
+  - P0's Enduring Curiosity draws nothing for Kaito;
+  - Kaito has no `DeclaredAttacker` event, so no attack trigger fires.
+- (b) In main phase 2, the ninjutsu Kaito can activate +1.
+- (c) On P1's turn he is a planeswalker with loyalty 5 that can be attacked and targeted.
+- (d) On P0's next turn, Kaito #1 attacks as a creature. Kaito #2's ninjutsu returns him; Kaito #2 enters with 4 loyalty and can activate an ability.
+- Don't repeat what is already pinned:
+  - entry with 4 loyalty, creature status, and 3/4 with hexproof (`tests/standard/standard_magezero_family_ef_v1.rs:17-36` and 63-78; `src/flat_v9_live_guard_tests.rs:124-128`);
+  - the path where Kaito attacks a player (TG-26).
+- If test lane X3 is still open, it may take TG-53 so it can share TG-26's helpers.
+
+**TG-54 (from R2-F1-05, corr; P2). A Q copy cast outside a main phase, over a non-empty stack (CR 608.2g).**
+- The grant is on Greedy Freebooter ({B}), and P0 has {B}. In P0's combat, after blockers, with P1's instant on the stack, P0 activates the grant.
+- Assert the QCastCopy offer appears. This exercises the timing projection in `can_cast_exiled_without_mana` (`src/resolution_cast_v1.rs:397-460`).
+- Assert the copy goes on the stack above P1's spell and resolves first, as a token that is summoning-sick and not attacking. Then P1's spell resolves.
+- Every existing Q test starts in main phase 1 with an empty stack (`tests/eternal/popular_w14_v1.rs:1856-1884`).
+
+**TG-55 (from R2-F1-04(a), corr; P3). Superior Spider-Man copies Q.** P0 is dr, P1 is jund.
+- Q is in P1's graveyard. P0's library holds N lands plus exactly one nonland card, Bitter Triumph, as the `q_grants` helper builds it (`tests/eternal/popular_w14_v1.rs:1845-1852`). Q's ETB shuffles first, so stacking the library order does nothing.
+- Assert:
+  - the Spider-Man is named Superior Spider-Man, is 4/4 and has Q's ETB;
+  - Q has been exiled from P1's graveyard;
+  - after the shuffle, every land above Bitter Triumph is exiled;
+  - Bitter Triumph's exiled incarnation holds the grant;
+  - only P0 can activate the grant, and only on P0's turn.
+
+**TG-56 (from R2-F1-06; P2). Kaito's emblems and an animated Soulstone Sanctuary.**
+- P0 has two Kaito emblems and an animated Soulstone. The {4} animation has no duration.
+- Assert Soulstone is 5/5 on both players' turns. Kaito is 5/6 on P0's turn and not a creature on P1's turn.
+- The Soulstone recipe is at `/home/user/mtg-kernel_experiments/build_support/standard_lands_v1.rs:337-339`.
+
+**TG-57 (from R2-F3-01, corr; P3). Three Steps Ahead's {3} mode copies an animated land.** Only dimir-control can reach this.
+- (a) Animated Restless Reef. The token is a land and not a creature. It enters tapped (the copied definition's `enters_battlefield_tapped`) and has no deathtouch. The original Reef is still a Shark.
+- (b) Great Hall animated with {5}, which has no duration. Three Steps Ahead is itself an instant, so after it resolves the original Great Hall is 3/4. The token is an untapped land that is not a creature and has no trigger. A second instant makes the original 4/4 and does nothing to the token.
+- The general property is already pinned for Electroduplicate (`src/effect/electroduplicate_v1_tests.rs:578-591`). This test covers the w06 `copy_target` producer.
+
+**TG-58 (from R2-F4-01, corr; P3; extends TG-36 and TG-43). Torch the Tower's exile-instead.**
+- (a) An unbargained Torch kills mg P1's Forest, earthbent 2 by Ba Sing Se (a 0/0 with two counters). The Forest is exiled, then returns tapped under P1's control as a new land that is not a creature, and landfall triggers.
+- (b) A bargained Torch deals 3 damage and kills dm's Enduring Curiosity. Curiosity stays in exile, and no return trigger is created.
+- The general ordering (an exile caused by a replacement still returns an earthbent land) is already tested at `tests/eternal/eternal_cube_c9a_v1.rs:1188-1201`. This test pins Torch's own `TorchedV1` link and its keying on the zone-change count.
+
+**TG-59 (from R2-F4-02, corr; P2/P3; extends TG-49 and TG-50). A prepared creature re-enters from exile.**
+- ac P0's Seam Rip exiles mg P1's prepared Carnivorous Cultivator. Its Enroot copy ceases; that part is already covered generically at `tests/eternal/eternal_vintage_e7b_v1.rs:1378-1393`.
+- Move Seam Rip off the battlefield with a forced zone change. No December card does this in games between these decks.
+- Assert Cultivator returns as a new object, prepared, with exactly one new castable Enroot copy (`note_entries`, eternal_vintage_e7b_v1.rs:2745-2760).
+- Repeat with Pinnacle Starcage.
+- No existing test re-prepares a creature that enters from a zone other than the stack.
+
+**TG-60 (from R2-F4-M1; P1). A warped creature exiled by removal gets no cast permission.**
+- (a) azm P0 warps Starfield Shepherd. P1 (bm) kills it with an unbargained Torch, so it is exiled instead. Assert:
+  - `v4.warped_v1` is false and `exile_play_permissions` has no entry for it;
+  - at P0's end step, warp exiles nothing and creates no permission;
+  - Shepherd is not castable on P0's next turn.
+- (b) The same, but Torch is cast during P0's end step with the warp trigger on the stack. The trigger resolves and does nothing.
+- (c) 4c's Inevitable Defeat on a warped Mightform Harmonizer gives the same result. Also assert P0 loses 3 life and P1 gains 3.
+- The engine is right today: effect.rs:24705-24735 grants the permission only after its own exile, and a zone change clears the warp flag (state.rs:516, 531-541). The test guards Lane W's rewrite, so it belongs in `tests/eternal/xcheck_warp_v1.rs`; Lane W can add it now. Fallback: X9 adds it after W merges.
+
+**TG-61 (from R2-V1-M1(iii); P3). Deadly Cover-Up naming a prepare card.**
+- dc P0 casts Deadly Cover-Up with evidence 6. P1 has an Emeritus of Ideation in its graveyard, one in hand and one in its library. P0 chooses the one in the graveyard.
+- Assert all three are exiled, P1 draws 1, and P1's library is shuffled.
+- The code reads correct: `cover_matches` (`src/popular_w07_v1.rs:954-967`) compares `object_name`, which defaults to the card's registry name, i.e. its front-face name (build.rs:4939-4987).
+
+## R2.5 Lanes and file matrix
+
+Lanes running now, and the files they own:
+- **W:** trigger.rs.
+- **T:** engine.rs (its listed hunks), eternal_cube_c4b_v1.rs, legend_rule_v1.rs, eternal_cube_c8b_v1.rs, mana.rs and e3.rs.
+- **R1:** effect.rs, banishing_light_v1.rs and linked_aura_*.
+- **R2:** event.rs and eternal_pauper_pf2a_v1.rs.
+- **P:** effect.rs, mana.rs and engine.rs, after T and R1.
+- **X1-X6:** one test file each.
+- **soak:** may touch any file.
+- **w16b:** eternal_cube_c7c_v1.rs and the engine.rs payment notes.
+- **encode and encfill:** FlatV9 (rl.rs, rl_session.rs, expanded_deck_training_v1.rs, popular_w14_v1.rs).
+
+Round-2 lanes:
+
+| Lane | Items | Files it may edit | Starts |
+|---|---|---|---|
+| **C** combat | X14, X15 | `src/attack_target_v1.rs`; `src/standard_cards_v1.rs` (`record_ninjutsu_target` only, and only if Q3 needs the marker); `src/engine.rs`, only the `advance_step` hunk at 33276-33310; new `tests/eternal/xcheck_combat_v1.rs` | X14 now. X15 now if the lead accepts disjoint hunks in engine.rs; otherwise after T merges. T's nearest hunks are at 20693-20735 and 39770-39800; P's planned hunks are at 430-479, 2132, 19441, 24093-24105 and 38173-38282; w16b edits only payment notes |
+| **H** hardening | D8 (standard_keywords_v1.rs part), D9 | `src/standard_keywords_v1.rs` (460-488); `src/eternal_pauper_e8b_v1.rs`; `src/eternal_legacy_e7a_v1.rs` and `src/eternal_lurrus_v1.rs` (only their `spell_delayed_source` copies); new `tests/eternal/xcheck_hardening_v1.rs` | now; does not block training |
+| **T** (addition) | X13 | `src/mana.rs` (`plan_activation_mana_v1`); new `tests/eternal/xcheck_autopay_v1.rs` | now, inside T; otherwise lane A after T merges and before P branches |
+| **R1** (addition) | D8 (effect.rs part) | `src/effect.rs` 7480-7490 and 21290-21300 | if R1 is still open; otherwise H after R1 merges |
+| **P** | X06 as in R2.6; X16 if the lead decides so | as in R2.6 | after T, R1, encfill and encode merge |
+| **G** cast methods | X17, D7, D10 | `src/engine.rs` 14866-14905, 18450-18590, 19174-19182, 42280-42360 and 43684-43770; a test file of its own, or X8's | after T and P merge; it shares the announcement path and the decision surface with P |
+| **X7** tests | TG-53, TG-56 | new `tests/eternal/xcheck_kaito_v1.rs` | now |
+| **X8** tests | TG-54, TG-55, TG-57; ignored tests for X16 and X17 | new `tests/eternal/xcheck_q_copies_v1.rs` | now |
+| **X9** tests | TG-58, TG-59, TG-61 | new `tests/eternal/xcheck_removal_zones_v1.rs` | now |
+| **W** (addition) | TG-60 | `tests/eternal/xcheck_warp_v1.rs` | now; otherwise X9 after W merges |
+
+- **Registration:** before lanes branch, the lead commits stub registrations for the six new test files in `tests/eternal_integration.rs`. Each file starts with `#![cfg(feature = "popular-202612-fixtures")]`, as in round 1.
+- **Ignored tests:** lead ruling 5's convention applies. For an item with no fix lane yet, use for example `#[ignore = "xcheck X16: awaits the lane P decision"]`.
+- **Files no round-2 lane touches:** trigger.rs, event.rs, eternal_pauper_pf2a_v1.rs, eternal_cube_c7c_v1.rs, rl.rs and popular_w14_v1.rs.
+- **Soak:** soak may edit any file, so lanes C and H check soak's branch for overlapping hunks before they merge.
+
+## R2.6 X06 design gate (the critic's recommendation; awaits the lead)
+
+### Verdict
+
+Graft the two designs. Neither can be implemented as written: in both, a decline in a window whose cost is not payable at that moment halts the game (defect A).
+
+Both designs already share the rules model:
+- The payer may activate mana abilities while the effect asks for the payment (CR 608.2g, 605.3a, 117.1d).
+- Decline is always offered. Pay is offered only while the cost can be paid now (CR 118.3).
+- One opt-in `RuntimeRulesV1` flag. No new `Action`, no new `ActionSemanticV1`, no FlatV9 change.
+
+Take from Design 1 (engine-first):
+- An appended `Decision::ChooseManaPaymentV1 { player, source, default, purpose, can_pay_now, mana_abilities }`. Admission then checks against what was issued, and exhaustive matches force every consumer to handle the variant or refuse it.
+- Window activations go through `checkpoint=true` and the existing eternal pending-effect branch of `collect_and_queue_triggers` (engine.rs:23008-23026). Triggers are matched at the event (CR 603.2), deferred to `e7b.dredge_captures`, and put on the stack at the final checkpoint (CR 603.3).
+- The `set_runtime_rules_v1` guards.
+- One mana-action helper that takes the activator, including Tablet's direct call.
+
+Take from Design 2 (contract-first):
+- One `EpisodeRuntimeRulesV1` preset, set in the December template, so `check_standard_top10_episode_v1` enforces it for eval, web and training.
+- A Rust FlatV9 window export plus a Python features_v12 parity test.
+- Pins that the flag-off state serializes to the same bytes.
+- Coverage of the Aberration Ward continuation.
+
+### Defects to fix before implementation
+
+- **A. A decline halts any window that is not payable now (both designs).**
+  - The answered frames check payability before they look at the answer: effect.rs:15206-15215 (Ward) and 15300-15308 (tax).
+  - So do the guard validators: `validate_counter_unless_pays_frame` (7858-7866) and `validate_counter_target_unless_pays_frame` (8124-8132).
+  - Any failure becomes `halted = InvalidEffectContinuation` (engine.rs:24052-24070).
+  - Repro: Theorix Charm mode 1 against a P1 who controls Gene Pollinator, one Forest and a vanilla creature. P1 declines.
+  - Fix: under the flag, require payability only when the answer is "pay".
+- **B. Every site that requires payability needs the relaxed mode.**
+  - The staging re-validation at effect.rs:17617-17626 and 17772-17780.
+  - The pending arms at effect.rs:13424-13433 and 13483-13491. They run at step entry (engine.rs:37992), at every drain and in the RL observation (rl.rs:7661).
+  - Aberration Ward at effect.rs:11306-11315.
+  - Kykar at kykar_v1.rs:423-431 (Cube only).
+  - Fix: replace the bool with `PayabilityV1 { PayableNow, BindingOnly }`.
+- **C. The reachability search will not work as specified.**
+  - Design 1 prunes with `autopay_pairs_v1`, which is empty under eternal-fixtures (priority_action_windows_v1.rs:163-165).
+  - Design 2's `search_v1` (priority_action_windows_v1.rs:331-370) needs a decision that has already been issued, so it can't run inside the staging arm.
+  - Fix: a depth-first search on clones.
+    - Fast path: `can_pay` already finds a plan.
+    - Otherwise, branch only on the payer's non-automatic activations. Use one unrestricted color per (source card, cost target), grouping cost targets as `activations_v1` does (priority_action_windows_v1.rs:200-290).
+    - Apply each step with `activate_mana_ability_for_with_checkpoint(clone, payer, .., false)` under `PreviewMeterV1::detached()`, and re-test `can_pay` after each.
+    - This is exact for every December board. Keep "cap reached means open" as a safety net: over-approximating is safe because decline is always legal.
+- **D. Design 1's P5 dead-end board can't be built.** It makes at most 2 mana against a tax of {3}. Use the repro in A, or Springleaf Drum, Llanowar Elves and a vanilla creature against {2}.
+- **E. The soak is not covered by the template.** lane/soak plays through `LimitedJsonlServerV1` schema 5 (tests/eternal/standard_top10_soak_v1.rs:7 and 41), which has no way to set runtime rules. The web lane does go through the template.
+- **F. Weaker points in Design 2.**
+  - With `checkpoint=false`, window events sit in `event_log` across decisions. In non-eternal builds the same call runs `collect_and_process` mid-resolution (engine.rs:23028-23033).
+  - Its activation cap deviates from the rules once it is reached. Replace the cap with a `set_runtime_rules_v1` refusal when any card in the game has a mana ability whose cost neither taps nor sacrifices (same pattern as `graveyard_order_readers_present`, engine.rs:506-514).
+- **G. The `RuntimeRulesV1` doc must change.** engine.rs:430-434 says these options never change legal outcomes, and this flag does. Reword it as a rules-fidelity option that is a new runtime identity.
+- **H. One preset name only.** `EpisodeRuntimeRulesV1` is a single enum (expanded_deck_training_v1.rs:1787-1813), and each name is a runtime identity. Mint one name now (open question 3).
+
+### Plan
+
+0. **Base:** the integration branch after T, R1, encfill and encode merge. encfill d5a74d1 touches rl.rs, rl_session.rs and expanded_deck_training_v1.rs.
+1. **The flag.** Add `noncast_payment_window_v1` to `RuntimeRulesV1` (engine.rs:437-479):
+   - with `#[serde(default, skip_serializing_if = "std::ops::Not::not")]`;
+   - hash the token `b"noncast-payment-window/v1"` only when the flag is set;
+   - add `const NONCAST_PAYMENT_WINDOW_V1` and the reworded doc (G).
+2. **Validators.** Add `PayabilityV1` to `validate_counter_unless_pays_generic` (effect.rs:7644) and `validate_counter_target_unless_pays_binding` (8021), and apply it at every site in B.
+3. **A new module, `src/mana_payment_window_v1.rs`,** with:
+   - `enabled`;
+   - `reachable` (the search in C);
+   - `decision`;
+   - `activator`: the payer, while the flag is on and a Ward or tax choice is pending.
+4. **Staging** (effect.rs:17609 and 17759). Under the flag, open the window when the cost is reachable; otherwise counter at once, as today. With the flag off the code is unchanged.
+5. **Presentation.** `drain_pending_effect_or_decide` (engine.rs:24093-24105) returns `ChooseManaPaymentV1` for the two generic-mana purposes. Ward that costs life keeps its current decision.
+6. **Admission.** Add a `decision_offers_v1` arm before engine.rs:2132:
+   - "decline" is always accepted;
+   - "pay" only when `can_pay_now`;
+   - a mana action only from `mana_abilities`, when `mana_action_offered_v1` holds.
+7. **Step.**
+   - In `step_without_linked_aura_v1`, guard before `match action` (around 38173): while a window is open, accept only the answer or mana actions.
+   - Fold the four mana arms (38240-38282), including Tablet's path at 38259-38265, into `activate_mana_action_v1(state, activator, action, checkpoint)`.
+   - Make `available_mana_abilities` (19441) `pub(crate)`.
+8. **Answer precheck.** In `choose_resumable_boolean` (effect.rs:5628), refuse "pay" while `can_pay` is None, without consuming the choice (the pattern at 5697-5713).
+9. **RL.**
+   - Candidate rows, in this order: decline; pay, when payable now; then `for_each_mana_action` for each source in `mana_abilities`. The Ward source uses `stack_source_ref` under the public shroud.
+   - Also update: the actor lists (rl.rs:9493-9504 and policy_surface_v5.rs:69-110); an rl_session.rs:3712 arm that reuses the priority mana-row walk (3099-3260); and the step_bound_v1.rs answerer (2351-2440).
+   - Legacy bridges refuse the new variant explicitly.
+10. **Session guard.** `set_runtime_rules_v1` (rl_session.rs:9484) refuses the flag unless both seats use engine-windows-v1, the build has eternal-fixtures, and the termination check in F passes.
+11. **Profile.**
+    - Add `EpisodeRuntimeRulesV1::NoncastPaymentWindowV1`, named "noncast-payment-window-v1".
+    - Set it in the template (lane/train standard_eval_v1.rs:124 and python/tools/standard_top10_v1.py). Whichever of P and lane/train merges second makes that edit.
+    - The soak needs its own way to set it (open question 4).
+12. **Docs.** Update §2.5 and residual risks 4 and 9 in this file.
+
+### Serialization, RL and encoder
+
+- The only new persisted data are the flag and the preset name. An open window is already fully described by existing state: the pending choice, the pools, the mana-ability activation records and the deferred captures.
+- Rows use existing kinds only: `ChooseEffectBoolean` (16) and `ActivateManaAbility` (3). FlatV9's width, vocabulary and digests don't change.
+- Known gap: the {2} or {4} amount of We Say Thee Nay!'s tax is not a feature.
+
+### Tests (tests/eternal/xcheck_payment_v1.rs and others)
+
+Rules tests, with the flag on unless stated:
+1. **No More Lies against a Swamp, two Treasures and Sackville.**
+   - The menu has no "pay" row at first; "pay" appears after two Treasure activations.
+   - During the window the captured triggers are deferred.
+   - After No More Lies resolves, two Sackville drains go on the stack above the spell.
+   - With the flag off, the spell is exiled with no decision.
+2. **Springleaf Drum** tapping a creature its controller gained control of this turn.
+3. **Ward {2} paid with Gene Pollinator.** Variant: Pollinator is summoning-sick, so the cost is unreachable and the spell is countered with no decision.
+4. **Theorix Charm mode 1** ({2}).
+5. **We Say Thee Nay!** at {2}, and at {4} with teamwork.
+6. **An unreachable cost** is countered at once.
+7. **The decline regressions from A:** declining at once, and declining after a dead-end activation.
+8. **Mana floated before a decline** stays until the end of the step.
+9. **Pool versus sources.**
+10. **Activator routing,** including Tablet.
+11. **Admission refusals.**
+12. **Starting Town's pay-1-life ability at 1 life** inside the window.
+13. **Uncounterable targets:** identical results with the flag on and off.
+14. **Flag-off pins.**
+
+Invariance tests:
+- With the flag off, serialization and hash bytes are unchanged, and every suite and FlatV9 digest is unchanged.
+- A lockstep differential: all 100 pairings × N seeds, with `ranked_v1` in both seats, flag on versus flag off.
+- States outside a window encode to identical bytes.
+
+Replay tests:
+- A snapshot taken mid-window round-trips through JSON.
+- Replaying the action log gives identical hashes.
+- The reachability search leaves the real state unchanged.
+- `FastActorSessionV1` rebuilt mid-window gives identical candidates.
+
+RL and session tests:
+- Candidate order and the session validator.
+- `ranked_v1` and `ranked_v2` decline.
+- Each guard refusal in `set_runtime_rules_v1`.
+- The template carries the preset.
+- The FlatV9 forced-state probe and the Python parity export.
+
+Soak counters:
+- windows opened;
+- payments that used a non-automatic source;
+- dead ends;
+- declines after an activation;
+- taxes countered with no decision while non-automatic sources were untapped.
+
+### Cast payment (CR 601.2g-h): defer it
+
+- Under engine-windows-v1, floating mana before the cast already gives the player control of sources and colors.
+- The only rules-visible difference in these decks is where a Sackville drain from a Treasure spent on a cast goes: below the spell instead of above it.
+- A cast window would need either a solver for full costs or the reversal machinery of CR 734.1. It would add decisions to every cast, need new probes and become a new runtime identity, at about two to three times P's size.
+- Add a soak counter: a Treasure sacrificed while Sackville is on the battlefield, then a cast by the same player before the next pass.
+
+### Frequency (estimate)
+
+About 40 of the 100 ordered pairings contain both a tax deck and a payer deck with non-automatic sources. The outcome differs in under 1% of games.
+
+### Round-2 inputs to P
+
+- **X16** is a cast during resolution (CR 608.2g), where floating mana early is not equivalent. Covering it needs the cast-window machinery for colored pips (open question 11).
+- **X13:** if T doesn't take it, P is the next lane to own mana.rs.
+- **Generic mana from the pool** is paid in a fixed order (C, B, U, W, G, R; mana.rs:117-124). That is open question 6.
+
+### Open questions for the lead
+
+1. **Decision shape:** the new `ChooseManaPaymentV1` variant (recommended), or reuse `ChooseEffectBoolean` (less churn, but consumers can drift without any error).
+2. **Reachability gate:** the pruned exact search (recommended); always open the window when a non-automatic source exists; or always ask, as XMage does. All three give the same outcomes and differ only in how many decline-only windows appear.
+3. **December profile:** the window alone, or a composite preset that also turns on `loss_ends_game` (issue #433). Decide now: each preset is a runtime identity.
+4. **Soak plumbing:** add a flag or schema option to `LimitedJsonlServerV1`, or move the soak to `expanded_episode_session_v1`.
+5. **G1/G2:** accept before the freeze that `uniform_legal_v1` behaves differently at tax and Ward decisions.
+6. **Leftover colors:** let mana floated before the window follow the fixed order (recommended), or add a "pay" row for each leftover multiset.
+7. **Tax amount:** leave We Say Thee Nay!'s amount unobserved, or add it to the encfill extension.
+8. **Termination:** the `set_runtime_rules_v1` refusal (recommended) or Design 2's cap.
+9. **Cube:** turning the flag on for Cube later is a new Cube identity and a new genesis.
+10. **Cast-payment window:** confirm the deferral.
+11. **(Round 2) X16:** extend P to casts made during resolution (Q copies), or defer X16 with the cast-payment window and count it in soak.
+
+## R2.7 Residual risk after both rounds
+
+1. **Nothing was built or run in either round.** Unchanged from round 1.
+2. **Cross-card coverage.** The six pairs that residual risk 2 named are now traced:
+   - Q's grant against the field (R2-F1, R2-F2): correct, apart from Q2 and X16.
+   - Exclusions of cast copies in cast-state notes (R2-F2): every cast, cast copies included, goes through the single finish path (engine.rs:43316-43340), and only copies made on the stack are excluded. That is correct under CR 707.12.
+   - Kaito's ninjutsu identity (R2-F1, R2-F5): correct, apart from X14 and Q3. Tests: TG-53.
+   - Thor, Tablet and Cori with Icetill Explorer (R2-F2): they can't meet in these decks. Icetill is in mono-green; the others are in 4c.
+   - Deadly Cover-Up's name matching (a verifier spot check, plus the `object_name` default): TG-61.
+   - Three Steps Ahead copying a Spider-Man copy (R2-F1): unreachable in these decks.
+
+   Still not traced:
+   - Q copies of dimir-reanimator cards, reachable only through Spider-Man copying Q: Deceit's evoke via `chandra_alt`, Overlord's impending, Emeritus's prepare, and Bitter Triumph's cost branch. These depend on Q2 and D3.
+   - Last-known information for a Spider-Man copy that dies or leaves the battlefield (TG-03 territory).
+   - How mana spent on Q copy casts is tracked.
+   - Jeskai Revelation bouncing a warp-cast spell, a Spider-Man copy or an impending Overlord spell, beyond the generic path.
+   - Sagas against Get Lost, Inevitable Defeat or Seam Rip while a chapter trigger is on the stack.
+   - Lively Dirge returning cards held in linked exile.
+   - Strategic Betrayal against a stunned creature.
+   - Seasoned Cryomancer's reflexive trigger against hexproof or ward.
+   - No More Lies and Three Steps Ahead against copies of spells on the stack.
+3. **Systemic patterns: closed for the paths these decks reach.** R2-F3's sweep found:
+   - token identity: three more reads of the definition's flag (D8), all unreachable;
+   - ObjectId-only bindings: only X09's producers (effect.rs:26507, 26543, 26921);
+   - counter writes: all go through Michelangelo's replacement, except D5;
+   - name-keyed code and reads of current types: correct.
+
+   Not swept:
+   - about 297 reads of the definition's `is_token` in modules these decks don't reach;
+   - Petrified Hamlet and other land-name matching (the definition's name versus `effective_name`).
+4. **Payment model** (R2-F6, with the verifier's corrections).
+   - Traced as correct:
+     - the auto-payer uses only the primary abilities of automatic sources;
+     - floating mana is spent first;
+     - restricted mana works (Great Hall, Tablet, Cavern, Pit of Offerings);
+     - noncast payments accept only Powerstone units;
+     - cost assembly works (Momo, affinity, power-up, teamwork, harmonize, spree, kicker, bargain, blight, evidence, X, free casts);
+     - the RL surface offers every color and cost-target mana action (rl.rs:16501-16585).
+   - New: X13 and X16.
+   - Limits of the model, accepted:
+     - Generic mana from the pool is paid in the fixed order C, B, U, W, G, R (mana.rs:117-124), so a player controls colors only by floating exactly the cost.
+     - The pay-1-life abilities of Starting Town and Great Hall are logged as `life_loss`, not `life_payment` (engine.rs:20984-20990). CR 119.4 makes paying life a loss of life, and nothing in these decks tells the two apart.
+   - Not traced:
+     - the wide-commit payment path `pay_spell_plan_wide_v59`;
+     - solver backtracking for sources that yield more than one mana, and for Tablet's RR;
+     - whether the legal-action list offers a cast that needs a non-automatic source before the player floats that mana.
+5. **History-based checks.** Unchanged: Lane W must prove that `event_history` keeps the events it needs. X15's preferred fix also reads `event_history`, but only within one combat.
+6. **XMage limits.**
+   - Round 2 read these XMage classes: ninjutsu, Combat and the combat-step classes, CopyTokenFunction, TheNakedTime, ImpendingAbility, ThorGodOfThunder, TabletOfDiscovery, EarthbendTargetEffect, WarpAbility, SuperiorSpiderMan, ThreeStepsAhead, KaitoBaneOfNightmares, and the CounterUnlessPays family.
+   - It did not read: Cori, Icetill, Uldaros, Emeritus, Cultivator, Momo, Sage, Mistrise, Great Hall, the harmonize cards, Starting Town, Drum, Pollinator, Fountainport, Sapling Nursery, the Verges and Deceit.
+   - Process note: `/home/user/magefree/mage` is a blobless partial clone. The verifiers' `git show` reads fetched blobs into it, and an aborted `git grep` started an auto-pack. Refs and the working tree are unchanged. Later rounds should run git there with `-c gc.auto=0` and avoid `git grep` over HEAD.
+7. **Lanes w16 and w16b have merged** (e749812 and a34e68a). After T merges, re-check X01 for Uldaros copies, and TG-07.
+8. **Combat.** R2-F5 reviewed the whole Foundations path and found it correct apart from X14 and X15. It covered:
+   - damage division, trample, deathtouch, and the first-strike and double-strike damage waves;
+   - blocking legality, including menace and maximum-blocker limits;
+   - attack legality;
+   - attack and combat-damage triggers;
+   - vehicles and animated lands.
+
+   Not traced:
+   - CR 506.4's removal from combat when a permanent stops being a creature. No generic implementation was found, and no December case during combat was found either.
+   - Legacy combat (D6, refined in R2.2).
+9. **Frequencies are still estimates from deck counts.** Add the counters in R2.8.
+10. **Encoder.** Round 2 changes it only in two places:
+    - X14's fix changes `combat.attackers` in one rare state.
+    - X15's fix adds decision points in two combat steps.
+
+    Making the Q grant visible is task #11. The ninjutsu reveal (702.49b) was not checked.
+11. **New: Q1, Q2 and Q3 need sources outside this checkout,** either a judge or Gatherer and the printed card. Settle Q2 before training.
+
+## R2.8 Soak counters to add (lead ruling 9)
+
+Add these to the list in residual risk 9:
+- an activation auto-paid by tapping its own source (X13);
+- a ninjutsu resolving after its inherited planeswalker left, split into "left before the activation" (Q3) and "left after it" (X14);
+- combats where every declared attacker left before blockers were declared (X15);
+- Q copies that ceased with no offer while the activator had untapped non-automatic sources (X16);
+- every Q copy cast, to measure how much Q2 matters;
+- graveyard casts where both a permission and flashback applied (X17);
+- aborted casts of cards that had a cast permission (D10);
+- the critic's counter: a Treasure sacrificed while Sackville is on the battlefield, followed by a cast by the same player before the next pass.
+
+## Appendix R2-A: Merged, duplicate and dropped items
+
+| Item | Disposition | Reason |
+|---|---|---|
+| R2-F2-01 | merged into Q2 | same question as R2-F1-01 |
+| R2-F5-02 | merged into X14 | same defect as R2-F1-02 |
+| R2-F2-M2 | merged into D7 | same hand-only check as R2-F2-02 |
+| R2-F2-M1 | merged into X17 as its latent twin | same precedence root cause |
+| R2-F5-03 | DUPLICATE of D6 | Its London branch is the HarnessV2 London session that D6 already names. Its reachability claim was wrong: mixed seats are refused, not demoted to legacy combat. The configured trainer (lane/train standard_eval_v1.rs:128-131 → expanded_deck_training_v1.rs:3944) and the soak (`new_with_public_shroud_v1`) both use Foundations combat. D6's wording is refined in R2.2 |
+| R2-F1-03, in part | dropped | Entry with 4 loyalty and creature status are already tested (`tests/standard/standard_magezero_family_ef_v1.rs:17-36` and 63-78; `src/flat_v9_live_guard_tests.rs:124-128`). The path where Kaito attacks a player is TG-26 |
+| R2-F1-04(b) | dropped | Covered at HEAD by `tests/eternal/popular_w16_v1.rs:2280` (from 7611b22, merged at a34e68a) and :1565 |
+| R2-F1-04(c) | dropped | Unreachable: Three Steps Ahead is only in dimir-control and copies only "you control"; Spider-Man is only in dimir-reanimator; no deck changes control |
+| The "natural line" in R2-F1-02 (planeswalker killed before the activation) | moved to Q3 | A different rules case (506.4c) |
+| R2-F4-01, in part | narrowed to TG-58 | The general ordering (exile after a replacement still returns an earthbent land) is already tested at `tests/eternal/eternal_cube_c9a_v1.rs:1188-1201`. The Enduring trigger reads the committed event (trigger.rs:7757-7764), so no hook order is at risk |
+| R2-F4-02, the exile half | narrowed to TG-59 | Covered generically by `tests/eternal/eternal_vintage_e7b_v1.rs:1378-1393` |
+| R2-V1-M1 (i) and (ii) | already covered | R2-F2 traced how cast copies are counted under CR 707.12, and found that Thor, Tablet and Cori can't meet Icetill in these decks |
+| R2-F6's checked-correct summary | PLAUSIBLE, no finding of its own | The items its verifier found became X13 and X16. Its corrections are in R2.7 item 4 |
+| Refuted | none | — |
+
+## Appendix R2-B: Corrections that matter to test writers
+
+**Paths**
+- `resolution_cast_v1` lives at `src/resolution_cast_v1.rs`, mounted by `#[path]` at engine.rs:74-75. It is not under `src/engine/`.
+- The recipes for Soulstone Sanctuary and the Restless lands are in `/home/user/mtg-kernel_experiments/build_support/standard_lands_v1.rs`, at the repository root, not under `mtg-kernel/`.
+- `popular_w16_v1.rs` and its tests have different line numbers at c11d202 and a34e68a. Every other file cited is identical at both commits.
+
+**Rules**
+- Reversing an illegal action is CR 734.1-734.2. CR 726 is the monarch.
+- Ninjutsu is 702.49. Rule 508.4a is at cr_20261106.txt:2320.
+
+**Costs and setup**
+- Bitter Triumph needs its additional cost. Give the caster a spare card, or at least 3 life to pay.
+- Bitter Triumph plus two ninjutsu activations costs 8 mana.
+- Q's ETB shuffles the library first. Build the library as N lands plus exactly one nonland card, as `q_grants` does.
+- After a ninjutsu activation, priority returns to the activator (engine.rs:44153-44154).
+
+**Card facts**
+- Great Hall's {5} animation has no duration.
+- Three Steps Ahead is an instant, so it triggers an animated Great Hall.
+- Deck counts: Restless Reef is dm 2, dc 1, dr 4. Great Hall is 4c 4, dc 1.
+- Sear has no printed flashback.
+- "Jace tokens" means the Jace planeswalker tokens created by empower.
+- TG-02c and TG-12b are planned tests, not existing ones.
+- Masked Vandal and Ruin-Lurker Bat are not December cards.
+
+## Appendix R2-C: ID crosswalk
+
+- X13 = R2-F6 verifier item M1
+- X14 = R2-F1-02, R2-F5-02
+- X15 = R2-F5-01
+- X16 = R2-F6 verifier item M2
+- X17 = R2-F2-03, R2-F2-M1
+- D7 = R2-F2-02, R2-F2-M2
+- D8 = R2-F3-02
+- D9 = R2-F3-03
+- D10 = R2-F2-04
+- D6 refinement = R2-F5-03
+- Q2 = R2-F1-01, R2-F2-01
+- Q3 = R2-F1-02 verifier correction (2), R2-F5-02 verifier note
+- TG-53 = R2-F1-03
+- TG-54 = R2-F1-05
+- TG-55 = R2-F1-04(a)
+- TG-56 = R2-F1-06
+- TG-57 = R2-F3-01
+- TG-58 = R2-F4-01
+- TG-59 = R2-F4-02
+- TG-60 = R2-F4-M1
+- TG-61 = R2-V1-M1(iii)
