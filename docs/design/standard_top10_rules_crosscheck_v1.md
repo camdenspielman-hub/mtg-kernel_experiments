@@ -830,7 +830,13 @@ The working card list with ruling counts and deck membership is at `/tmp/claude-
 ## Lead rulings, round 2 (2026-12-13)
 
 1. **Q2 is settled.** The printed card (TRK 165, image checked on Scryfall) and the Oracle text both say "You may cast the copy." Neither says "without paying its mana cost". The copy is a paid cast, made during resolution under CR 608.2g. Q's rulings 2 and 3 describe a free cast and do not apply to this card. The engine stays as it is, and the tests that pin the paid cast stay.
-2. **Q3 stays open; it is a judge question.** X14's fix applies only when the planeswalker was still on the battlefield when ninjutsu was activated, using a capture-time marker. For Q3 the engine keeps its current behaviour, and no test asserts either answer.
+2. **Q3 is settled as reading (a) (lead ruling, 2026-12-18, confirmed by the user).** The rules text decides it; no judge is needed.
+   - CR 506.4c: once the planeswalker leaves, the returned creature "continues to be an attacking creature, although it is not attacking any player, planeswalker, or battle."
+   - CR 702.49c: Kaito "enters attacking the same player, planeswalker, or battle as the creature that was returned", and that is none.
+   - Kaito's ruling 3: ninjutsu fixes what Kaito attacks ("This is a rule specific to ninjutsu; in other cases ... that creature's controller chooses"), so 508.4's controller choice, reading (c), does not apply.
+   - CR 506.3c and 508.4a cover only a creature put onto the battlefield attacking a specific planeswalker that has left. Here no planeswalker is named, so reading (b) does not apply.
+   - Result: Kaito enters tapped as an unblocked attacking creature (508.4d) attacking nothing. He deals no combat damage, and he is a legal unblocked attacker to return for another ninjutsu. This is the engine's current behaviour.
+   - X14's fix keeps that: it applies only when the planeswalker was still on the battlefield at activation, using the capture-time marker. A test may now assert Q3. Lane C adds it if it is still open when the lane is reviewed; otherwise it is a follow-up in `tests/eternal/xcheck_combat_v1.rs`.
 3. **X13 goes to lane A now.** The lane edits only `mana.rs` `plan_activation_mana_v1`. The other `mana.rs` functions belong to lane T. The hunks are disjoint, so I accept the parallel edit.
 4. **X14 and X15 go to lane C now.** I accept that its `advance_step` hunk is disjoint from the other `engine.rs` hunks. X15's fix keeps the current skip when Foundations combat is off.
 5. **D8 and D9 go to lane H now.** D8 covers all three sites. Its two `effect.rs` hunks are disjoint from R1's.
@@ -1184,6 +1190,7 @@ If Q2 is ruled "free", the only mana left to pay here is Lively Dirge's spree su
   - (b) CR 508.4a applies by analogy, and Kaito is not attacking.
   - (c) CR 508.4's default applies, and Kaito's controller chooses what he attacks.
 - **Action:** get a judge ruling before any test asserts an answer. The shape of X14's fix depends on it.
+- **Settled 2026-12-18 as reading (a).** See round-2 lead ruling 2.
 
 ## R2.4 New test gaps
 
