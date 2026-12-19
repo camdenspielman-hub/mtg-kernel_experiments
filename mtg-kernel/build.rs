@@ -30,7 +30,7 @@
 //! tracked edit reruns it. On a dirty tree the flag can only become true again
 //! when every status record is gone, the first one included, so the script
 //! watches one dirty path (the witness, picked by
-//! `build_support/git_witness_v1.rs`) plus the Git config, `info/exclude` and
+//! `build_support/git_witness_v1.rs`) plus `info/exclude` and
 //! `info/attributes`, instead of every tracked path. A docs or data edit on a
 //! dirty tree then no longer reruns the script or rebuilds the crate. The
 //! witness is a tracked record when one exists; for an untracked (`??`)
@@ -40,9 +40,12 @@
 //! Known gaps: an untracked file added to a clean tree does not rerun the
 //! script (unchanged from the full watch). New, and only in the fail-safe
 //! direction (a stale `false` on a tree that has become clean): the witness's
-//! only change was a mode bit that is then reverted, or the only records were
+//! only change was a mode bit that is then reverted, the only records were
 //! untracked files that a newly created nested `.gitignore` or a global
-//! excludes file then hides.
+//! excludes file then hides, or a Git config change (`core.fileMode`,
+//! `core.excludesFile`, ...) hides the last records. The config is shared by
+//! every worktree, so watching it would rerun the script whenever any of them
+//! sets an upstream.
 
 mod build_eternal_c1a_v1;
 mod build_eternal_c1b_v1;
@@ -541,44 +544,39 @@ fn emit_commit_tree_rerun_inputs(repo_root: &Path, status: &[u8]) {
             .trim();
         emit_git_path_rerun_input(repo_root, reference);
     }
-    let witness = if status.is_empty() || full_worktree_watch_required() {
-        None
-    } else {
-        git_witness_v1::select_git_witness_v1(status, |path| {
+    let watch = git_witness_v1::worktree_watch_v1(
+        status,
+        full_worktree_watch_required(),
+        |path| {
             fs::symlink_metadata(repo_root.join(path))
                 .map(|metadata| metadata.file_type().is_file())
                 .unwrap_or(false)
-        })
-    };
-    if let Some(witness) = witness {
-        for name in ["config", "info/exclude", "info/attributes"] {
-            emit_git_path_rerun_input(repo_root, name);
-        }
-        if witness.untracked {
-            for rule_file in git_witness_v1::untracked_witness_rule_files_v1(&witness.path) {
-                let path = repo_root.join(rule_file);
-                if path.exists() {
-                    println!("cargo:rerun-if-changed={}", path.display());
-                }
+        },
+        |path| repo_root.join(path).exists(),
+    );
+    match watch {
+        git_witness_v1::WorktreeWatchV1::Witness(paths) => {
+            for name in git_witness_v1::WITNESS_GIT_PATHS_V1 {
+                emit_git_path_rerun_input(repo_root, name);
+            }
+            for path in paths {
+                println!("cargo:rerun-if-changed={}", repo_root.join(path).display());
             }
         }
-        println!(
-            "cargo:rerun-if-changed={}",
-            repo_root.join(&witness.path).display()
-        );
-    } else {
-        let tracked = git_output(
-            repo_root,
-            &["ls-files", "-z"],
-            "tracked worktree rerun inputs",
-        );
-        for path in tracked
-            .split(|byte| *byte == 0)
-            .filter(|path| !path.is_empty())
-        {
-            let path = std::str::from_utf8(path)
-                .expect("tracked paths must be UTF-8 for Cargo rerun binding");
-            println!("cargo:rerun-if-changed={}", repo_root.join(path).display());
+        git_witness_v1::WorktreeWatchV1::AllTracked => {
+            let tracked = git_output(
+                repo_root,
+                &["ls-files", "-z"],
+                "tracked worktree rerun inputs",
+            );
+            for path in tracked
+                .split(|byte| *byte == 0)
+                .filter(|path| !path.is_empty())
+            {
+                let path = std::str::from_utf8(path)
+                    .expect("tracked paths must be UTF-8 for Cargo rerun binding");
+                println!("cargo:rerun-if-changed={}", repo_root.join(path).display());
+            }
         }
     }
     for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"] {

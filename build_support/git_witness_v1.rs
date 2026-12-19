@@ -11,8 +11,10 @@
 //! need not rerun the script (and rebuild the crate).
 //!
 //! The selection here is a pure function over `git status --porcelain=v1 -z`
-//! output; `mtg-kernel/build.rs` and `mtg-kernel/tests/build_witness_v1.rs`
-//! both include this file with `#[path]`.
+//! output and two file-system probes ([`worktree_watch_v1`]); the build script
+//! only prints what it returns. `mtg-kernel/build.rs` and
+//! `mtg-kernel/tests/build_witness_v1.rs` both include this file with
+//! `#[path]`; the test also runs it on the status of real Git repositories.
 
 /// The dirty path the build script watches in place of every tracked path.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -140,4 +142,55 @@ pub fn untracked_witness_rule_files_v1(witness: &str) -> Vec<String> {
             [".gitignore", ".gitattributes"].map(|name| format!("{directory}{name}"))
         })
         .collect()
+}
+
+/// Git metadata files, named for `git rev-parse --git-path`, that a witness
+/// watch adds to the always-watched HEAD, reflog, index and refs. Both live in
+/// the common Git directory and can only hide untracked records, so they guard
+/// the fail-safe direction (a stale `false`). The Git config is deliberately
+/// not watched: every worktree of the repository shares it, so `git push -u`
+/// or a new upstream in any of them would rerun the script; the config changes
+/// that can turn a dirty tree clean are among the documented fail-safe gaps.
+pub const WITNESS_GIT_PATHS_V1: [&str; 2] = ["info/exclude", "info/attributes"];
+
+/// What the build script watches in the worktree, besides HEAD, its reflog,
+/// the index, packed-refs and the branch ref, which it always watches.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WorktreeWatchV1 {
+    /// Every tracked path (`git ls-files`).
+    AllTracked,
+    /// [`WITNESS_GIT_PATHS_V1`] and these repository-relative paths: the
+    /// existing rule files of an untracked witness, root first, then the
+    /// witness itself.
+    Witness(Vec<String>),
+}
+
+/// The worktree watch for `status` (`git --no-optional-locks status
+/// --porcelain=v1 -z --untracked-files=all`, the output the clean flag is
+/// computed from). A clean tree, a build that must keep the full watch
+/// (`full_watch_required`) and a status without a qualifying record keep
+/// every tracked path; otherwise the witness from [`select_git_witness_v1`].
+/// `is_regular_file` and `exists` probe repository-relative paths.
+pub fn worktree_watch_v1(
+    status: &[u8],
+    full_watch_required: bool,
+    is_regular_file: impl Fn(&str) -> bool,
+    exists: impl Fn(&str) -> bool,
+) -> WorktreeWatchV1 {
+    if status.is_empty() || full_watch_required {
+        return WorktreeWatchV1::AllTracked;
+    }
+    let Some(witness) = select_git_witness_v1(status, is_regular_file) else {
+        return WorktreeWatchV1::AllTracked;
+    };
+    let mut paths = Vec::new();
+    if witness.untracked {
+        paths.extend(
+            untracked_witness_rule_files_v1(&witness.path)
+                .into_iter()
+                .filter(|path| exists(path.as_str())),
+        );
+    }
+    paths.push(witness.path);
+    WorktreeWatchV1::Witness(paths)
 }
