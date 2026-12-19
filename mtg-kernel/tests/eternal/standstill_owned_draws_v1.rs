@@ -834,10 +834,15 @@ fn copied_standstill_replacements(
 /// This save was taken on the second offer, after dredging the first Thug.
 #[test]
 fn released_copied_standstill_keeps_the_remaining_offer() {
-    let mut state: GameState = serde_json::from_reader(flate2::read::GzDecoder::new(
-        &include_bytes!("../fixtures/standstill_ebf636b8c.json.gz")[..],
-    ))
+    let mut json = Vec::new();
+    std::io::Read::read_to_end(
+        &mut flate2::read::GzDecoder::new(
+            &include_bytes!("../fixtures/standstill_ebf636b8c.json.gz")[..],
+        ),
+        &mut json,
+    )
     .unwrap();
+    let mut state: GameState = serde_json::from_slice(&json).unwrap();
     state = restored(&state);
     let Some(Decision::ChooseEffectTargets {
         player,

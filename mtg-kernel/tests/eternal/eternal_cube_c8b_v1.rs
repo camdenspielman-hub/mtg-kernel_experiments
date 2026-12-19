@@ -1280,7 +1280,7 @@ fn springheart_nantuko_bestow_from_graveyard_via_lurrus_consumes_permission_and_
     // Snapshot restore validation while the Bestow-from-graveyard spell is on the stack.
     let snapshot = serde_json::to_string(&state).expect("serialize stack snapshot");
     let mut restored: GameState =
-        serde_json::from_str(&snapshot).expect("deserialize stack snapshot");
+        serde_json::from_slice(snapshot.as_bytes()).expect("deserialize stack snapshot");
     settled(&mut restored);
     assert_eq!(zone(&restored, nantuko), Zone::Battlefield);
     assert!(has_type(&restored, nantuko, CardType::Enchantment));
@@ -1333,7 +1333,7 @@ fn springheart_nantuko_bestow_from_graveyard_via_serra_paragon_consumes_permissi
     // Snapshot restore validation while the Bestow-from-graveyard spell is on the stack.
     let snapshot = serde_json::to_string(&state).expect("serialize stack snapshot");
     let mut restored: GameState =
-        serde_json::from_str(&snapshot).expect("deserialize stack snapshot");
+        serde_json::from_slice(snapshot.as_bytes()).expect("deserialize stack snapshot");
     settled(&mut restored);
     assert_eq!(zone(&restored, nantuko), Zone::Battlefield);
     assert!(has_type(&restored, nantuko, CardType::Enchantment));
@@ -1407,7 +1407,7 @@ fn springheart_nantuko_library_bestow_future_sight_allowed_and_citadel_normal_on
     );
     let snapshot = serde_json::to_string(&state).expect("serialize library bestow snapshot");
     let mut restored: GameState =
-        serde_json::from_str(&snapshot).expect("deserialize library bestow snapshot");
+        serde_json::from_slice(snapshot.as_bytes()).expect("deserialize library bestow snapshot");
     settled(&mut restored);
     assert_eq!(zone(&restored, nantuko), Zone::Battlefield);
     assert!(has_subtype(&restored, nantuko, Subtype::Aura));
@@ -1520,7 +1520,7 @@ fn springheart_nantuko_library_bestow_with_future_sight_and_citadel_overlap() {
     // Stack snapshot restore succeeds while Future Sight is still on battlefield.
     let snapshot = serde_json::to_string(&state).expect("serialize overlap bestow snapshot");
     let mut restored: GameState =
-        serde_json::from_str(&snapshot).expect("deserialize overlap bestow snapshot");
+        serde_json::from_slice(snapshot.as_bytes()).expect("deserialize overlap bestow snapshot");
     settled(&mut restored);
     assert_eq!(zone(&restored, nantuko), Zone::Battlefield);
     assert!(has_type(&restored, nantuko, CardType::Enchantment));

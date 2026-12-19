@@ -661,11 +661,16 @@ fn peer_miracle_preserves_the_original_library_count_and_life_loss() {
 /// first. Peer had a Mogg Fanatic activation above it. Decree destroyed one
 /// creature after Fanatic sacrificed itself. Tersa discarded after Putrid Imp.
 fn released_saves() -> std::collections::BTreeMap<String, GameState> {
-    let saves: std::collections::BTreeMap<String, GameState> =
-        serde_json::from_reader(flate2::read::GzDecoder::new(
+    let mut json = Vec::new();
+    std::io::Read::read_to_end(
+        &mut flate2::read::GzDecoder::new(
             &include_bytes!("../fixtures/draw_choices_51a72f253.json.gz")[..],
-        ))
-        .unwrap();
+        ),
+        &mut json,
+    )
+    .unwrap();
+    let saves: std::collections::BTreeMap<String, GameState> =
+        serde_json::from_slice(&json).unwrap();
     assert!(saves.keys().map(String::as_str).eq([
         "decree",
         "discard",

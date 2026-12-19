@@ -3,7 +3,9 @@ use super::prevention_order_no_hallow_v1::{choose_public, combat_choice};
 use super::{life, restored, settled, shields, Action, Decision, GameState, Target, P0, P1};
 
 fn load(bytes: &[u8]) -> GameState {
-    serde_json::from_reader(flate2::read::GzDecoder::new(bytes)).unwrap()
+    let mut json = Vec::new();
+    std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(bytes), &mut json).unwrap();
+    serde_json::from_slice(&json).unwrap()
 }
 
 // Produced by fdb210d57 with real Strands (red), Hallow on Sprite, and a

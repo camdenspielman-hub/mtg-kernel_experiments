@@ -3040,7 +3040,7 @@ fn absorbing_man_copying_enduring_innocence_dies_returns_as_enchantment_and_rest
     // Snapshot and restore with the trigger on the stack; both live and restored
     // states must validate and resolve identically.
     let encoded = serde_json::to_string(&state).unwrap();
-    let mut restored: GameState = serde_json::from_str(&encoded).unwrap();
+    let mut restored: GameState = serde_json::from_slice(encoded.as_bytes()).unwrap();
     for branch in [&mut state, &mut restored] {
         settled(branch);
         assert_eq!(branch.engine.halted, None);
@@ -3108,7 +3108,7 @@ fn absorbing_man_copying_enduring_innocence_in_two_trigger_order_batch_resolves_
 
         // Snapshot and restore while paused at OrderTriggers.
         let encoded = serde_json::to_string(&state).unwrap();
-        let mut restored: GameState = serde_json::from_str(&encoded).unwrap();
+        let mut restored: GameState = serde_json::from_slice(encoded.as_bytes()).unwrap();
         for branch in [&mut state, &mut restored] {
             engine::step(branch, Action::OrderTriggers(perm.clone()))
                 .expect("valid OrderTriggers must not fail placement validation");

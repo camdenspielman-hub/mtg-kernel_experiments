@@ -1725,7 +1725,7 @@ fn chain_of_vapor_copied_twice_restores_after_both_copies_cease() {
         .collect();
     assert_eq!(copies.len(), 2, "both copies name the chain's root");
     let mut restored: GameState =
-        serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();
+        serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
     let decision = engine::advance_until_decision(&mut restored);
     assert!(!matches!(decision, Decision::Halted { .. }), "{decision:?}");
 }

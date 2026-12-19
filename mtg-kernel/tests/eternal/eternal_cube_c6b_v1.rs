@@ -1971,7 +1971,7 @@ fn seasoned_draws_offer_competing_replacements_and_preserve_discard_counts() {
             // A suspended draw must preserve Pyromancer's count and the
             // exact unchanged root frames through a state round trip.
             let snapshot = serde_json::to_string(&state).expect("serialize draw choice");
-            state = serde_json::from_str(&snapshot).expect("restore draw choice");
+            state = serde_json::from_slice(snapshot.as_bytes()).expect("restore draw choice");
             if win {
                 act(&mut state, Action::ChooseEffectTarget(Target::Object(jace)));
                 assert!(matches!(
@@ -2305,7 +2305,8 @@ fn sphinx_death_uses_departure_lki_after_source_changes_zone_again_and_replays()
     assert_eq!(state.stack.len(), 1);
     event::propose_and_commit(&mut state, ProposedEvent::zone_change(source, Zone::Hand));
     let snapshot = serde_json::to_string(&state).expect("serialize death trigger");
-    let mut replay: GameState = serde_json::from_str(&snapshot).expect("restore death trigger");
+    let mut replay: GameState =
+        serde_json::from_slice(snapshot.as_bytes()).expect("restore death trigger");
     settled(&mut state);
     settled(&mut replay);
     assert_eq!(state, replay);
@@ -2476,7 +2477,7 @@ fn fanatic_returning_metamorph_offers_copy_before_entry_and_replays() {
     assert_eq!(state.objects.get(metamorph).zone_change_count, generation);
     assert_eq!(state.objects.get(metamorph).v4.lifelink_keyword_counters, 0);
     let mut replay: GameState =
-        serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();
+        serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
     assert_eq!(next(&mut replay), choice);
     let hand_before = state.players[0].hand.len();
     for game in [&mut state, &mut replay] {
@@ -2638,7 +2639,8 @@ fn fanatic_return_survives_source_leaving_with_lifelink_counter_and_replays() {
     on_the_stack(&mut state);
     event::propose_and_commit(&mut state, ProposedEvent::zone_change(source, Zone::Exile));
     let snapshot = serde_json::to_string(&state).expect("serialize reanimation");
-    let mut replay: GameState = serde_json::from_str(&snapshot).expect("restore reanimation");
+    let mut replay: GameState =
+        serde_json::from_slice(snapshot.as_bytes()).expect("restore reanimation");
     settled(&mut state);
     settled(&mut replay);
     assert_eq!(state, replay);

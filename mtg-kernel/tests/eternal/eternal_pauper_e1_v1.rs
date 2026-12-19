@@ -1069,7 +1069,7 @@ fn inventors_axe_gives_energy_attaches_on_entry_and_equips_for_energy() {
     assert_eq!(power_toughness(&state, first), (3, 1));
 
     // Energy survives a state round trip.
-    state = serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();
+    state = serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
     assert_eq!(energy(&state, P0), 2);
 
     // Equip--Pay {E}{E}, as a sorcery.
