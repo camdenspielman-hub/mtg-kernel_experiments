@@ -28,16 +28,6 @@ sha2 = { version = "0.10", features = ["compress"] }
 zstd = { version = "=0.11.2", default-features = false }
 
 [features]
-# Every bin that no integration test runs through CARGO_BIN_EXE_<name>
-# requires this default-on feature (the [[bin]] tables at the end of this
-# file declare the auto-discovered ones only to gate them). Default builds,
-# --bin builds and clippy --all-targets still build every bin. A test-only
-# build can pass --no-default-features with its usual --features: the
-# activated feature set, and so the library unit, is then exactly what it
-# was before this feature existed, and only the tests' bins are linked.
-# New bins should carry it unless a test runs them.
-default = ["tool-bins"]
-tool-bins = []
 viewer-recording-v1 = ["gameplay-decision-trace-v1"]
 saved-input-scalar-diagnostic = []
 gameplay-checkpoint-reconstruction-v1 = ["gameplay-decision-trace-v1"]
@@ -120,22 +110,22 @@ checkpoint-codec-bench-v1 = []
 [[bin]]
 name = "kernel_limited_common_env"
 path = "src/bin/kernel_limited_common_env.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_common_env_v2"
 path = "src/bin/kernel_limited_common_env_v2.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_common_env_v3"
 path = "src/bin/kernel_limited_common_env_v3.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_elenda_env_v4"
 path = "src/bin/kernel_limited_elenda_env_v4.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "mtg-kernel-native"
@@ -145,17 +135,17 @@ required-features = ["native-training-store-v2-production"]
 [[bin]]
 name = "viewer_capture_v1"
 path = "src/bin/viewer_capture_v1.rs"
-required-features = ["viewer-recording-v1", "tool-bins"]
+required-features = ["viewer-recording-v1"]
 
 [[bin]]
 name = "viewer_replay_v1"
 path = "src/bin/viewer_replay_v1.rs"
-required-features = ["viewer-recording-v1", "tool-bins"]
+required-features = ["viewer-recording-v1"]
 
 [[bin]]
 name = "viewer_spy_capture_v1"
 path = "src/bin/viewer_spy_capture_v1.rs"
-required-features = ["viewer-recording-v1", "tool-bins"]
+required-features = ["viewer-recording-v1"]
 
 # Cycle-4 arm launcher. Gated behind the same two features the production
 # CUDA training lane already requires: the Windows-only production Store
@@ -167,7 +157,6 @@ path = "src/bin/cycle4_arm_v1.rs"
 required-features = [
     "native-training-store-v2-production",
     "experimental-burn-net8-packed-cuda-v1",
-    "tool-bins",
 ]
 
 # Cycle-4 arm run-record builder. Gated behind exactly the same two features
@@ -180,7 +169,6 @@ path = "src/bin/cycle4_run_record_v1.rs"
 required-features = [
     "native-training-store-v2-production",
     "experimental-burn-net8-packed-cuda-v1",
-    "tool-bins",
 ]
 
 # Inference-only export of a validated Store checkpoint to the frozen
@@ -189,7 +177,7 @@ required-features = [
 [[bin]]
 name = "native_checkpoint_export_v1"
 path = "src/bin/native_checkpoint_export_v1.rs"
-required-features = ["native-training-store-v2-production", "tool-bins"]
+required-features = ["native-training-store-v2-production"]
 
 [[example]]
 name = "cube_b_census_v1"
@@ -258,12 +246,12 @@ required-features = ["checkpoint-codec-bench-v1"]
 [[bin]]
 name = "saved_input_scalar_diagnostic"
 path = "src/bin/saved_input_scalar_diagnostic.rs"
-required-features = ["saved-input-scalar-diagnostic", "tool-bins"]
+required-features = ["saved-input-scalar-diagnostic"]
 
 [[bin]]
 name = "gameplay_checkpoint_reconstruction_v1"
 path = "src/bin/gameplay_checkpoint_reconstruction_v1.rs"
-required-features = ["gameplay-checkpoint-reconstruction-v1", "tool-bins"]
+required-features = ["gameplay-checkpoint-reconstruction-v1"]
 
 [build-dependencies]
 semver = "1"
@@ -274,7 +262,7 @@ toml = "0.8"
 
 [[bin]]
 name = "cube_human_pod_v1"
-required-features = ["eternal-fixtures", "tool-bins"]
+required-features = ["eternal-fixtures"]
 
 [dev-dependencies]
 semver = "1"
@@ -304,438 +292,206 @@ required-features = ["s-learner-profile-v1"]
 [[bin]]
 name = "kernel_limited_prepared_env_v5"
 path = "src/bin/kernel_limited_prepared_env_v5.rs"
-required-features = ["tool-bins"]
 
 [[bin]]
 name = "kernel_limited_next_five_env_v6"
 path = "src/bin/kernel_limited_next_five_env_v6.rs"
-required-features = ["tool-bins"]
 
 [[bin]]
 name = "kernel_limited_graveyard_return_env_v7"
 path = "src/bin/kernel_limited_graveyard_return_env_v7.rs"
-required-features = ["tool-bins"]
 
 [[bin]]
 name = "kernel_limited_call_env_v8"
 path = "src/bin/kernel_limited_call_env_v8.rs"
-required-features = ["tool-bins"]
 
 [[bin]]
 name = "kernel_limited_end_turn_env_v9"
 path = "src/bin/kernel_limited_end_turn_env_v9.rs"
-required-features = ["tool-bins"]
 
 [[bin]]
 name = "kernel_limited_genesis_wave_env_v10"
 path = "src/bin/kernel_limited_genesis_wave_env_v10.rs"
-required-features = ["tool-bins"]
 
 [[bin]]
 name = "kernel_limited_vivien_env_v11"
 path = "src/bin/kernel_limited_vivien_env_v11.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_muldrotha_env_v12"
 path = "src/bin/kernel_limited_muldrotha_env_v12.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_tinybones_env_v13"
 path = "src/bin/kernel_limited_tinybones_env_v13.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_liliana_env_v14"
 path = "src/bin/kernel_limited_liliana_env_v14.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_chandra_env_v15"
 path = "src/bin/kernel_limited_chandra_env_v15.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_kaito_env_v16"
 path = "src/bin/kernel_limited_kaito_env_v16.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_return_env_v1"
 path = "src/bin/kernel_limited_return_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_v68_v75_env_v1"
 path = "src/bin/kernel_limited_v68_v75_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_artist_env_v1"
 path = "src/bin/kernel_limited_artist_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_chosen_type_env_v1"
 path = "src/bin/kernel_limited_chosen_type_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_niv_env_v1"
 path = "src/bin/kernel_limited_niv_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_embercleave_env_v1"
 path = "src/bin/kernel_limited_embercleave_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_zimone_env_v1"
 path = "src/bin/kernel_limited_zimone_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_omniscience_env_v1"
 path = "src/bin/kernel_limited_omniscience_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_tutelage_env_v1"
 path = "src/bin/kernel_limited_tutelage_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_mixed_env_v1"
 path = "src/bin/kernel_limited_mixed_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_moon_env_v1"
 path = "src/bin/kernel_limited_moon_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_leyline_axe_env_v1"
 path = "src/bin/kernel_limited_leyline_axe_env_v1.rs"
-required-features = ["tool-bins"]
 
 [[bin]]
 name = "kernel_limited_lathril_env_v1"
 path = "src/bin/kernel_limited_lathril_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_progenitus_env_v1"
 path = "src/bin/kernel_limited_progenitus_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_aberration_env_v1"
 path = "src/bin/kernel_limited_aberration_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 [[bin]]
 name = "kernel_limited_electroduplicate_env_v1"
 path = "src/bin/kernel_limited_electroduplicate_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_edict_env_v1"
 path = "src/bin/kernel_limited_edict_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_match_v1"
 path = "src/bin/kernel_limited_match_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_curator_env_v1"
 path = "src/bin/kernel_limited_curator_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_greatwurm_env_v1"
 path = "src/bin/kernel_limited_greatwurm_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_training_v1"
 path = "src/bin/kernel_limited_training_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_campaign_v1"
 path = "src/bin/kernel_limited_campaign_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_drakuseth_env_v1"
 path = "src/bin/kernel_limited_drakuseth_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_loot_env_v1"
 path = "src/bin/kernel_limited_loot_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_kykar_env_v1"
 path = "src/bin/kernel_limited_kykar_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_sphinx_lore_env_v1"
 path = "src/bin/kernel_limited_sphinx_lore_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_harvester_env_v1"
 path = "src/bin/kernel_limited_harvester_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_fiend_artisan_env_v1"
 path = "src/bin/kernel_limited_fiend_artisan_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_etali_primal_storm_env_v1"
 path = "src/bin/kernel_limited_etali_primal_storm_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_thousand_year_storm_env_v1"
 path = "src/bin/kernel_limited_thousand_year_storm_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
+required-features = ["limited-fdn-fixtures"]
 
 [[bin]]
 name = "kernel_limited_full_pool_env_v1"
 path = "src/bin/kernel_limited_full_pool_env_v1.rs"
-required-features = ["limited-fdn-fixtures", "tool-bins"]
-
-# Auto-discovered bins, declared only to gate them behind tool-bins (names
-# and paths exactly as autodiscovery resolves them; autobins stays on). The
-# bins the integration tests run through CARGO_BIN_EXE stay undeclared and
-# ungated, and so does the card semantics table generator: its own check
-# refuses any file outside its directory, this one included, that names it.
-[[bin]]
-name = "b_width_prescreen_v1"
-path = "src/bin/b_width_prescreen_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "brewing_b0_candidates_v1"
-path = "src/bin/brewing_b0_candidates_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "card_semantics_e1"
-path = "src/bin/card_semantics_e1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "card_wave_transfer_v1"
-path = "src/bin/card_wave_transfer_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "checkpoint_container_v1"
-path = "src/bin/checkpoint_container_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "checkpoint_shadow_stdio_v1"
-path = "src/bin/checkpoint_shadow_stdio_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "cycle4_refresh_build_v1"
-path = "src/bin/cycle4_refresh_build_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "cycle4_routing_v1"
-path = "src/bin/cycle4_routing_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "expanded_deck_training_v1"
-path = "src/bin/expanded_deck_training_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "gate_color_diagnostic_v1"
-path = "src/bin/gate_color_diagnostic_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "human_match_v1"
-path = "src/bin/human_match_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "human_match_v2"
-path = "src/bin/human_match_v2.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "learned_sideboard_v1"
-path = "src/bin/learned_sideboard_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "native_expanded_training_run_v1"
-path = "src/bin/native_expanded_training_run_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "native_inference_export_roundtrip_v1"
-path = "src/bin/native_inference_export_roundtrip_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "no_state_digest_convert_v1"
-path = "src/bin/no_state_digest_convert_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "own_registration_evaluation_v1"
-path = "src/bin/own_registration_evaluation_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "own_registration_training_v1"
-path = "src/bin/own_registration_training_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "phase1_bo3_collect_v1"
-path = "src/bin/phase1_bo3_collect_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "phase1_bo3_trainable_v1"
-path = "src/bin/phase1_bo3_trainable_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "phase1_fresh_initialization_v1"
-path = "src/bin/phase1_fresh_initialization_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "public_cost_catalog_v1"
-path = "src/bin/public_cost_catalog_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "public_entropy_gradient_probe_v1"
-path = "src/bin/public_entropy_gradient_probe_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "public_feature_evaluation_v1"
-path = "src/bin/public_feature_evaluation_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "public_feature_training_v1"
-path = "src/bin/public_feature_training_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "public_policy_replay_audit_v1"
-path = "src/bin/public_policy_replay_audit_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "public_ppo_qualification_v1"
-path = "src/bin/public_ppo_qualification_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "public_terminal_fixture_v1"
-path = "src/bin/public_terminal_fixture_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "public_terminal_tactics_v1"
-path = "src/bin/public_terminal_tactics_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "public_terminal_teacher_step_v1"
-path = "src/bin/public_terminal_teacher_step_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "public_terminal_teacher_v1"
-path = "src/bin/public_terminal_teacher_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "registry_transfer_v1"
-path = "src/bin/registry_transfer_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "regret_census_v1"
-path = "src/bin/regret_census_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "rules_vector_v1"
-path = "src/bin/rules_vector_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "s_transformer_v1"
-path = "src/bin/s_transformer_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "s_update_fixture_v1"
-path = "src/bin/s_update_fixture_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "spellbench_kernel_catalog"
-path = "src/bin/spellbench_kernel_catalog.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "spellbench_qualify_v1"
-path = "src/bin/spellbench_qualify_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "stack_feature_training_v1"
-path = "src/bin/stack_feature_training_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "stack_policy_replay_v1"
-path = "src/bin/stack_policy_replay_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "stack_sensitivity_v1"
-path = "src/bin/stack_sensitivity_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "tts_s1_corpus_v1"
-path = "src/bin/tts_s1_corpus_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "tts_s1_replay_v1"
-path = "src/bin/tts_s1_replay_v1.rs"
-required-features = ["tool-bins"]
-
-[[bin]]
-name = "xmage_observed_inference_v1"
-path = "src/bin/xmage_observed_inference_v1.rs"
-required-features = ["tool-bins"]
+required-features = ["limited-fdn-fixtures"]
