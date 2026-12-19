@@ -21,6 +21,28 @@
 //! complete rustc-input attestation; it does not claim to capture toolchain,
 //! environment, proc-macro, generated, or every dependency byte consumed by
 //! compilation.
+//!
+//! Rerun inputs of that binding. Its only worktree-dependent value is the
+//! clean flag (`git status --porcelain=v1 --untracked-files=all` is empty);
+//! HEAD, the tree id and the tracked-tree digest come from the commit, so the
+//! script always watches HEAD, its reflog, the index, packed-refs and the
+//! branch ref. On a clean tree it also watches every tracked path, so any
+//! tracked edit reruns it. On a dirty tree the flag can only become true again
+//! when every status record is gone, the first one included, so the script
+//! watches one dirty path (the witness, picked by
+//! `build_support/git_witness_v1.rs`) plus the Git config, `info/exclude` and
+//! `info/attributes`, instead of every tracked path. A docs or data edit on a
+//! dirty tree then no longer reruns the script or rebuilds the crate. The
+//! witness is a tracked record when one exists; for an untracked (`??`)
+//! witness the `.gitignore` and `.gitattributes` files on its directory chain
+//! are watched too. The full watch is kept when no record qualifies (only
+//! deletions or renames, say) and for Windows production-store builds.
+//! Known gaps: an untracked file added to a clean tree does not rerun the
+//! script (unchanged from the full watch). New, and only in the fail-safe
+//! direction (a stale `false` on a tree that has become clean): the witness's
+//! only change was a mode bit that is then reverted, or the only records were
+//! untracked files that a newly created nested `.gitignore` or a global
+//! excludes file then hides.
 
 mod build_eternal_c1a_v1;
 mod build_eternal_c1b_v1;
@@ -132,6 +154,8 @@ mod build_popular_w15_v1;
 #[cfg(feature = "popular-202612-fixtures")]
 mod build_popular_w16_v1;
 mod build_standard_v1;
+#[path = "../build_support/git_witness_v1.rs"]
+mod git_witness_v1;
 #[allow(dead_code)]
 #[path = "../build_support/native_store_build_capture_v1.rs"]
 mod native_store_build_capture_v1;
@@ -493,7 +517,16 @@ fn emit_git_path_rerun_input(repo_root: &Path, name: &str) {
     }
 }
 
-fn emit_commit_tree_rerun_inputs(repo_root: &Path) {
+/// Windows production-store builds keep the full tracked-path watch: their
+/// build capture binds the exact manifests and Git identity.
+fn full_worktree_watch_required() -> bool {
+    env::var_os("CARGO_FEATURE_NATIVE_TRAINING_STORE_V2_PRODUCTION").is_some()
+        && env::var_os("CARGO_CFG_TARGET_OS").is_some_and(|os| os == "windows")
+}
+
+/// `status` is the `git status --porcelain=v1 -z --untracked-files=all`
+/// output the clean flag is computed from; see the file header for the rule.
+fn emit_commit_tree_rerun_inputs(repo_root: &Path, status: &[u8]) {
     for name in ["HEAD", "logs/HEAD", "index", "packed-refs"] {
         emit_git_path_rerun_input(repo_root, name);
     }
@@ -508,18 +541,45 @@ fn emit_commit_tree_rerun_inputs(repo_root: &Path) {
             .trim();
         emit_git_path_rerun_input(repo_root, reference);
     }
-    let tracked = git_output(
-        repo_root,
-        &["ls-files", "-z"],
-        "tracked worktree rerun inputs",
-    );
-    for path in tracked
-        .split(|byte| *byte == 0)
-        .filter(|path| !path.is_empty())
-    {
-        let path =
-            std::str::from_utf8(path).expect("tracked paths must be UTF-8 for Cargo rerun binding");
-        println!("cargo:rerun-if-changed={}", repo_root.join(path).display());
+    let witness = if status.is_empty() || full_worktree_watch_required() {
+        None
+    } else {
+        git_witness_v1::select_git_witness_v1(status, |path| {
+            fs::symlink_metadata(repo_root.join(path))
+                .map(|metadata| metadata.file_type().is_file())
+                .unwrap_or(false)
+        })
+    };
+    if let Some(witness) = witness {
+        for name in ["config", "info/exclude", "info/attributes"] {
+            emit_git_path_rerun_input(repo_root, name);
+        }
+        if witness.untracked {
+            for rule_file in git_witness_v1::untracked_witness_rule_files_v1(&witness.path) {
+                let path = repo_root.join(rule_file);
+                if path.exists() {
+                    println!("cargo:rerun-if-changed={}", path.display());
+                }
+            }
+        }
+        println!(
+            "cargo:rerun-if-changed={}",
+            repo_root.join(&witness.path).display()
+        );
+    } else {
+        let tracked = git_output(
+            repo_root,
+            &["ls-files", "-z"],
+            "tracked worktree rerun inputs",
+        );
+        for path in tracked
+            .split(|byte| *byte == 0)
+            .filter(|path| !path.is_empty())
+        {
+            let path = std::str::from_utf8(path)
+                .expect("tracked paths must be UTF-8 for Cargo rerun binding");
+            println!("cargo:rerun-if-changed={}", repo_root.join(path).display());
+        }
     }
     for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"] {
         println!("cargo:rerun-if-env-changed={name}");
@@ -527,7 +587,22 @@ fn emit_commit_tree_rerun_inputs(repo_root: &Path) {
 }
 
 fn configure_commit_tree_binding(repo_root: &Path) {
-    emit_commit_tree_rerun_inputs(repo_root);
+    let status = git_output(
+        repo_root,
+        // --no-optional-locks: refreshing the index here would change a
+        // watched file and rerun this script on the next cargo command.
+        // -z only changes the framing; the output is empty exactly when the
+        // plain porcelain output is.
+        &[
+            "--no-optional-locks",
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=all",
+        ],
+        "build source status",
+    );
+    emit_commit_tree_rerun_inputs(repo_root, &status);
     let head = git_text(repo_root, &["rev-parse", "HEAD"], "build HEAD binding");
     if head.len() != 40
         || !head
@@ -549,18 +624,6 @@ fn configure_commit_tree_binding(repo_root: &Path) {
     {
         panic!("build Git tree binding is not a lowercase SHA-1 tree id");
     }
-    let status = git_output(
-        repo_root,
-        // --no-optional-locks: refreshing the index here would change a
-        // watched file and rerun this script on the next cargo command.
-        &[
-            "--no-optional-locks",
-            "status",
-            "--porcelain=v1",
-            "--untracked-files=all",
-        ],
-        "build source status",
-    );
     let clean = status.is_empty();
     let tree_sha256 = tracked_tree_sha256(repo_root, &head);
     println!("cargo:rustc-env=MTG_KERNEL_BUILD_GIT_HEAD={head}");

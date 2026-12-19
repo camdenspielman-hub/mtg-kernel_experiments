@@ -610,17 +610,24 @@ fn write_generated_source_v1(out_dir: &Path, source: &str) -> CaptureResultV1<()
         .map_err(|_| capture_error("native_store_generated_capture_write_failed"))
 }
 
+/// The manifests and lock file are read only by the Windows production
+/// capture, so only that build watches them: elsewhere a manifest edit (a
+/// new bin, say) would rerun the build script for an output that cannot
+/// change. The environment lines are emitted for every build, so enabling
+/// the production feature or changing the target still reruns it.
 #[cfg(not(test))]
-fn emit_rerun_inputs_v1(crate_manifest_dir: &Path) {
+fn emit_rerun_inputs_v1(crate_manifest_dir: &Path, capture_files_read: bool) {
     let repo_root = crate_manifest_dir
         .parent()
         .expect("CARGO_MANIFEST_DIR must have a parent");
-    for path in [
-        repo_root.join("Cargo.toml"),
-        crate_manifest_dir.join("Cargo.toml"),
-        repo_root.join("Cargo.lock"),
-    ] {
-        println!("cargo:rerun-if-changed={}", path.display());
+    if capture_files_read {
+        for path in [
+            repo_root.join("Cargo.toml"),
+            crate_manifest_dir.join("Cargo.toml"),
+            repo_root.join("Cargo.lock"),
+        ] {
+            println!("cargo:rerun-if-changed={}", path.display());
+        }
     }
     for name in [
         PRODUCTION_FEATURE_ENV_V1,
@@ -769,15 +776,19 @@ fn emit_git_identity_rerun_inputs_v1(repo_root: &Path) -> CaptureResultV1<()> {
 
 #[cfg(not(test))]
 pub(crate) fn configure_native_store_build_capture_v1(crate_manifest_dir: &Path, out_dir: &Path) {
-    emit_rerun_inputs_v1(crate_manifest_dir);
     let production_feature_enabled = std::env::var_os(PRODUCTION_FEATURE_ENV_V1).is_some();
+    let target_os = std::env::var_os("CARGO_CFG_TARGET_OS");
+    let windows_target = target_os.as_deref() == Some(OsStr::new("windows"));
+    emit_rerun_inputs_v1(
+        crate_manifest_dir,
+        production_feature_enabled && windows_target,
+    );
     if !production_feature_enabled {
         write_generated_source_v1(out_dir, disabled_generated_source_v1())
             .unwrap_or_else(|error| panic!("{error}"));
         return;
     }
-    let target_os = std::env::var_os("CARGO_CFG_TARGET_OS");
-    if target_os.as_deref() != Some(OsStr::new("windows")) {
+    if !windows_target {
         write_generated_source_v1(out_dir, disabled_generated_source_v1())
             .unwrap_or_else(|error| panic!("{error}"));
         return;
