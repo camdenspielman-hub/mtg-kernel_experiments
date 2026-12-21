@@ -3,22 +3,10 @@
 #[path = "common/issue_v1.rs"]
 mod issue_v1;
 
-#[path = "eternal/card_semantics_e1_cube_v1.rs"]
-mod card_semantics_e1_cube_v1;
-#[path = "eternal/cube_b_census_v1.rs"]
-mod cube_b_census_v1;
-#[path = "eternal/cube_deck_signal_v1.rs"]
-mod cube_deck_signal_v1;
-#[path = "eternal/cube_draft_build_v1.rs"]
-mod cube_draft_build_v1;
 #[path = "eternal/cube_draft_v1.rs"]
 mod cube_draft_v1;
 #[path = "eternal/cube_foreign_adventure_v1.rs"]
 mod cube_foreign_adventure_v1;
-#[path = "eternal/cube_pod_runner_v1.rs"]
-mod cube_pod_runner_v1;
-#[path = "eternal/cube_training_driver_v1.rs"]
-mod cube_training_driver_v1;
 #[path = "eternal/eternal_bo3_v1.rs"]
 mod eternal_bo3_v1;
 #[path = "eternal/eternal_catalog_v1.rs"]
@@ -255,39 +243,39 @@ mod popular_w15_v1;
 mod popular_w16_v1;
 #[path = "eternal/standard_top10_v1.rs"]
 mod standard_top10_v1;
-#[path = "eternal/xcheck_warp_v1.rs"]
-mod xcheck_warp_v1;
-#[path = "eternal/xcheck_copy_identity_v1.rs"]
-mod xcheck_copy_identity_v1;
-#[path = "eternal/xcheck_cavern_v1.rs"]
-mod xcheck_cavern_v1;
-#[path = "eternal/xcheck_resolution_v1.rs"]
-mod xcheck_resolution_v1;
-#[path = "eternal/xcheck_zone_entry_v1.rs"]
-mod xcheck_zone_entry_v1;
-#[path = "eternal/xcheck_payment_v1.rs"]
-mod xcheck_payment_v1;
-#[path = "eternal/xcheck_copies_v1.rs"]
-mod xcheck_copies_v1;
 #[path = "eternal/xcheck_ability_loss_v1.rs"]
 mod xcheck_ability_loss_v1;
-#[path = "eternal/xcheck_stack_v1.rs"]
-mod xcheck_stack_v1;
-#[path = "eternal/xcheck_lands_life_v1.rs"]
-mod xcheck_lands_life_v1;
-#[path = "eternal/xcheck_landfall_counters_v1.rs"]
-mod xcheck_landfall_counters_v1;
-#[path = "eternal/xcheck_misc_v1.rs"]
-mod xcheck_misc_v1;
 #[path = "eternal/xcheck_autopay_v1.rs"]
 mod xcheck_autopay_v1;
+#[path = "eternal/xcheck_cavern_v1.rs"]
+mod xcheck_cavern_v1;
 #[path = "eternal/xcheck_combat_v1.rs"]
 mod xcheck_combat_v1;
+#[path = "eternal/xcheck_copies_v1.rs"]
+mod xcheck_copies_v1;
+#[path = "eternal/xcheck_copy_identity_v1.rs"]
+mod xcheck_copy_identity_v1;
 #[path = "eternal/xcheck_hardening_v1.rs"]
 mod xcheck_hardening_v1;
 #[path = "eternal/xcheck_kaito_v1.rs"]
 mod xcheck_kaito_v1;
+#[path = "eternal/xcheck_landfall_counters_v1.rs"]
+mod xcheck_landfall_counters_v1;
+#[path = "eternal/xcheck_lands_life_v1.rs"]
+mod xcheck_lands_life_v1;
+#[path = "eternal/xcheck_misc_v1.rs"]
+mod xcheck_misc_v1;
+#[path = "eternal/xcheck_payment_v1.rs"]
+mod xcheck_payment_v1;
 #[path = "eternal/xcheck_q_copies_v1.rs"]
 mod xcheck_q_copies_v1;
 #[path = "eternal/xcheck_removal_zones_v1.rs"]
 mod xcheck_removal_zones_v1;
+#[path = "eternal/xcheck_resolution_v1.rs"]
+mod xcheck_resolution_v1;
+#[path = "eternal/xcheck_stack_v1.rs"]
+mod xcheck_stack_v1;
+#[path = "eternal/xcheck_warp_v1.rs"]
+mod xcheck_warp_v1;
+#[path = "eternal/xcheck_zone_entry_v1.rs"]
+mod xcheck_zone_entry_v1;

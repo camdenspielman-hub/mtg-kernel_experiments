@@ -738,7 +738,8 @@ fn module_file(crate_root: &Path, file: &Path, decl: &ModDecl) -> PathBuf {
     }
     let name = file.file_name().unwrap().to_string_lossy();
     let crate_root_file = folder == crate_root.join("examples").as_path()
-        || (folder == crate_root.join("src").as_path() && name == "lib.rs");
+        || (folder == crate_root.join("src").as_path()
+            && (name == "lib.rs" || name == "lib_train.rs"));
     let base = if crate_root_file || name == "mod.rs" || name == "main.rs" {
         folder.to_path_buf()
     } else {
@@ -752,8 +753,8 @@ fn module_file(crate_root: &Path, file: &Path, decl: &ModDecl) -> PathBuf {
     }
 }
 
-/// The area's test code, by reachability from the crate roots (`src/lib.rs`
-/// and each example root): a file is production when a chain of declarations
+/// The area's test code, by reachability from the crate roots (`src/lib.rs`,
+/// `src/lib_train.rs` when it exists, and each example root): a file is production when a chain of declarations
 /// outside `#[cfg(test)]` reaches it through production files, and test code
 /// when only chains through a `#[cfg(test)]` declaration or a `#![cfg(test)]`
 /// file reach it (PR4 round B5: a file declared both ways stays scanned). A
@@ -763,8 +764,12 @@ fn module_file(crate_root: &Path, file: &Path, decl: &ModDecl) -> PathBuf {
 pub(super) fn test_only_files(crate_root: &Path, files: &[PathBuf]) -> BTreeSet<PathBuf> {
     let area: BTreeSet<&PathBuf> = files.iter().collect();
     let lib = crate_root.join("src").join("lib.rs");
+    // The training package's root declares, outside `#[cfg(test)]`, the training
+    // modules that lib.rs declares only under it.
+    let lib_train = crate_root.join("src").join("lib_train.rs");
     let examples = crate_root.join("examples");
     let mut stack: Vec<(PathBuf, bool)> = std::iter::once(lib.clone())
+        .chain(Some(lib_train.clone()).filter(|root| root.exists()))
         .chain(
             files
                 .iter()
@@ -791,7 +796,7 @@ pub(super) fn test_only_files(crate_root: &Path, files: &[PathBuf]) -> BTreeSet<
         let file_is_production = production.contains(&file);
         for decl in &scan.modules {
             let declared = module_file(crate_root, &file, decl);
-            if file != lib {
+            if file != lib && file != lib_train {
                 assert!(
                     declared.exists(),
                     "{} declares module {} at {}, which does not exist",

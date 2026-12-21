@@ -2971,6 +2971,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "mtg-kernel-train"
+version = "0.0.4"
+dependencies = [
+ "base64 0.22.1",
+ "burn",
+ "burn-cuda",
+ "cudarc",
+ "flate2",
+ "libm",
+ "mtg-kernel",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2",
+ "syn 2.0.118",
+ "toml 0.8.23",
+ "zstd",
+]
+
+[[package]]
 name = "naga"
 version = "29.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

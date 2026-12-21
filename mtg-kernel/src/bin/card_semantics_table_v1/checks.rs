@@ -775,17 +775,21 @@ pub const ARM_E_CUBE_MODULE: &str = "card_semantics_e1_cube_v1";
 
 /// The declared arm E module references outside its own files. The scan
 /// removes only the listed text in each file and checks all other references.
-pub const ARM_E_CUBE_DECLARATIONS: [(&str, &str); 8] = [
+pub const ARM_E_CUBE_DECLARATIONS: [(&str, &str); 9] = [
     (
         "mtg-kernel/src/lib.rs",
         "pub mod card_semantics_e1_cube_v1;",
     ),
     (
-        "mtg-kernel/tests/eternal_integration.rs",
-        "#[path = \"eternal/card_semantics_e1_cube_v1.rs\"]",
+        "mtg-kernel/src/lib_train.rs",
+        "pub mod card_semantics_e1_cube_v1;",
     ),
     (
-        "mtg-kernel/tests/eternal_integration.rs",
+        "mtg-kernel-train/tests/eternal_integration.rs",
+        "#[path = \"../../mtg-kernel/tests/eternal/card_semantics_e1_cube_v1.rs\"]",
+    ),
+    (
+        "mtg-kernel-train/tests/eternal_integration.rs",
         "mod card_semantics_e1_cube_v1;",
     ),
     (
@@ -810,6 +814,28 @@ pub const ARM_E_CUBE_DECLARATIONS: [(&str, &str); 8] = [
     ),
 ];
 
+/// The training package's table for this generator. The scan removes it from
+/// mtg-kernel-train/Cargo.toml as it removes the declarations above.
+pub const TRAINING_MANIFEST_GENERATOR_TABLE: (&str, &str) = (
+    "mtg-kernel-train/Cargo.toml",
+    "[[bin]]\nname = \"card_semantics_table_v1\"\npath = \"../mtg-kernel/src/bin/card_semantics_table_v1/main.rs\"\n",
+);
+
+/// Declared entries whose text is not in their file. An entry that no longer
+/// matches removes nothing, so the list would drift from the files without a
+/// failure; each one must be found.
+pub fn missing_declarations(repo: &Path) -> Vec<String> {
+    ARM_E_CUBE_DECLARATIONS
+        .iter()
+        .chain(std::iter::once(&TRAINING_MANIFEST_GENERATOR_TABLE))
+        .filter(|(file, text)| {
+            !std::fs::read(repo.join(file))
+                .is_ok_and(|bytes| String::from_utf8_lossy(&bytes).contains(text))
+        })
+        .map(|(file, text)| format!("{file} does not contain its declared entry {text:?}"))
+        .collect()
+}
+
 /// Find references to the table, its directory, or its generator outside
 /// the generator and the declared consumers.
 pub fn unreferenced(repo: &Path) -> Vec<String> {
@@ -828,6 +854,7 @@ pub fn unreferenced(repo: &Path) -> Vec<String> {
         "mtg-kernel/examples",
         "mtg-kernel/build.rs",
         "mtg-kernel/Cargo.toml",
+        "mtg-kernel-train",
         "build_support",
         "python",
         "tools",
@@ -856,6 +883,7 @@ pub fn unreferenced(repo: &Path) -> Vec<String> {
     let arm_e_cube_test = repo.join("mtg-kernel/tests/eternal/card_semantics_e1_cube_v1.rs");
     let declarations: Vec<(std::path::PathBuf, &str)> = ARM_E_CUBE_DECLARATIONS
         .iter()
+        .chain(std::iter::once(&TRAINING_MANIFEST_GENERATOR_TABLE))
         .map(|(file, text)| (repo.join(file), *text))
         .collect();
     let mut hits = Vec::new();

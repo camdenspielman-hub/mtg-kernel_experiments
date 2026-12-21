@@ -28,7 +28,7 @@ use std::path::{Path, PathBuf};
 use mtg_kernel::card_def::KERNEL_CARDDB_HASH;
 
 const CUBE_FEATURE_ERR: &str = "the cube table needs the eternal-fixtures build";
-const CUBE_REGEN_CMD: &str = "cargo run --release -p mtg-kernel --features eternal-fixtures --bin card_semantics_table_v1 -- --cube --write";
+const CUBE_REGEN_CMD: &str = "cargo run --release -p mtg-kernel-train --features eternal-fixtures --bin card_semantics_table_v1 -- --cube --write";
 const USAGE: &str = "usage: card_semantics_table_v1 [--cube] (--write | --check)";
 
 fn repo_root() -> PathBuf {
@@ -282,6 +282,7 @@ fn check(repo: &Path) -> Result<(String, Vec<String>), String> {
     for hit in checks::unreferenced(repo) {
         failures.push(format!("{hit} names the card semantics table"));
     }
+    failures.extend(checks::missing_declarations(repo));
     Ok((generated.report, failures))
 }
 
@@ -1804,8 +1805,8 @@ mod tests {
             "#[cfg(feature = \"eternal-fixtures\")]\npub mod card_semantics_e1_cube_v1;\n",
         );
         write(
-            "mtg-kernel/tests/eternal_integration.rs",
-            "#[path = \"eternal/card_semantics_e1_cube_v1.rs\"]\nmod card_semantics_e1_cube_v1;\n",
+            "mtg-kernel-train/tests/eternal_integration.rs",
+            "#[path = \"../../mtg-kernel/tests/eternal/card_semantics_e1_cube_v1.rs\"]\nmod card_semantics_e1_cube_v1;\n",
         );
         write(
             "python/tools/rust_integration_module_seconds.json",
@@ -1873,6 +1874,8 @@ mod tests {
             .into_iter()
             .map(PathBuf::from)
             .collect();
+        // A declared file without its entry is reported (lib_train.rs is not written).
+        let missing = checks::missing_declarations(&temp);
         std::fs::remove_dir_all(&temp).unwrap();
         let mut hits_sorted = hits;
         hits_sorted.sort();
@@ -1881,6 +1884,17 @@ mod tests {
         assert!(
             with_lib.iter().any(|p| p.ends_with("lib.rs")),
             "{with_lib:?}"
+        );
+        assert!(
+            missing
+                .iter()
+                .any(|m| m.starts_with("mtg-kernel/src/lib_train.rs ")),
+            "{missing:?}"
+        );
+        // Every declared entry is in its file in this repository.
+        assert_eq!(
+            checks::missing_declarations(&repo_root()),
+            Vec::<String>::new()
         );
     }
 

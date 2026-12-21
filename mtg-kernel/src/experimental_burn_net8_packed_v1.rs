@@ -4,10 +4,12 @@
 //! narrow integration seam: the exact native Net8 parameter snapshot and
 //! Python-authoritative encoded decisions can be packed into a ragged Burn
 //! graph without changing the normal CPU reference or trainer contracts.
+#![cfg_attr(test, allow(dead_code))]
 
 pub(crate) mod bridge;
 pub(crate) mod cell_zero_arm_v1;
 mod training;
+#[cfg(not(test))]
 pub use training::entropy::run_gradient_probe as run_public_entropy_gradient_probe_v1;
 pub(crate) use training::own_registration as own_registration_training;
 pub(crate) use training::public_inputs as public_training;

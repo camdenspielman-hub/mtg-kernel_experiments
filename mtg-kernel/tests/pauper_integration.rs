@@ -31,8 +31,6 @@ mod caw_gates_completion_v1;
 mod caw_gates_future_v1;
 #[path = "pauper/cryptic_serpent.rs"]
 mod cryptic_serpent;
-#[path = "pauper/cycle4_m3_audit_cli_v1.rs"]
-mod cycle4_m3_audit_cli_v1;
 #[path = "pauper/deem_inferior.rs"]
 mod deem_inferior;
 #[path = "pauper/deep_analysis.rs"]
@@ -71,8 +69,6 @@ mod kshadow_resolving_stack;
 mod kshadow_subtype_case;
 #[path = "pauper/landcycling_omen.rs"]
 mod landcycling_omen;
-#[path = "pauper/learned_bo3_configurations_v1.rs"]
-mod learned_bo3_configurations_v1;
 #[path = "pauper/lorien_revealed.rs"]
 mod lorien_revealed;
 #[path = "pauper/mana_permanents.rs"]

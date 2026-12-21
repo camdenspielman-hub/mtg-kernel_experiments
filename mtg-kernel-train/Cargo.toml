@@ -1,0 +1,405 @@
+# The training package: the training library (lib name `mtg_kernel`, root
+# ../mtg-kernel/src/lib_train.rs) over the engine crate, and the training bins,
+# examples and integration tests. Their sources stay in mtg-kernel/ and are listed here by
+# path. Dependency specs are inherited from the workspace, as mtg-kernel's are. There is
+# no mimalloc dependency: `fast_global_allocator!` names the engine crate's allocator.
+[package]
+name = "mtg-kernel-train"
+version = "0.0.4"
+edition.workspace = true
+publish = false
+autobins = false
+autoexamples = false
+autobenches = false
+
+[lib]
+name = "mtg_kernel"
+path = "../mtg-kernel/src/lib_train.rs"
+test = false
+doc = false
+
+[dependencies]
+mtg_kernel_core = { package = "mtg-kernel", path = "../mtg-kernel" }
+base64.workspace = true
+flate2.workspace = true
+burn = { workspace = true, optional = true }
+burn-cuda = { workspace = true, optional = true }
+cudarc = { workspace = true, optional = true }
+libm.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+zstd.workspace = true
+
+[dev-dependencies]
+semver.workspace = true
+syn.workspace = true
+toml.workspace = true
+
+# Every mtg-kernel feature, with the same implications, also turns on the engine crate's
+# feature of the same name.
+[features]
+viewer-recording-v1 = ["gameplay-decision-trace-v1", "mtg_kernel_core/viewer-recording-v1"]
+saved-input-scalar-diagnostic = ["mtg_kernel_core/saved-input-scalar-diagnostic"]
+gameplay-checkpoint-reconstruction-v1 = ["gameplay-decision-trace-v1", "mtg_kernel_core/gameplay-checkpoint-reconstruction-v1"]
+gameplay-decision-trace-v1 = ["mtg_kernel_core/gameplay-decision-trace-v1"]
+limited-fdn-fixtures = ["mtg_kernel_core/limited-fdn-fixtures"]
+standard-magezero-fixtures = ["limited-fdn-fixtures", "mtg_kernel_core/standard-magezero-fixtures"]
+eternal-fixtures = ["standard-magezero-fixtures", "mtg_kernel_core/eternal-fixtures"]
+popular-202612-fixtures = ["eternal-fixtures", "mtg_kernel_core/popular-202612-fixtures"]
+m5-driver-fixtures = ["eternal-fixtures", "mtg_kernel_core/m5-driver-fixtures"]
+count_allocs = ["mtg_kernel_core/count_allocs"]
+cuda-flat-training-capacity-v1 = ["dep:cudarc", "mtg_kernel_core/cuda-flat-training-capacity-v1"]
+gpu-exact-v1 = ["dep:cudarc", "mtg_kernel_core/gpu-exact-v1"]
+gpu-exact-fault-injection-v1 = ["gpu-exact-v1", "mtg_kernel_core/gpu-exact-fault-injection-v1"]
+experimental-burn-net8-packed-cuda-v1 = ["dep:burn", "dep:burn-cuda", "dep:cudarc", "mtg_kernel_core/experimental-burn-net8-packed-cuda-v1"]
+flat-action-diagnostic = ["mtg_kernel_core/flat-action-diagnostic"]
+native-flat-tensorizer-diagnostic = ["mtg_kernel_core/native-flat-tensorizer-diagnostic"]
+tensorize-cost-profile-v1 = ["mtg_kernel_core/tensorize-cost-profile-v1"]
+s-learner-profile-v1 = ["mtg_kernel_core/s-learner-profile-v1"]
+s4a-profile-v1 = ["mtg_kernel_core/s4a-profile-v1"]
+s-update-profile-v1 = ["mtg_kernel_core/s-update-profile-v1"]
+event-sample-harvest-v1 = ["mtg_kernel_core/event-sample-harvest-v1"]
+native-training-store-v2-production = ["mtg_kernel_core/native-training-store-v2-production"]
+checkpoint-codec-bench-v1 = ["mtg_kernel_core/checkpoint-codec-bench-v1"]
+
+[[bin]]
+name = "agent_bridge_v1"
+path = "../mtg-kernel/src/bin/agent_bridge_v1.rs"
+
+[[bin]]
+name = "b_width_prescreen_v1"
+path = "../mtg-kernel/src/bin/b_width_prescreen_v1.rs"
+
+[[bin]]
+name = "brewing_b0_candidates_v1"
+path = "../mtg-kernel/src/bin/brewing_b0_candidates_v1.rs"
+
+[[bin]]
+name = "card_semantics_e1"
+path = "../mtg-kernel/src/bin/card_semantics_e1.rs"
+
+[[bin]]
+name = "card_semantics_table_v1"
+path = "../mtg-kernel/src/bin/card_semantics_table_v1/main.rs"
+
+[[bin]]
+name = "card_wave_transfer_v1"
+path = "../mtg-kernel/src/bin/card_wave_transfer_v1.rs"
+
+[[bin]]
+name = "checkpoint_container_v1"
+path = "../mtg-kernel/src/bin/checkpoint_container_v1.rs"
+
+[[bin]]
+name = "checkpoint_shadow_stdio_v1"
+path = "../mtg-kernel/src/bin/checkpoint_shadow_stdio_v1.rs"
+
+[[bin]]
+name = "cube_human_pod_v1"
+path = "../mtg-kernel/src/bin/cube_human_pod_v1.rs"
+required-features = ["eternal-fixtures"]
+
+# Cycle-4 arm launcher. Gated behind the same two features the production
+# CUDA training lane already requires: the Windows-only production Store
+# admission and the burn/CUDA dense backend the v4 arms train on. Without
+# them this bin could only ever fail closed at runtime, so it is not built.
+[[bin]]
+name = "cycle4_arm_v1"
+path = "../mtg-kernel/src/bin/cycle4_arm_v1.rs"
+required-features = ["native-training-store-v2-production", "experimental-burn-net8-packed-cuda-v1"]
+
+[[bin]]
+name = "cycle4_m3_audit_v1"
+path = "../mtg-kernel/src/bin/cycle4_m3_audit_v1.rs"
+
+[[bin]]
+name = "cycle4_refresh_build_v1"
+path = "../mtg-kernel/src/bin/cycle4_refresh_build_v1.rs"
+
+[[bin]]
+name = "cycle4_routing_v1"
+path = "../mtg-kernel/src/bin/cycle4_routing_v1.rs"
+
+# Cycle-4 arm run-record builder. Gated behind exactly the same two features
+# as the arm bin above: it validates its output through the arm launcher's
+# own record-level check, so a record it accepted under a different feature
+# set would be one the arm bin might still refuse.
+[[bin]]
+name = "cycle4_run_record_v1"
+path = "../mtg-kernel/src/bin/cycle4_run_record_v1.rs"
+required-features = ["native-training-store-v2-production", "experimental-burn-net8-packed-cuda-v1"]
+
+[[bin]]
+name = "expanded_deck_training_v1"
+path = "../mtg-kernel/src/bin/expanded_deck_training_v1.rs"
+
+[[bin]]
+name = "gameplay_checkpoint_reconstruction_v1"
+path = "../mtg-kernel/src/bin/gameplay_checkpoint_reconstruction_v1.rs"
+required-features = ["gameplay-checkpoint-reconstruction-v1"]
+
+[[bin]]
+name = "gate_color_diagnostic_v1"
+path = "../mtg-kernel/src/bin/gate_color_diagnostic_v1.rs"
+
+[[bin]]
+name = "human_match_v1"
+path = "../mtg-kernel/src/bin/human_match_v1.rs"
+
+[[bin]]
+name = "human_match_v2"
+path = "../mtg-kernel/src/bin/human_match_v2.rs"
+
+[[bin]]
+name = "learned_sideboard_v1"
+path = "../mtg-kernel/src/bin/learned_sideboard_v1.rs"
+
+# Inference-only export of a validated Store checkpoint to the frozen
+# native-inference-export/v1 bundle. It records the production build capture,
+# which exists only under the Windows production Store admission.
+[[bin]]
+name = "native_checkpoint_export_v1"
+path = "../mtg-kernel/src/bin/native_checkpoint_export_v1.rs"
+required-features = ["native-training-store-v2-production"]
+
+[[bin]]
+name = "native_expanded_training_run_v1"
+path = "../mtg-kernel/src/bin/native_expanded_training_run_v1.rs"
+
+[[bin]]
+name = "native_inference_export_roundtrip_v1"
+path = "../mtg-kernel/src/bin/native_inference_export_roundtrip_v1.rs"
+
+[[bin]]
+name = "no_state_digest_convert_v1"
+path = "../mtg-kernel/src/bin/no_state_digest_convert_v1.rs"
+
+[[bin]]
+name = "own_registration_evaluation_v1"
+path = "../mtg-kernel/src/bin/own_registration_evaluation_v1.rs"
+
+[[bin]]
+name = "own_registration_training_v1"
+path = "../mtg-kernel/src/bin/own_registration_training_v1.rs"
+
+[[bin]]
+name = "phase1_bo3_collect_v1"
+path = "../mtg-kernel/src/bin/phase1_bo3_collect_v1.rs"
+
+[[bin]]
+name = "phase1_bo3_trainable_v1"
+path = "../mtg-kernel/src/bin/phase1_bo3_trainable_v1.rs"
+
+[[bin]]
+name = "phase1_fresh_initialization_v1"
+path = "../mtg-kernel/src/bin/phase1_fresh_initialization_v1.rs"
+
+[[bin]]
+name = "public_entropy_gradient_probe_v1"
+path = "../mtg-kernel/src/bin/public_entropy_gradient_probe_v1.rs"
+
+[[bin]]
+name = "public_feature_evaluation_v1"
+path = "../mtg-kernel/src/bin/public_feature_evaluation_v1.rs"
+
+[[bin]]
+name = "public_feature_training_v1"
+path = "../mtg-kernel/src/bin/public_feature_training_v1.rs"
+
+[[bin]]
+name = "public_policy_replay_audit_v1"
+path = "../mtg-kernel/src/bin/public_policy_replay_audit_v1.rs"
+
+[[bin]]
+name = "public_ppo_qualification_v1"
+path = "../mtg-kernel/src/bin/public_ppo_qualification_v1.rs"
+
+[[bin]]
+name = "public_terminal_fixture_v1"
+path = "../mtg-kernel/src/bin/public_terminal_fixture_v1.rs"
+
+[[bin]]
+name = "public_terminal_tactics_v1"
+path = "../mtg-kernel/src/bin/public_terminal_tactics_v1.rs"
+
+[[bin]]
+name = "public_terminal_teacher_step_v1"
+path = "../mtg-kernel/src/bin/public_terminal_teacher_step_v1.rs"
+
+[[bin]]
+name = "public_terminal_teacher_v1"
+path = "../mtg-kernel/src/bin/public_terminal_teacher_v1.rs"
+
+[[bin]]
+name = "registry_transfer_v1"
+path = "../mtg-kernel/src/bin/registry_transfer_v1.rs"
+
+[[bin]]
+name = "regret_census_v1"
+path = "../mtg-kernel/src/bin/regret_census_v1.rs"
+
+[[bin]]
+name = "s_transformer_v1"
+path = "../mtg-kernel/src/bin/s_transformer_v1.rs"
+
+[[bin]]
+name = "s_update_fixture_v1"
+path = "../mtg-kernel/src/bin/s_update_fixture_v1.rs"
+
+[[bin]]
+name = "saved_input_scalar_diagnostic"
+path = "../mtg-kernel/src/bin/saved_input_scalar_diagnostic.rs"
+required-features = ["saved-input-scalar-diagnostic"]
+
+[[bin]]
+name = "spellbench_qualify_v1"
+path = "../mtg-kernel/src/bin/spellbench_qualify_v1.rs"
+
+[[bin]]
+name = "spellbench_scorer_v1"
+path = "../mtg-kernel/src/bin/spellbench_scorer_v1.rs"
+
+[[bin]]
+name = "stack_feature_training_v1"
+path = "../mtg-kernel/src/bin/stack_feature_training_v1.rs"
+
+[[bin]]
+name = "stack_policy_replay_v1"
+path = "../mtg-kernel/src/bin/stack_policy_replay_v1.rs"
+
+[[bin]]
+name = "stack_sensitivity_v1"
+path = "../mtg-kernel/src/bin/stack_sensitivity_v1.rs"
+
+[[bin]]
+name = "tts_s1_corpus_v1"
+path = "../mtg-kernel/src/bin/tts_s1_corpus_v1.rs"
+
+[[bin]]
+name = "tts_s1_replay_v1"
+path = "../mtg-kernel/src/bin/tts_s1_replay_v1.rs"
+
+[[bin]]
+name = "viewer_capture_v1"
+path = "../mtg-kernel/src/bin/viewer_capture_v1.rs"
+required-features = ["viewer-recording-v1"]
+
+[[bin]]
+name = "viewer_replay_v1"
+path = "../mtg-kernel/src/bin/viewer_replay_v1.rs"
+required-features = ["viewer-recording-v1"]
+
+[[bin]]
+name = "viewer_spy_capture_v1"
+path = "../mtg-kernel/src/bin/viewer_spy_capture_v1.rs"
+required-features = ["viewer-recording-v1"]
+
+[[bin]]
+name = "xmage_observed_inference_v1"
+path = "../mtg-kernel/src/bin/xmage_observed_inference_v1.rs"
+
+[[example]]
+name = "bounded_staleness_async_smoke_v1"
+path = "../mtg-kernel/examples/bounded_staleness_async_smoke_v1.rs"
+
+[[example]]
+name = "branch_diff"
+path = "../mtg-kernel/examples/branch_diff.rs"
+
+[[example]]
+name = "cell_zero_abba_launcher_v1"
+path = "../mtg-kernel/examples/cell_zero_abba_launcher_v1.rs"
+
+[[example]]
+name = "checkpoint_codec_bench_v1"
+path = "../mtg-kernel/examples/checkpoint_codec_bench_v1.rs"
+required-features = ["checkpoint-codec-bench-v1"]
+
+[[example]]
+name = "corpus_stats"
+path = "../mtg-kernel/examples/corpus_stats.rs"
+
+[[example]]
+name = "cube_b_census_v1"
+path = "../mtg-kernel/examples/cube_b_census_v1.rs"
+required-features = ["eternal-fixtures"]
+
+[[example]]
+name = "cube_deck_signal_v1"
+path = "../mtg-kernel/examples/cube_deck_signal_v1.rs"
+required-features = ["eternal-fixtures"]
+
+[[example]]
+name = "cube_owner_view_v1"
+path = "../mtg-kernel/examples/cube_owner_view_v1.rs"
+required-features = ["eternal-fixtures"]
+
+[[example]]
+name = "cube_pod_runner_v1"
+path = "../mtg-kernel/examples/cube_pod_runner_v1.rs"
+required-features = ["eternal-fixtures"]
+
+[[example]]
+name = "cube_t13_panel_v1"
+path = "../mtg-kernel/examples/cube_t13_panel_v1.rs"
+required-features = ["eternal-fixtures"]
+
+[[example]]
+name = "cube_training_launcher_v1"
+path = "../mtg-kernel/examples/cube_training_launcher_v1.rs"
+required-features = ["eternal-fixtures"]
+
+[[example]]
+name = "experimental_burn_net8_cuda_train_v1"
+path = "../mtg-kernel/examples/experimental_burn_net8_cuda_train_v1.rs"
+required-features = ["experimental-burn-net8-packed-cuda-v1"]
+
+[[example]]
+name = "experimental_burn_net8_packed_cuda_v1"
+path = "../mtg-kernel/examples/experimental_burn_net8_packed_cuda_v1.rs"
+required-features = ["experimental-burn-net8-packed-cuda-v1"]
+
+[[example]]
+name = "flat_v9_convert_v1"
+path = "../mtg-kernel/examples/flat_v9_convert_v1.rs"
+
+[[example]]
+name = "m4_sampler_goldens_v1"
+path = "../mtg-kernel/examples/m4_sampler_goldens_v1.rs"
+
+[[example]]
+name = "native_flat_tensorizer_diagnostic"
+path = "../mtg-kernel/examples/native_flat_tensorizer_diagnostic.rs"
+required-features = ["native-flat-tensorizer-diagnostic"]
+
+[[example]]
+name = "native_trainer_true_k512_loss_capture_v1"
+path = "../mtg-kernel/examples/native_trainer_true_k512_loss_capture_v1.rs"
+
+[[example]]
+name = "replay_burn"
+path = "../mtg-kernel/examples/replay_burn.rs"
+
+[[example]]
+name = "replay_burn_v2"
+path = "../mtg-kernel/examples/replay_burn_v2.rs"
+
+[[example]]
+name = "v8_inclusion_convert_v1"
+path = "../mtg-kernel/examples/v8_inclusion_convert_v1.rs"
+
+[[example]]
+name = "walk_diff"
+path = "../mtg-kernel/examples/walk_diff.rs"
+
+[[test]]
+name = "eternal_integration"
+required-features = ["eternal-fixtures"]
+
+[[test]]
+name = "pauper_integration"
+
+[[test]]
+name = "s_learner_profile_v1"
+required-features = ["s-learner-profile-v1"]

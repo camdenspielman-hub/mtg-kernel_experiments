@@ -839,10 +839,20 @@ class ShardTests(unittest.TestCase):
     def test_cuda_only_modules_run_in_the_cuda_shard(self):
         # Modules lib.rs compiles only with the CUDA features must sit in a shard built with them.
         lib = (ROOT / "mtg-kernel" / "src" / "lib.rs").read_text(encoding="utf-8")
+
+        def feature_gate(module):
+            return re.search(r'#\[cfg\(feature = "([a-z0-9-]+)"\)\]\s*(?:pub(?:\(crate\))? )?mod '
+                             + re.escape(module) + r';', lib)
+
+        # The CUDA-gated modules lib.rs declares: each must match, so a change in how lib.rs declares
+        # them cannot make this check skip them.
+        for module in ("experimental_burn_net8_packed_v1", "gpu_exact_v1"):
+            with self.subTest(gated=module):
+                self.assertIsNotNone(feature_gate(module))
         for shard, features in zip(ci_scope.TRAINER_SHARDS, ci_scope.TRAINER_SHARD_FEATURES):
             for f in shard:
                 module = f.split("::")[0]
-                gate = re.search(r'#\[cfg\(feature = "([a-z0-9-]+)"\)\]\s*(?:pub )?mod ' + re.escape(module) + r';', lib)
+                gate = feature_gate(module)
                 if gate:
                     with self.subTest(filter=f):
                         self.assertIn(gate.group(1), features.split(","))

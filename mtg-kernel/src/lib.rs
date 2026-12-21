@@ -181,10 +181,14 @@ pub mod eaten_public_v46;
 // In-process server over RlEpisodeSessionV1 plus the strict NDJSON stdio
 // framing used by src/bin/agent_bridge_v1.rs. Purely additive surface; no
 // kernel_rl_jsonl v5/v6 behavior changes.
+#[cfg(test)]
 pub(crate) mod agent_bridge_flat_v4;
 pub mod agent_bridge_infoset_v1;
+#[cfg(test)]
 pub mod agent_bridge_v1;
+#[cfg(test)]
 pub mod async_flat_scored_rollout_v1;
+#[cfg(test)]
 pub mod async_flat_scored_rollout_v2;
 pub mod async_rollout;
 pub mod async_rollout_v2;
@@ -196,10 +200,14 @@ pub mod bloodthirsty_conqueror_v49;
 pub mod bo3_match;
 pub mod bo3_session;
 pub(crate) mod borrow_memo_v1;
+#[cfg(test)]
 pub mod bounded_staleness_async_harness_v1;
+#[cfg(test)]
 pub mod bounded_staleness_async_production_v1;
+#[cfg(test)]
 pub mod bounded_staleness_async_v1;
 pub mod card_def;
+#[cfg(test)]
 #[cfg(feature = "eternal-fixtures")]
 pub mod card_semantics_e1_cube_v1;
 pub mod combat_damage_v1;
@@ -208,32 +216,44 @@ pub(crate) mod continuous_source_frame_v1;
 mod creature_death_capture_v1;
 mod creature_stats_lki_v1;
 pub mod creature_types_v60;
+#[cfg(test)]
 #[cfg(feature = "eternal-fixtures")]
 pub mod cube_b_census_v1;
+#[cfg(test)]
 #[cfg(feature = "eternal-fixtures")]
 pub mod cube_deck_signal_v1;
+#[cfg(test)]
 #[cfg(feature = "eternal-fixtures")]
 pub mod cube_draft_build_v1;
 #[cfg(feature = "eternal-fixtures")]
 pub mod cube_draft_v1;
+#[cfg(test)]
 #[cfg(feature = "eternal-fixtures")]
 pub mod cube_human_draft_build_v1;
+#[cfg(test)]
 #[cfg(feature = "eternal-fixtures")]
 pub mod cube_learned_seat_v1;
+#[cfg(test)]
 #[cfg(feature = "eternal-fixtures")]
 pub mod cube_owner_view_v1;
+#[cfg(test)]
 #[cfg(feature = "eternal-fixtures")]
 pub mod cube_pilot_adapter_v1;
+#[cfg(test)]
 #[cfg(feature = "eternal-fixtures")]
 pub mod cube_pod_runner_v1;
+#[cfg(test)]
 #[cfg(feature = "eternal-fixtures")]
 pub mod cube_read_plan_v1;
+#[cfg(test)]
 #[cfg(feature = "eternal-fixtures")]
 pub mod cube_seat_package_v1;
 #[cfg(feature = "eternal-fixtures")]
 pub mod cube_seat_v1;
+#[cfg(test)]
 #[cfg(feature = "eternal-fixtures")]
 pub mod cube_training_driver_v1;
+#[cfg(test)]
 #[cfg(feature = "eternal-fixtures")]
 pub mod cube_worker_liveness_v1;
 pub mod elenda_observation_v52;
@@ -255,7 +275,9 @@ pub mod linked_aura_operation_v1;
 pub mod linked_aura_return_v1;
 mod linked_exile_v4;
 pub mod mild_mannered_librarian_v1;
+#[cfg(test)]
 pub mod native_search_collection_v3;
+#[cfg(test)]
 pub mod native_search_trajectory_v3;
 pub mod niv_mizzet_public_v63;
 #[cfg(all(
@@ -331,14 +353,17 @@ pub mod canonical_json_v1;
 // Schema-neutral, no-overwrite filesystem publication building blocks for the
 // future native trainer store. This module does not define record identities,
 // CLI behavior, or latest-pointer semantics.
+#[cfg(test)]
 pub mod durable_publication_v1;
 pub mod environment_randomization_v2;
 // Schema-neutral move-only publication building blocks. Immutable files use a
 // no-replace move; replaceable pointer files use a distinct receipt type.
+#[cfg(test)]
 pub mod durable_move_publication_v2;
 // Strict Python-authoritative initial-model snapshot loader for matched trials.
 mod authority_public_capture_v1;
 pub mod authority_public_v1;
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod common_model_snapshot_v1;
 mod copy_entry_v1;
@@ -349,11 +374,13 @@ pub mod divine_public_v44;
 mod drakuseth_damage_source_v76;
 pub mod effect;
 pub mod employment_public_v1;
+#[cfg(test)]
 /// Cube M2 encoder-checked uniform selection (T9 `bytes-v1`, T13 uniform arm).
 pub mod encoder_checked_uniform_v1;
 /// T15 typed V4 encoder-refusal kinds and M3 retry eligibility.
 pub mod encoder_refusal_kind_v1;
 pub mod engine;
+#[cfg(test)]
 pub mod engine_identity_v1;
 mod equipment_damage_source_v4;
 /// Eternal best-of-three: format-aware 75-card registrations, a
@@ -540,7 +567,9 @@ pub mod eternal_vintage_e7b_v1;
 pub mod eternal_vintage_v1;
 pub mod event;
 pub mod event_history_v1;
+#[cfg(test)]
 pub mod expanded_deck_training_v1;
+#[cfg(test)]
 #[cfg(feature = "experimental-burn-net8-packed-cuda-v1")]
 mod experimental_burn_net8_packed_v1;
 pub mod extra_turn_v1;
@@ -565,35 +594,11 @@ mod zul_ashur_v1;
 
 pub mod gourmand_public_v1;
 
-mod fiery_annihilation_v1;
-pub mod fiery_public_v1;
-pub(crate) mod high_society_hunter_custody_v45;
-pub mod high_society_hunter_public_v45;
-pub(crate) mod high_society_hunter_v1;
-pub mod human_opening_v1;
-pub mod hunter_observation_v45;
-pub mod native_expanded_training_run_v1;
-mod raid_entry_custody_v1;
-mod raid_entry_v1;
-pub mod rules_meaning_bloodthirsty_conqueror_v49;
-pub mod rules_meaning_crystal_ordering_v1;
-pub mod rules_meaning_fiery_v1;
-pub mod rules_meaning_gourmand_v1;
-pub mod rules_meaning_high_society_hunter_v1;
-mod source_power_activation_v1;
-pub mod sower_of_chaos_v1;
-pub mod sower_public_v1;
-mod sower_restriction_capture_v1;
-pub(crate) mod vampire_gourmand_dispatch_v2;
-mod vampire_gourmand_v1;
-#[cfg(feature = "viewer-recording-v1")]
-pub mod viewer_capture_v1;
-pub(crate) mod waterbend_v1;
-pub mod wildwood_public_v1;
-#[cfg(feature = "experimental-burn-net8-packed-cuda-v1")]
-pub use experimental_burn_net8_packed_v1::run_public_entropy_gradient_probe_v1;
+#[cfg(test)]
 pub(crate) mod agent_bridge_flat_v4_encode;
 pub mod fast_sampler;
+mod fiery_annihilation_v1;
+pub mod fiery_public_v1;
 pub(crate) mod flat_action_contract_v2;
 pub mod flat_policy_v1;
 pub mod flat_policy_v2;
@@ -604,26 +609,56 @@ pub mod flat_policy_v6;
 pub mod flat_v9_history_v1;
 pub mod heartfire_history_v1;
 pub mod heartfire_public_v1;
+pub(crate) mod high_society_hunter_custody_v45;
+pub mod high_society_hunter_public_v45;
+pub(crate) mod high_society_hunter_v1;
+pub mod human_opening_v1;
+pub mod hunter_observation_v45;
 pub mod ids;
 pub mod infoset_v1;
 pub mod line_b_teacher_target_v1;
+#[cfg(test)]
 pub mod m4_sampler_v1;
+#[cfg(test)]
+pub mod native_expanded_training_run_v1;
 pub mod ooze_public_v1;
+#[cfg(test)]
 pub mod phase1_agent_v1;
+#[cfg(test)]
 pub mod phase1_bo3_collection_v1;
+#[cfg(test)]
 pub mod phase1_bo3_learning_v1;
+#[cfg(test)]
 pub mod phase1_registry_transfer_v1;
 pub mod policy_observation_v6;
 pub mod policy_observation_v7;
 pub mod policy_observation_v8;
 pub mod policy_observation_v9;
 pub mod policy_observation_variable_cast_v1;
+mod raid_entry_custody_v1;
+mod raid_entry_v1;
 pub mod rl_variable_cast_v1;
 pub mod rules_meaning_authority_v1;
+pub mod rules_meaning_bloodthirsty_conqueror_v49;
+pub mod rules_meaning_crystal_ordering_v1;
+pub mod rules_meaning_fiery_v1;
 pub mod rules_meaning_garruk_v1;
+pub mod rules_meaning_gourmand_v1;
 pub mod rules_meaning_heartfire_v1;
+pub mod rules_meaning_high_society_hunter_v1;
 pub mod rules_meaning_ooze_v1;
+mod source_power_activation_v1;
+pub mod sower_of_chaos_v1;
+pub mod sower_public_v1;
+mod sower_restriction_capture_v1;
 pub mod unclamped_softmax_sampler_v1;
+pub(crate) mod vampire_gourmand_dispatch_v2;
+mod vampire_gourmand_v1;
+#[cfg(test)]
+#[cfg(feature = "viewer-recording-v1")]
+pub mod viewer_capture_v1;
+pub(crate) mod waterbend_v1;
+pub mod wildwood_public_v1;
 // Calibration-only harness for the kernel-native search opponent: every
 // function in this module either is, or exists only to call,
 // `run_native_checkpoint_with_search_opponent_eval_v1`
@@ -661,6 +696,7 @@ pub mod mandatory_loop_v1;
 // dispatch, no science-loop or scorer-bridge wiring; that is item 6, its own
 // reviewed diff. See the module's own doc comment for the full field-by-
 // field mapping against v1's `kernel_native_search_opponent_v1`.
+#[cfg(test)]
 pub mod model_guided_search_authority_v1;
 // Model-guided searcher (CLAUDE-MODEL-GUIDED-SEARCHER-DESIGN-V1.md Sections
 // 1.2-1.3, implementation item 5): the new algorithm's own search-loop path
@@ -669,7 +705,9 @@ pub mod model_guided_search_authority_v1;
 // this module's real-forward wiring into any launcher/eval path is item 6,
 // out of scope here. See the module's own doc comment for the sharing
 // architecture against v1 and the quantization contract modules below.
+#[cfg(test)]
 pub mod model_guided_search_core_v1;
+#[cfg(test)]
 #[cfg(any(
     test,
     feature = "experimental-burn-net8-packed-cuda-v1",
@@ -680,22 +718,27 @@ pub(crate) mod model_guided_search_core_v4;
 // 1.2, implementation item 1): pure PUCT prior-quantization contract
 // (apportionment, expansion order, selection bonus). Disjoint stage-1 core,
 // not wired into any search loop, Store record, or population dispatch.
+#[cfg(test)]
 pub mod model_guided_search_prior_quantization_v1;
 // Model-guided searcher (CLAUDE-MODEL-GUIDED-SEARCHER-DESIGN-V1.md Section
 // 1.3, implementation item 2): pure value-quantization contract (domain
 // canonicalization, perspective flip, scale, round-ties-even, clamp). Same
 // disjoint-core discipline as the prior-quantization module above.
+#[cfg(test)]
 pub mod model_guided_search_value_quantization_v1;
 // Test-time-search wrapper S0 (LEAD_TEST_TIME_SEARCH_DESIGN_SKETCH_V2.md
 // Section 5): content-bound digests for the two quantization contracts and
 // for the deterministic-forward build identity, replacing the placeholder
 // structural (lower-hex-shaped) checks the authority schema shipped with.
+#[cfg(test)]
 pub mod model_guided_search_contract_digests_v1;
 // Test-time-search wrapper S0: outcome schema V4, the per-decision
 // diagnostics record set the model-guided scorer selector publishes
 // (atomic per-episode JSONL, hash-chained across decisions).
+#[cfg(test)]
 pub mod model_guided_search_outcome_v4;
 // Fixed-shape synthetic CPU oracle only; not a production trainer API.
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_flat_cpu_reference_v1;
 // Kernel-owned, bit-defined deterministic scalar math (tanh, and the MXCSR
@@ -707,17 +750,21 @@ pub(crate) mod native_flat_cpu_reference_v1;
 pub mod deterministic_math_v1;
 // The run-wide choice between the platform libm and portable, bit-defined
 // tanh/exp/ln for training (collection forwards, replay checks, learner).
+#[cfg(test)]
 pub(crate) mod training_math_v1;
 pub mod vector_tanh_v1;
 // Auditable CPU inference reference for Python kernel-policy-value-net-8;
 // deliberately not a production or performance backend.
+#[cfg(test)]
 #[cfg(feature = "gameplay-checkpoint-reconstruction-v1")]
 pub mod gameplay_checkpoint_reconstruction_v1;
 #[allow(dead_code)]
 pub mod native_policy_value_net_v1;
 // Native S, the W5 XS arm's object transformer (forward, backward, Adam,
 // checkpoint) and its receipt tools. Opt-in: nothing else calls it yet.
+#[cfg(test)]
 pub mod s_transformer_v1;
+#[cfg(test)]
 #[cfg(feature = "saved-input-scalar-diagnostic")]
 pub mod saved_input_scalar_diagnostic;
 // Shared cfg(test) helper: gates tests that read machine-local sealed
@@ -730,6 +777,7 @@ pub(crate) mod native_test_support_local_evidence_v1;
 pub(crate) mod test_temp_dir_v1;
 // Pure in-memory bridge from already-validated Store authorities and exact
 // train-state bytes to a private, immutable native inference model.
+#[cfg(test)]
 pub mod native_checkpoint_inference_v1;
 // Strict JSONL bridge from one exact checkpoint inference authority to the
 // production FastActor/FlatScoredFamilyV2 decision path. Carries a large
@@ -737,10 +785,12 @@ pub mod native_checkpoint_inference_v1;
 // value search, depth8 search) left in place by the fable/shadow-scorer-
 // on-main-v1 port for future reactivation rather than deleted; allowed
 // at module scope instead of item-by-item.
+#[cfg(test)]
 #[allow(dead_code)]
 pub mod native_checkpoint_shadow_stdio_v1;
 // Inference-only transport of a Store-validated checkpoint to the frozen
 // native-inference-export/v1 bundle read by the sideboard play importer.
+#[cfg(test)]
 pub mod native_checkpoint_export_v1;
 // Test-time-search wrapper S1 feasibility preflight
 // (LEAD_TEST_TIME_SEARCH_DESIGN_SKETCH_V2.md Section 5, S1), CP7-free. The
@@ -751,22 +801,29 @@ pub mod native_checkpoint_export_v1;
 // because `src/bin/tts_s1_corpus_v1.rs` and `src/bin/tts_s1_replay_v1.rs`
 // are separate crates in this package and call them directly; neither
 // module's public surface names a crate-private type.
+#[cfg(test)]
 pub mod native_tts_s1_corpus_v1;
+#[cfg(test)]
 pub mod native_tts_s1_replay_v1;
 // Trimmed port (fable/shadow-scorer-on-main-v1): only the
 // NativeStructuredHistoryEntryV1 record and its supporting constants, which
 // native_checkpoint_shadow_stdio_v1's core session logic constructs
 // unconditionally. See that file's own module doc for what was omitted.
+#[cfg(test)]
 mod native_structured_policy_residual_v1;
 // Trainer-schedule-compatible in-memory checkpoint runner. It derives the
 // engine/topology contract from a validated run and publishes no artifacts.
+#[cfg(test)]
 pub mod native_checkpoint_runner_v1;
 // Exact, schema-neutral comparison of two same-run checkpoint rollouts against
 // the frozen native uniform opponent. It publishes no artifacts or statistics.
+#[cfg(test)]
 pub mod native_checkpoint_evaluator_v1;
+#[cfg(test)]
 pub mod native_cuda_qualification_metrics_v1;
 // Exact CPU loss/backward/Adam reference for terminal_reinforce_value/v3;
 // deliberately not a scheduler, checkpoint format, or performance backend.
+#[cfg(test)]
 #[cfg(feature = "native-flat-tensorizer-diagnostic")]
 pub mod native_flat_tensorizer_diagnostic_v1;
 #[allow(dead_code)]
@@ -774,6 +831,7 @@ pub mod native_flat_tensorizer_v2;
 pub mod native_flat_tensorizer_v3;
 pub mod native_flat_tensorizer_v4;
 pub mod native_flat_tensorizer_v5;
+#[cfg(test)]
 pub mod native_flat_tensorizer_v6;
 pub mod native_flat_tensorizer_v7;
 pub mod native_flat_tensorizer_v8;
@@ -786,33 +844,42 @@ pub(crate) mod sha512_multi_v1;
 // clean checkout or on hosted CI.
 #[cfg(test)]
 mod native_forward_determinism_probe_v1;
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_full_episode_trajectory_v1;
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_full_episode_trajectory_v2;
+#[cfg(test)]
 #[allow(dead_code)]
 pub mod native_opponent_sampler_v1;
 // Ladder-opponent identities layered on the frozen uniform sampler above
 // (Self-Play Ladder Design Contract S2, Section 2). The V1 identities stay
 // frozen forever; this module owns only the new ladder identity strings.
+#[cfg(test)]
 #[allow(dead_code)]
 pub mod native_opponent_policy_v2;
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_policy_anchor_v1;
 // Cell-centered advantage-baseline state for terminal_reinforce_value/v4:
 // strict-lag EMA, canonical hashing, and the checkpoint wire form.
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_policy_baseline_state_v4;
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_policy_train_step_v1;
 // Headerless, deterministic full model/Adam state payload codec. Store and CLI
 // publication remain separate, later layers.
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_train_state_payload_v1;
 #[allow(dead_code)]
 pub mod native_trainer_schedule_v1;
 // Ladder opponent seed schedule additions layered on the V1 schedule above
 // (Self-Play Ladder Design Contract S2, Section 2): two new namespaces only.
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_trainer_schedule_v2;
 // Ladder opponent engine: runtime bridge from a validated ladder pool
@@ -821,13 +888,16 @@ pub(crate) mod native_trainer_schedule_v2;
 // S2, Sections 2, 3, 5). Layers on native_opponent_policy_v2,
 // native_trainer_schedule_v2, native_opponent_sampler_v1, and
 // native_checkpoint_inference_v1.
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_ladder_opponent_v1;
 // Eight-slot population-opponent runtime primitive.
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_population_opponent_v1;
 // Cycle-4 successor refresh authority: content-resolving panel binding,
 // placeholder-hash rejection, and the ratified cycle-4 roster.
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_population_refresh_manifest_cycle4_v1;
 // Thin, pure builder wrapping the cycle-4 refresh manifest authority for the
@@ -836,9 +906,11 @@ pub(crate) mod native_population_refresh_manifest_cycle4_v1;
 // assembly. `pub` (not `pub(crate)`) because the bin, a separate crate in
 // this package, calls it directly; its own public surface never names the
 // manifest module's `pub(crate)` types.
+#[cfg(test)]
 #[allow(dead_code)]
 pub mod native_population_refresh_builder_cycle4_v1;
 // Canonical hash-linked authority for each eight-slot population refresh.
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_population_refresh_manifest_v1;
 // Store-backed resolution of one validated population refresh into eight
@@ -851,26 +923,32 @@ pub(crate) mod native_population_runtime_resolution_v1;
 // handles ready for LadderOpponentEngineV1::new_v1 (Self-Play Ladder Design
 // Contract S2, Section 3). Fail-closed digest gate on the three pinned
 // artifacts before any parsing.
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_ladder_pool_resolution_v1;
 // Pure promotion-gate arithmetic (Self-Play Ladder Design Contract S2,
 // Section 4): the strictly-greater-than-55-percent-of-1,024-pairs win-rate
 // test and the 2-sigma panel-regression check. No I/O, no run-record schema.
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_ladder_promotion_v1;
 // Opt-in in-memory wall-clock diagnostics. These types are intentionally not a
 // Store, benchmark, checkpoint, or evidence schema and implement no codec.
+#[cfg(test)]
 pub mod native_training_phase_diagnostic_v1;
 // In-memory native rollout -> tensor -> inference -> grouped Adam integration.
 // Persistence and the external trainer/runner record boundary remain separate.
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_trainer_v1;
 // Public in-process execution facade for the native trainer. This deliberately
 // owns no CLI grammar, serialized record, or filesystem publication contract.
+#[cfg(test)]
 pub mod native_training_executor_v1;
 // Non-persisting provenance guard for the exact admitted production build.
 // The non-Windows required-feature binary contains only its parser/refusal stub
 // and therefore never compiles this module or its generated constants.
+#[cfg(test)]
 #[cfg(all(
     feature = "native-training-store-v2-production",
     target_os = "windows",
@@ -880,52 +958,65 @@ pub mod native_training_executor_v1;
 ))]
 pub mod native_store_production_capture_v2;
 // Pure genesis and trained parent-bound sidecar/head authority.
+#[cfg(test)]
 pub mod native_training_store_boundary_v2;
 // Pure checkpoint-v3 authority for genesis and evidence-bound trained state.
+#[cfg(test)]
 pub mod native_training_store_checkpoint_v3;
 // Checkpoint-manifest v4 sibling schema: adds the cell-centered advantage
 // baseline to the checkpoint-v3 wire shape.
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_training_store_checkpoint_v4;
 // Launcher-level, hash-chained baseline checkpoint chain for
 // terminal_reinforce_value/v4: the arm's v3 Store stays untouched, and the
 // baseline persists as its own append-only stream of checkpoint-manifest v4
 // records outside the Store.
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_baseline_checkpoint_chain_v4;
 // Pure complete-chain continuation-v2 authority. Largest-prefix partitioning
 // is never claimed from one file in isolation.
+#[cfg(test)]
 pub mod native_training_store_segment_continuation_v2;
 // Pure SegmentManifestV2 authority for genesis and explicit parent-bound
 // trained continuation/checkpoint state.
+#[cfg(test)]
 pub mod native_training_store_segment_manifest_v2;
 // Pure Store layout and same-parent stage-leaf grammar authority. This owns
 // exact final basenames and `.B.stage-v2` recognition; it performs no
 // filesystem access and makes no durability or publication claim.
+#[cfg(test)]
 pub mod native_training_store_layout_v2;
 // One-clone, one-final-payload trained segment guard. Filesystem publication
 // and receipt construction remain separate later layers.
+#[cfg(test)]
 pub mod native_training_store_prepared_segment_v2;
 // Allocation-free closed-grammar admission plan for one trained segment.
 // The public coordinator consumes this sealed proof before cloning a trainer.
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_training_store_segment_representability_v2;
 // Pure Episode/UpdateEvidence/UpdateGroup authority. This validates one
 // complete update and advances a move-only evidence-chain context; it owns no
 // continuation partitioning, filesystem, publication, receipt, or mutation.
+#[cfg(test)]
 pub mod native_training_store_update_group_v1;
 // v4 update-evidence baseline sidecar and validator: a pure validation layer
 // over the existing v1 evidence wire shape plus a new `baseline_v4` record,
 // recomputing the cell-centered EMA trajectory and the v4 policy sum
 // bit-exactly from persisted evidence, the same way the v1 validator
 // recomputes today's loss.
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_training_store_update_group_v4;
 // Schema-neutral checked ATOM/raw32/SHA framing shared by Store records.
+#[cfg(test)]
 #[allow(dead_code)]
 pub(crate) mod native_training_store_digest_v1;
 // Idempotent B0-B8 root-skeleton bootstrap and pre-run recovery. Run-record
 // byte authority, generation publication, and resume remain later layers.
+#[cfg(test)]
 pub mod native_training_store_bootstrap_v2;
 // One-command development science loop: bootstrap-or-resume training to the
 // exact target, full Store validation, checkpoint-ref boundary loads, runner
@@ -937,6 +1028,7 @@ pub mod native_training_store_bootstrap_v2;
 // `pub(crate)`) because `src/bin/cycle4_arm_v1.rs`, a separate crate in this
 // package, calls it directly; its public surface names only its own plain
 // types.
+#[cfg(test)]
 pub mod native_cycle4_arm_v1;
 // Cycle-4 arm run-record builder (round E): assembles one arm's `run.json`
 // from the arm kind, the pinned parent Store, and the compiled cycle-4
@@ -944,6 +1036,7 @@ pub mod native_cycle4_arm_v1;
 // launcher's own record-level check before returning its bytes. `pub` for
 // the same reason as the module above: `src/bin/cycle4_run_record_v1.rs`
 // calls it directly.
+#[cfg(test)]
 #[cfg(all(
     feature = "native-training-store-v2-production",
     target_os = "windows",
@@ -957,13 +1050,16 @@ pub mod native_cycle4_run_record_v1;
 // and the eligibility gate over them. `pub` for the same reason as the two
 // modules above: `src/bin/cycle4_m3_audit_v1.rs` calls it directly. Read
 // only: it opens no Store handle, takes no lock, and writes nothing.
+#[cfg(test)]
 pub mod native_cycle4_m3_audit_v1;
 // Cycle-4 routing selector (section-6 amendment V2, sections B to D): the
 // mechanical, CP7-free rule that reads the two v4 arms' M3 reports and the
 // M2 common-root panel, applies separability, Copeland ranking and the carry
 // rule, and publishes the immutable routing record. `pub` for the same
 // reason as the module above: `src/bin/cycle4_routing_v1.rs` calls it.
+#[cfg(test)]
 pub mod native_cycle4_routing_v1;
+#[cfg(test)]
 pub mod native_science_loop_v1;
 // Launch-ticket gate the `multirun_pilot_v1` harness applies before a
 // substantial run (COMPUTE-POLICY item 5); tickets come from
@@ -973,39 +1069,54 @@ mod multirun_launch_ticket_v1;
 // Store-wide currentness validation and resume orchestration: shared-lock
 // full-chain walk, exclusive-lock recognized-stage cleanup, the exact P=N
 // no-op, and latest-checkpoint executor reconstruction.
+#[cfg(test)]
 pub mod native_training_store_resume_v2;
 // Path-backed Store root authority: no-follow retained handles, local
 // fixed-NTFS admission, identity recapture, and the nonblocking LockFileEx
 // range locks. Non-Windows callers receive the stable unsupported-platform
 // error before any filesystem access.
+#[cfg(test)]
 pub mod native_training_store_root_v2;
 // Pure typed run/v2 record validation and deterministic digest authority.
 // Capture, filesystem publication, and learning-quality claims live elsewhere.
+#[cfg(test)]
 pub mod native_training_store_run_v2;
 // Pure checkpoint-reference/latest record authorities. These bind sealed
 // boundary facts only; filesystem location, publication, and currentness are
 // deliberately outside this module.
+#[cfg(test)]
 pub mod native_training_store_reference_latest_v2;
 // Private-construction persistence receipt and the strict native generation
 // store boundary. The high-level publisher/read/recovery path lands here.
+#[cfg(test)]
 pub mod game_summary_v1;
 #[cfg(feature = "gameplay-decision-trace-v1")]
 pub mod gameplay_trace_v1;
+#[cfg(test)]
 #[cfg(feature = "gpu-exact-v1")]
 pub mod gpu_exact_v1;
 pub mod human_bo3_v1;
+#[cfg(test)]
 pub mod human_match_v1;
+#[cfg(test)]
 pub mod human_match_v2;
+#[cfg(test)]
 pub(crate) mod inference_cache_v1;
+#[cfg(test)]
 pub mod learned_bo3_v1;
 pub mod learned_sideboard_v1;
 #[cfg(test)]
 mod native_gate3_terminal_blind_coefficient_screen_v1;
+#[cfg(test)]
 pub mod native_training_store_v2;
+#[cfg(test)]
 pub mod paired_bo1_harness_v1;
+#[cfg(test)]
 pub mod phase1_w8a_live_swap_self_play_v1;
 pub mod search_profile_v1;
+#[cfg(test)]
 pub mod sideboard_play_policy_v1;
+#[cfg(test)]
 pub mod sideboard_search_campaign_v1;
 // MEASUREMENT HARNESS ONLY (throughput remeasure task, 2026-08-25): times
 // the real read-only `validate_native_training_store_v2` genesis-to-latest
@@ -1029,6 +1140,7 @@ pub mod electroduplicate_public_v1;
 pub mod etali_primal_storm_consumer_v1;
 pub mod etali_primal_storm_public_v1;
 pub(crate) mod etali_primal_storm_receipts_v1;
+#[cfg(test)]
 pub mod ex1_v1;
 mod extravagant_replication_v1;
 pub mod fiend_artisan_consumer_v1;
@@ -1062,11 +1174,15 @@ pub mod own_registration_v1;
 pub mod phase_profile;
 pub mod policy_surface_v5;
 pub mod priority_action_windows_v1;
+#[cfg(test)]
 pub(crate) mod private_physical_trajectory_core;
+#[cfg(test)]
 pub(crate) mod private_physical_trajectory_v1;
+#[cfg(test)]
 pub(crate) mod private_physical_trajectory_v2;
 pub mod progenitus_consumer_v1;
 pub mod progenitus_public_v1;
+#[cfg(test)]
 pub mod regret_census_v1;
 pub mod rl;
 pub mod rl_session;
@@ -1079,7 +1195,9 @@ pub mod sideboard;
 mod slumbering_cerberus_v1;
 pub mod snapshot;
 pub mod soul_shackled_zombie_public_v1;
+#[cfg(test)]
 pub mod spellbench_qualify_v1;
+#[cfg(test)]
 pub mod spellbench_scorer_v1;
 pub mod sphinx_lore_consumer_v1;
 pub mod sphinx_lore_public_v1;
@@ -1089,6 +1207,7 @@ pub mod state;
 pub mod step_bound_v1;
 #[cfg(test)]
 mod store_v2_resume_walk_timing_harness_v1;
+#[cfg(test)]
 /// Frozen committed-source-tree capture for science workload preflight and
 /// postflight binding.
 pub mod strict_source_tree_attestation_v1;
@@ -1099,6 +1218,7 @@ pub mod surface;
 pub mod surface_v2;
 pub mod thousand_year_storm_consumer_v1;
 pub mod thousand_year_storm_public_v1;
+#[cfg(test)]
 pub mod trace;
 // Test-only timing harness (ignored tests): w128 vs w64 forward and
 // train-state cost. No production code reaches it.
@@ -1107,10 +1227,13 @@ pub mod tutelage_consumer_v1;
 pub mod tutelage_public_v1;
 #[cfg(test)]
 mod w128_cost_harness_v1;
+#[cfg(test)]
 pub mod w5_xact_v1;
 mod wildwood_capture_v1;
 mod wildwood_scourge_v1;
+#[cfg(test)]
 pub mod win_search_v1;
+#[cfg(test)]
 pub mod xmage_observed_inference_v1;
 pub mod zimone_consumer_v1;
 mod zimone_paradox_sculptor_v1;
@@ -1136,23 +1259,6 @@ pub mod rules_meaning_v2;
 pub mod rules_meaning_wildwood_v1;
 /// Engine-derived per-card rules features (no names or registry labels).
 pub mod rules_vector_v1;
-
-/// Runs the opt-in production-parameter Burn/CUDA diagnostic. This surface is
-/// intentionally hidden from normal documentation and absent from normal
-/// builds; it is not a production trainer backend contract.
-#[cfg(feature = "experimental-burn-net8-packed-cuda-v1")]
-#[doc(hidden)]
-pub fn run_experimental_burn_net8_packed_cuda_v1() -> Result<(), Box<dyn std::error::Error>> {
-    experimental_burn_net8_packed_v1::run_cuda_v1()
-}
-
-/// Runs the opt-in Burn/CUDA training-feasibility diagnostic. This is an
-/// experimental gradient/optimizer mapping probe, not a production trainer.
-#[cfg(feature = "experimental-burn-net8-packed-cuda-v1")]
-#[doc(hidden)]
-pub fn run_experimental_burn_net8_cuda_train_v1() -> Result<(), Box<dyn std::error::Error>> {
-    experimental_burn_net8_packed_v1::run_cuda_training_v1()
-}
 
 pub(crate) mod bloom_tender_mana_v1;
 pub mod bloom_tender_public_v1;
