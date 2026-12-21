@@ -198,6 +198,42 @@ class Bo3PackagingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'old build manifests are unsupported'):
             prepare(self.spec, self.root / 'package')
 
+    def package_ids(self, artifact_id, script_id):
+        path = self.spec['linux_build']['path']; build = read(path)
+        for key, package_id in (('compiler_artifact', artifact_id), ('build_script', script_id)):
+            record = read(build[key]['path']); record['package_id'] = package_id
+            write(build[key]['path'], record, replace=True)
+            build[key] = {**pin(build[key]['path']), 'path': build[key]['path']}
+        write(path, build, replace=True); self.spec['linux_build'] = pin(path)
+
+    def test_the_training_package_runner_takes_the_engine_build_script_record(self):
+        # From the training split on, the runner is a bin of mtg-kernel-train and build.rs is mtg-kernel's.
+        for index, (script_id, artifact_id) in enumerate([
+                ('path+file:///work/repo/mtg-kernel#0.0.4', 'path+file:///work/repo/mtg-kernel-train#0.0.4'),
+                ('mtg-kernel 0.0.4 (path+file:///work/repo/mtg-kernel)',
+                 'mtg-kernel-train 0.0.4 (path+file:///work/repo/mtg-kernel-train)'),
+                ('path+file:///C:/work/repo/mtg-kernel#0.0.4', 'path+file:///C:/work/repo/mtg-kernel-train#0.0.4')]):
+            with self.subTest(script=script_id):
+                self.package_ids(artifact_id, script_id)
+                result = prepare(self.spec, self.root / f'package-{index}')
+                self.assertEqual(read(result['manifest']['path'])['runtime']['engine_commit'], 'a' * 40)
+
+    def test_another_package_pair_workspace_or_version_rejects(self):
+        engine, runner = 'path+file:///work/repo/mtg-kernel#0.0.4', 'path+file:///work/repo/mtg-kernel-train#0.0.4'
+        for index, (script_id, artifact_id) in enumerate([
+                (runner, engine),
+                (engine, 'path+file:///work/other/mtg-kernel-train#0.0.4'),
+                (engine, 'path+file:///work/repo/mtg-kernel-train#0.0.5'),
+                (engine, 'path+file:///work/repo/other-runner#0.0.4'),
+                ('path+file:///work/repo/other#mtg-kernel@0.0.4', runner),
+                ('registry+https://github.com/rust-lang/crates.io-index#mtg-kernel@0.0.4', runner),
+                (engine, None)]):
+            with self.subTest(script=script_id, artifact=artifact_id):
+                self.package_ids(artifact_id, script_id)
+                with self.assertRaisesRegex(ValueError, 'actual release CPU runner artifact required'):
+                    prepare(self.spec, self.root / f'package-{index}')
+                self.assertFalse((self.root / f'package-{index}').exists())
+
     def test_foreign_feature_archive_bytes_reject_even_with_a_repinned_archive(self):
         build = read(self.spec['linux_build']['path']); path = Path(build['source_archive']['path'])
         with tarfile.open(path, 'w') as archive:

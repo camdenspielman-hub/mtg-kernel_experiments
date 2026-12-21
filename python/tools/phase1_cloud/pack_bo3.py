@@ -100,6 +100,39 @@ class Bo3Packager(Packager):
         return super().document(value, name)
 
 
+# From the training split on, the runner is a bin of the mtg-kernel-train package, while the build
+# script whose environment it is compiled with (build.rs) stays the mtg-kernel package's. So the
+# build-script record may name mtg-kernel and the compiler artifact mtg-kernel-train, beside each
+# other in one workspace at one version. Any other pair of records must name the same package.
+BUILD_SCRIPT_PACKAGE = 'mtg-kernel'
+RUNNER_PACKAGE = 'mtg-kernel-train'
+
+
+def path_package(package_id):
+    """(name, version, directory) of a path package's Cargo package id, in either Cargo format; else None."""
+    if not isinstance(package_id, str):
+        return None
+    old = re.fullmatch(r'([A-Za-z0-9_-]+) ([^ ()]+) \(path\+file://([^()]+)\)', package_id)
+    if old:
+        return old.group(1), old.group(2), PurePosixPath(old.group(3))
+    new = re.fullmatch(r'path\+file://([^#?]+)#(?:([A-Za-z0-9_-]+)@)?([^#@]+)', package_id)
+    if new:
+        directory = PurePosixPath(new.group(1))
+        return new.group(2) or directory.name, new.group(3), directory
+    return None
+
+
+def same_build(artifact_id, script_id):
+    """Whether a build-script record belongs to the compiler artifact's package build."""
+    if artifact_id == script_id:
+        return True
+    artifact, script = path_package(artifact_id), path_package(script_id)
+    return (artifact is not None and script is not None
+        and (script[0], artifact[0]) == (BUILD_SCRIPT_PACKAGE, RUNNER_PACKAGE)
+        and (script[2].name, artifact[2].name) == (BUILD_SCRIPT_PACKAGE, RUNNER_PACKAGE)
+        and script[2].parent == artifact[2].parent and script[1] == artifact[1])
+
+
 def fields_from_source(build, records):
     script, _ = document(records['build_script'])
     artifact, _ = document(records['compiler_artifact'])
@@ -108,7 +141,7 @@ def fields_from_source(build, records):
     require(all(isinstance(row, list) and len(row) == 2 for row in env)
         and len({row[0] for row in env}) == len(env), 'ambiguous build-script environment')
     require(script['reason'] == 'build-script-executed' and dict(env) == build['compiled_fields'], 'compiled environment differs')
-    require(artifact['reason'] == 'compiler-artifact' and artifact['package_id'] == script['package_id']
+    require(artifact['reason'] == 'compiler-artifact' and same_build(artifact['package_id'], script['package_id'])
         and artifact['target']['name'] == 'phase1_bo3_trainable_v1' and artifact['target']['kind'] == ['bin']
         and artifact['features'] == ['native-training-store-v2-production']
         and artifact['profile']['test'] is False and artifact['profile']['debug_assertions'] is False
