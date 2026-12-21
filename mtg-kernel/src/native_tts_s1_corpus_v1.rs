@@ -1272,7 +1272,7 @@ pub(crate) fn corpus_body_v1(
     selection: TtsS1CorpusSelectionV1,
 ) -> TtsS1CorpusBodyV1 {
     TtsS1CorpusBodyV1 {
-        engine_commit: env!("MTG_KERNEL_BUILD_GIT_HEAD").to_owned(),
+        engine_commit: crate::build_env_v1::GIT_HEAD.to_owned(),
         checkpoint,
         seed_block_id: seed_block_id as u64,
         seed_block_seed: base_seed,

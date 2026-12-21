@@ -1215,7 +1215,7 @@ fn forward_profile_v1(
 }
 
 fn build_v1() -> Value {
-    json!({"package_version":env!("CARGO_PKG_VERSION"),
+    json!({"package_version":crate::build_env_v1::PACKAGE_VERSION,
         "debug_assertions":cfg!(debug_assertions),
         "s_update_profile_v1":s_update_profile::ENABLED_V1,
         "target":format!("{}-{}", std::env::consts::ARCH, std::env::consts::OS),

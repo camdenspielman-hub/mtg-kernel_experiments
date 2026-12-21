@@ -90,7 +90,7 @@ pub fn weights_snapshot_v1(input: &PinnedFileV1, output: &Path) -> Result<Value,
         json!({"schema":"w5-weights-snapshot-receipt/v1","input":input,"output":written,
         "cut_from_state_sha256":saved.state_sha256,"parameters_sha256":parameters_sha256,
         "adam_step":saved.adam_step,"input_bytes":bytes.len(),"snapshot_bytes":encoded.len(),
-        "git_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD")}),
+        "git_commit":crate::build_env_v1::GIT_HEAD}),
     )
 }
 
@@ -154,7 +154,7 @@ fn s_weights_snapshot_v1(
         "learner":S_ARCHITECTURE_V1,"cut_from_state_sha256":record.state_sha256,
         "parameters_sha256":parameters_sha256,"adam_step":record.adam_step,
         "input_bytes":bytes.len() + container_bytes,"snapshot_bytes":encoded.len(),
-        "git_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD")}),
+        "git_commit":crate::build_env_v1::GIT_HEAD}),
     )
 }
 
@@ -214,7 +214,7 @@ fn s_materialize_v1(
         "state":record.state,"learner":S_ARCHITECTURE_V1,"template":template,
         "parameters_sha256":parameters_sha256,"cut_from_state_sha256":snap.cut_from_state_sha256,
         "materialized_state_sha256":state_sha256,"moments":"zero",
-        "git_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD")}),
+        "git_commit":crate::build_env_v1::GIT_HEAD}),
     )
 }
 
@@ -323,7 +323,7 @@ pub fn materialize_weights_snapshot_v1(
         json!({"schema":"w5-weights-materialization/v1","snapshot":snapshot,"output":written,
         "template":template,"parameters_sha256":parameters_sha256,"cut_from_state_sha256":cut_from,
         "materialized_state_sha256":state_sha256,"moments":"zero",
-        "git_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD")}),
+        "git_commit":crate::build_env_v1::GIT_HEAD}),
     )
 }
 

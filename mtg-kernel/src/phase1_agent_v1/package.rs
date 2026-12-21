@@ -97,14 +97,14 @@ impl AgentRuntimeIdentityV1 {
             "supplied executable is not byte-identical to the currently running executable",
         )?;
         require(
-            self.engine_commit == env!("MTG_KERNEL_BUILD_GIT_HEAD")
-                && self.tracked_tree_sha256 == env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256")
-                && self.tracked_tree_contract == env!("MTG_KERNEL_BUILD_TRACKED_TREE_CONTRACT"),
+            self.engine_commit == crate::build_env_v1::GIT_HEAD
+                && self.tracked_tree_sha256 == crate::build_env_v1::TRACKED_TREE_SHA256
+                && self.tracked_tree_contract == crate::build_env_v1::TRACKED_TREE_CONTRACT,
             "runtime commit or tracked-tree identity differs from the compiled build",
         )?;
         // Matching HEAD/tree alone cannot describe uncommitted source changes.
         require(
-            self.build_git_clean && env!("MTG_KERNEL_BUILD_GIT_CLEAN") == "true",
+            self.build_git_clean && crate::build_env_v1::GIT_CLEAN == "true",
             "current-runtime verification requires a clean compiled source tree",
         )?;
         let toolchain_sha256 = format!(

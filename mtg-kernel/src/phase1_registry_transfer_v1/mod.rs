@@ -519,7 +519,7 @@ pub fn transfer_expanded_checkpoint_to_current_registry_v1(
         destination_model_parameter_sha256: state.model_v1().parameter_manifest_sha256_v1(),
         copied_scalar_count_per_state_section: snapshot.parameters.iter().map(|p| p.values.len()).sum::<usize>() - initialized,
         initialized_embedding_scalar_count: initialized,
-        destination_build_git_head: option_env!("MTG_KERNEL_BUILD_GIT_HEAD").unwrap_or("unavailable").into(),
+        destination_build_git_head: crate::build_env_v1::GIT_HEAD.into(),
     };
     let envelope = TransferEnvelopeV1 {
         schema: TRANSFER_SCHEMA.into(),

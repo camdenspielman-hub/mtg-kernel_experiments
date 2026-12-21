@@ -384,7 +384,7 @@ impl ModelGuidedSearchAuthorityV1 {
             transition_budget: tier.transition_budget(),
             policy_step_depth_cap: KERNEL_NATIVE_SEARCH_DEPTH_CAP_V1,
             seed_domain: KERNEL_NATIVE_SEARCH_SEED_DOMAIN_V1.to_string(),
-            engine_commit: env!("MTG_KERNEL_BUILD_GIT_HEAD").to_string(),
+            engine_commit: crate::build_env_v1::GIT_HEAD.to_string(),
             card_db_hash: KERNEL_CARDDB_HASH,
             runtime_deck_catalog_sha256: RUNTIME_DECK_CATALOG_FILE_SHA256.to_string(),
             private_diagnostic_identity: private_diagnostic_identity.to_string(),
@@ -455,7 +455,7 @@ impl ModelGuidedSearchAuthorityV1 {
             == crate::state::DIAGNOSTIC_STATE_HASH_ALGORITHM
             || self.private_diagnostic_identity
                 == crate::state::DIAGNOSTIC_STATE_HASH_ALGORITHM_ENVIRONMENT_V2;
-        if self.engine_commit != env!("MTG_KERNEL_BUILD_GIT_HEAD")
+        if self.engine_commit != crate::build_env_v1::GIT_HEAD
             || !is_lower_hex_v1(&self.engine_commit, 40)
             || self.card_db_hash != KERNEL_CARDDB_HASH
             || self.runtime_deck_catalog_sha256 != RUNTIME_DECK_CATALOG_FILE_SHA256

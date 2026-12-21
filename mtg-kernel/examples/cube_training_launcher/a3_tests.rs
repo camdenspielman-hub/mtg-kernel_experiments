@@ -31,7 +31,7 @@ const PARITY_CASES: &str = include_str!("../../tests/fixtures/cube_v1/dose_m5_re
 /// fixtures need no rebuild of this binary).
 pub(super) fn conformance_text() -> String {
     fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
+        Path::new(mtg_kernel::build_env_v1::MANIFEST_DIR)
             .join("tests/fixtures/cube_v1/m5_conformance_cases.json"),
     )
     .unwrap()

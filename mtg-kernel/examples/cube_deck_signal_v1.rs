@@ -187,9 +187,9 @@ fn load_run(args: &Args) -> Fallible<Run> {
         "label": "shakedown: deck-signal experiment under the uniform-legal pilot (design note section 10)",
         "part": part.label(),
         "binary": {
-            "git_commit": env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-            "git_tree": env!("MTG_KERNEL_BUILD_GIT_TREE"),
-            "git_clean": env!("MTG_KERNEL_BUILD_GIT_CLEAN"),
+            "git_commit": mtg_kernel::build_env_v1::GIT_HEAD,
+            "git_tree": mtg_kernel::build_env_v1::GIT_TREE,
+            "git_clean": mtg_kernel::build_env_v1::GIT_CLEAN,
         },
         "card_db_hash": format!("{KERNEL_CARDDB_HASH:016x}"),
         "caps": {

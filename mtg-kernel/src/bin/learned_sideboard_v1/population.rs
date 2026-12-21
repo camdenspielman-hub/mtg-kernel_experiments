@@ -109,9 +109,9 @@ pub(super) fn run_population_command_v1(
         &json!({
             "schema":"kernel-population-sideboard-cli-start/v1", "command":command,
             "inputs":inputs, "binary":binary_receipt()?, "compiled_sources":compiled_sources(),
-            "build":{"git_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-                "git_clean":env!("MTG_KERNEL_BUILD_GIT_CLEAN"),
-                "tracked_tree_sha256":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256"),
+            "build":{"git_commit":mtg_kernel::build_env_v1::GIT_HEAD,
+                "git_clean":mtg_kernel::build_env_v1::GIT_CLEAN,
+                "tracked_tree_sha256":mtg_kernel::build_env_v1::TRACKED_TREE_SHA256,
                 "toolchain_pin":include_str!("../../../../rust-toolchain.toml")},
             "play_models":identities, "sideboard_policy_identities":policy_identities,
             "execution":{"device":"cpu","gpu_ordinal":null}, "tag_file_sha256":hash(TAG_BYTES),

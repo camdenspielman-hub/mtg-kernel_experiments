@@ -513,8 +513,8 @@ pub(in crate::expanded_deck_training_v1) fn retention_trace_v1(
         "iterations":summaries,"x2":"passed",
         "rows":rows_pin,"listed_menus":rows.len(),"episodes":episodes_pin,
         "spy_learner_episodes":episodes.len(),
-        "runtime_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        "runtime_tree":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256"),
+        "runtime_commit":crate::build_env_v1::GIT_HEAD,
+        "runtime_tree":crate::build_env_v1::TRACKED_TREE_SHA256,
         "wall_seconds":started.elapsed().as_secs_f64()});
     publish_json(&output_directory, "trace.json", &result)?;
     Ok(result)

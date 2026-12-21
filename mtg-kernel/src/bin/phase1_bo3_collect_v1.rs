@@ -35,10 +35,10 @@ fn prepare_package(
     let runtime = AgentRuntimeIdentityV1 {
         executable: pinned(std::env::current_exe().map_err(|e| e.to_string())?)?,
         toolchain: pinned(toolchain)?,
-        engine_commit: env!("MTG_KERNEL_BUILD_GIT_HEAD").into(),
-        tracked_tree_sha256: env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256").into(),
-        tracked_tree_contract: env!("MTG_KERNEL_BUILD_TRACKED_TREE_CONTRACT").into(),
-        build_git_clean: env!("MTG_KERNEL_BUILD_GIT_CLEAN") == "true",
+        engine_commit: mtg_kernel::build_env_v1::GIT_HEAD.into(),
+        tracked_tree_sha256: mtg_kernel::build_env_v1::TRACKED_TREE_SHA256.into(),
+        tracked_tree_contract: mtg_kernel::build_env_v1::TRACKED_TREE_CONTRACT.into(),
+        build_git_clean: mtg_kernel::build_env_v1::GIT_CLEAN == "true",
         card_db_hash: identity.model.card_db_hash.clone(),
         card_registry_sha256: format!(
             "{:x}",

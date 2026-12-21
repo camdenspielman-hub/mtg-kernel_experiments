@@ -583,7 +583,7 @@ fn pr5_r2_plan_identity_cases_get_their_verdicts() {
     use mtg_kernel::cube_pod_runner_v1::PilotInfo;
     use mtg_kernel::cube_read_plan_v1::PlanMark;
     use mtg_kernel::cube_training_driver_v1::{DoseMark, M5Phase};
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+    let path = Path::new(mtg_kernel::build_env_v1::MANIFEST_DIR)
         .join("tests/fixtures/cube_v1/m5_plan_identity_cases.json");
     let doc: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
     let cases = doc["cases"].as_array().unwrap();

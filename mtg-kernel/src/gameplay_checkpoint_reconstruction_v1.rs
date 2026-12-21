@@ -838,8 +838,8 @@ pub fn run() -> Result<(), String> {
     )?;
     fs::create_dir(&root).map_err(|e| e.to_string())?;
     let runtime = json!({"binary_sha256":hash(&fs::read(std::env::current_exe().map_err(|e|e.to_string())?).map_err(|e|e.to_string())?),
-        "engine_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD"),"tracked_tree_sha256":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256"),
-        "tracked_tree_contract":env!("MTG_KERNEL_BUILD_TRACKED_TREE_CONTRACT"),"build_git_clean":env!("MTG_KERNEL_BUILD_GIT_CLEAN"),
+        "engine_commit":crate::build_env_v1::GIT_HEAD,"tracked_tree_sha256":crate::build_env_v1::TRACKED_TREE_SHA256,
+        "tracked_tree_contract":crate::build_env_v1::TRACKED_TREE_CONTRACT,"build_git_clean":crate::build_env_v1::GIT_CLEAN,
         "feature":"gameplay-checkpoint-reconstruction-v1","model_forward_calls":0,"sampler_draws":0});
     let mut output = Publisher { root, written: 0 };
     let mut openings = 0;

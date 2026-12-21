@@ -503,14 +503,14 @@ mod windows_v1 {
 /// The build's own identity, as `build.rs` records it.
 pub fn build_identity_v1() -> Value {
     json!({
-        "git_head": option_env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        "git_tree": option_env!("MTG_KERNEL_BUILD_GIT_TREE"),
-        "git_clean": option_env!("MTG_KERNEL_BUILD_GIT_CLEAN").map(|clean| clean == "true"),
-        "tracked_tree_sha256": option_env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256"),
+        "git_head": Some(crate::build_env_v1::GIT_HEAD),
+        "git_tree": Some(crate::build_env_v1::GIT_TREE),
+        "git_clean": Some(crate::build_env_v1::GIT_CLEAN).map(|clean| clean == "true"),
+        "tracked_tree_sha256": Some(crate::build_env_v1::TRACKED_TREE_SHA256),
         "debug_assertions": cfg!(debug_assertions),
-        "effective_rustflags": option_env!("MTG_KERNEL_EFFECTIVE_RUSTFLAGS"),
-        "effective_encoded_rustflags": option_env!("MTG_KERNEL_EFFECTIVE_ENCODED_RUSTFLAGS"),
-        "effective_target_rustflags": option_env!("MTG_KERNEL_EFFECTIVE_TARGET_RUSTFLAGS"),
+        "effective_rustflags": crate::build_env_v1::EFFECTIVE_RUSTFLAGS,
+        "effective_encoded_rustflags": crate::build_env_v1::EFFECTIVE_ENCODED_RUSTFLAGS,
+        "effective_target_rustflags": crate::build_env_v1::EFFECTIVE_TARGET_RUSTFLAGS,
         "target_os": std::env::consts::OS,
         "target_arch": std::env::consts::ARCH,
     })

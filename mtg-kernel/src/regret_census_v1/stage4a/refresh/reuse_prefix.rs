@@ -262,8 +262,8 @@ pub(super) fn run(
     let object = row.as_object_mut().expect("prefix receipt object");
     object.extend(json!({"kind":"reused_prefix","schema":SCHEMA,"case":src,
         "lineage":sh.spec.lineage,"bank_binding_sha256":binding,
-        "git_head":env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        "tracked_tree_sha256":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256"),
+        "git_head":crate::build_env_v1::GIT_HEAD,
+        "tracked_tree_sha256":crate::build_env_v1::TRACKED_TREE_SHA256,
         "allocation":{"initial":allocation.anchor,"refresh":allocation.refresh,"total":allocation.total},
         "acquisition_search_cap":cap,"interchange":false,"backup":"mean",
         "live_policy_seeds":src.guide_policy_seeds,

@@ -293,9 +293,7 @@ pub fn transfer_fresh_expanded_checkpoint_to_current_registry_v1(
             .map(|p| p.values.len())
             .sum::<usize>(),
         preserved_new_embedding_scalar_count: preserved_new,
-        destination_build_git_head: option_env!("MTG_KERNEL_BUILD_GIT_HEAD")
-            .unwrap_or("unavailable")
-            .into(),
+        destination_build_git_head: crate::build_env_v1::GIT_HEAD.into(),
     };
     let envelope = FreshTransferEnvelopeV1 {
         schema: FRESH_TRANSFER_SCHEMA.into(),

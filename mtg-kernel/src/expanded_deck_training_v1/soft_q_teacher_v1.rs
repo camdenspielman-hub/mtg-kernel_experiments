@@ -107,8 +107,8 @@ pub fn continuation_identity(options: &SoftQTeacherOptionsV1) -> Value {
         "prior_deck_indices":options.prior_deck_indices,
         "ordinals":SOFT_Q_ORDINALS_V1,"world_attempts":SOFT_Q_WORLD_ATTEMPTS_V1,
         "temperature":SOFT_Q_TEMPERATURE_V1,"coefficient":SOFT_Q_COEFFICIENT_V1,
-        "runtime_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        "runtime_tree":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256")})
+        "runtime_commit":crate::build_env_v1::GIT_HEAD,
+        "runtime_tree":crate::build_env_v1::TRACKED_TREE_SHA256})
 }
 
 /// The design's seed rule: SHA-256 of compact JSON with sorted keys, the
@@ -685,8 +685,8 @@ pub(super) fn teach(
     }
     ensure(results.next().is_none(), "SQ1 ordinal results left over")?;
     let packet = json!({"schema":"mtg-kernel-soft-q-teacher-packet/v1","method":SOFT_Q_METHOD_V1,
-        "runtime_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        "runtime_tree":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256"),
+        "runtime_commit":crate::build_env_v1::GIT_HEAD,
+        "runtime_tree":crate::build_env_v1::TRACKED_TREE_SHA256,
         "student_state_sha256":student_hash,"student_identity":student.identity_v1(),
         "options":options,"continuation":continuation_identity(options),
         "scheduled":trajectories.len(),"available":available,"slots":packets});
@@ -853,8 +853,8 @@ pub(super) fn diagnostic(
         "complete":true,"parent":parent,"parent_identity":identity,
         "prior_deck_indices":prior_deck_indices,"ordinals":SOFT_Q_ORDINALS_V1,
         "world_attempts":SOFT_Q_WORLD_ATTEMPTS_V1,"temperature":SOFT_Q_TEMPERATURE_V1,
-        "cases":rows,"runtime_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        "runtime_tree":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256")});
+        "cases":rows,"runtime_commit":crate::build_env_v1::GIT_HEAD,
+        "runtime_tree":crate::build_env_v1::TRACKED_TREE_SHA256});
     fs::create_dir_all(output_directory).map_err(err)?;
     publish_json(output_directory, "diagnostic.json", &result)?;
     Ok(result)

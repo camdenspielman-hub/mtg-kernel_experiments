@@ -428,8 +428,8 @@ pub(super) fn run(path: &Path) -> Result<(), String> {
         "request":request_pin,"endpoint":request.endpoint,"endpoint_id":endpoint.endpoint_id,
         "source":endpoint.source,"actual_identity":actual,"membership_sha256":request.membership_sha256,
         "forward_calls":rows.len(),"sampling_calls":0,"games":0,"backward_calls":0,"cases":rows,
-        "runtime":{"engine_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-            "tracked_tree_sha256":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256"),
+        "runtime":{"engine_commit":crate::build_env_v1::GIT_HEAD,
+            "tracked_tree_sha256":crate::build_env_v1::TRACKED_TREE_SHA256,
             "executable_sha256":sha(&fs::read(exe).map_err(|e| e.to_string())?)},
         "seconds":started.elapsed().as_secs_f64()})
     );

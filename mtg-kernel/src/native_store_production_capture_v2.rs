@@ -511,7 +511,8 @@ impl NativeStoreProductionCaptureGuardV2 {
 
 fn validate_build_capture_constants() -> Result<()> {
     if build_capture::NATIVE_STORE_BUILD_PACKAGE_NAME_V1 != "mtg-kernel"
-        || build_capture::NATIVE_STORE_BUILD_PACKAGE_VERSION_V1 != env!("CARGO_PKG_VERSION")
+        || build_capture::NATIVE_STORE_BUILD_PACKAGE_VERSION_V1
+            != crate::build_env_v1::PACKAGE_VERSION
         || build_capture::NATIVE_STORE_BUILD_PROFILE_V1 != "release"
         || !build_capture::NATIVE_STORE_BUILD_SOURCE_WORKTREE_CLEAN_V1
         || build_capture::NATIVE_STORE_BUILD_SOURCE_GIT_STATUS_SHA256_V1 != EMPTY_SHA256

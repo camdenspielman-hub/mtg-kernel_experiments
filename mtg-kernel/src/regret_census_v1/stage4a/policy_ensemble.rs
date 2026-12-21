@@ -347,8 +347,8 @@ pub(super) fn run(
         "bank":sh.spec,"schedule_sha256":sha(&case_bytes),
         "opponents":sh.labels.iter().zip(&sh.opponents).map(|(label, p)| json!({"label":label,"model":identity(p)})).collect::<Vec<_>>(),
         "constructor":"explicit-decks-limits-flat-action-v3-environment-v2-starting-player-v1",
-        "git_head":env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        "tracked_tree_sha256":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256")});
+        "git_head":crate::build_env_v1::GIT_HEAD,
+        "tracked_tree_sha256":crate::build_env_v1::TRACKED_TREE_SHA256});
     let mut output = String::new();
     for src in &cases[first..end] {
         let row = std::thread::scope(|scope| {

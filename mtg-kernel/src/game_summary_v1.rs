@@ -184,7 +184,7 @@ impl SummaryHistoryV1 {
         GameSummaryV1 {
             schema_version: GAME_SUMMARY_SCHEMA_V1,
             checkpoint_weights_hash: weights.to_owned(),
-            checkpoint_git_head: env!("MTG_KERNEL_BUILD_GIT_HEAD").to_owned(),
+            checkpoint_git_head: crate::build_env_v1::GIT_HEAD.to_owned(),
             winner,
             opponent_evidence,
             own_card_outcomes,
@@ -983,7 +983,7 @@ pub fn try_run_episode_with_summary_v1(
                 return Ok(GameSummaryV1 {
                     schema_version: GAME_SUMMARY_SCHEMA_V1,
                     checkpoint_weights_hash: checkpoint_weights_hash.to_owned(),
-                    checkpoint_git_head: env!("MTG_KERNEL_BUILD_GIT_HEAD").to_owned(),
+                    checkpoint_git_head: crate::build_env_v1::GIT_HEAD.to_owned(),
                     winner,
                     opponent_evidence,
                     own_card_outcomes,

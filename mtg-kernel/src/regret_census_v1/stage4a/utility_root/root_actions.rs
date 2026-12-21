@@ -516,8 +516,8 @@ pub(super) fn run(
         "carddb_hash":format!("{:016x}",crate::card_def::KERNEL_CARDDB_HASH),
         "inherited_episode_limits":{"max_physical_decisions":sh.spec.max_physical_decisions,
             "max_policy_steps":sh.spec.max_policy_steps},
-        "git_head":env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        "tracked_tree_sha256":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256"),
+        "git_head":crate::build_env_v1::GIT_HEAD,
+        "tracked_tree_sha256":crate::build_env_v1::TRACKED_TREE_SHA256,
         "continuation_convention":"fresh-role-seat-streams-after-forced-root-v1",
         "actions_hash_convention":"sha256-concat-step-u64le-seat-u8-action-u32le",
         "diagnostic":diagnostic});

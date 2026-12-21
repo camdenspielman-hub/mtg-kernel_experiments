@@ -934,8 +934,8 @@ pub fn run_native_bo3_training_v1(
     let manifest = RunManifest {
         schema: "mtg-kernel-native-bo3-run-manifest/v1".into(),
         config: config.clone(),
-        git_commit: env!("MTG_KERNEL_BUILD_GIT_HEAD").into(),
-        tracked_tree_sha256: env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256").into(),
+        git_commit: crate::build_env_v1::GIT_HEAD.into(),
+        tracked_tree_sha256: crate::build_env_v1::TRACKED_TREE_SHA256.into(),
         implementation_sha256: digest(include_bytes!("runner.rs")),
     };
     let batches_root = root.join("batches");

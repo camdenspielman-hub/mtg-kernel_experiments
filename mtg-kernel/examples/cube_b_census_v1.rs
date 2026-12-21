@@ -225,9 +225,9 @@ fn load_run(args: &Args) -> Fallible<Run> {
     });
     let card_db_hash = format!("{KERNEL_CARDDB_HASH:016x}");
     let binary = json!({
-        "git_commit": env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        "git_tree": env!("MTG_KERNEL_BUILD_GIT_TREE"),
-        "git_clean": env!("MTG_KERNEL_BUILD_GIT_CLEAN"),
+        "git_commit": mtg_kernel::build_env_v1::GIT_HEAD,
+        "git_tree": mtg_kernel::build_env_v1::GIT_TREE,
+        "git_clean": mtg_kernel::build_env_v1::GIT_CLEAN,
     });
     match mode {
         "drafted" => {

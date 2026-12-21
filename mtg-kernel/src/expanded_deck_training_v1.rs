@@ -9299,7 +9299,7 @@ pub fn convert_checkpoint_v1_to_v2(
     Ok(
         json!({"schema":"mtg-kernel-checkpoint-container-conversion/v1",
         "direction":"v1-to-v2","source":source,"input":v1,"output":written,
-        "state_sha256":state_sha256,"git_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD")}),
+        "state_sha256":state_sha256,"git_commit":crate::build_env_v1::GIT_HEAD}),
     )
 }
 
@@ -9319,7 +9319,7 @@ pub fn export_checkpoint_v2_to_v1(v2: &PinnedFileV1, output: &Path) -> Result<Va
     Ok(
         json!({"schema":"mtg-kernel-checkpoint-container-conversion/v1",
         "direction":"v2-to-v1","input":v2,"output":written,
-        "state_sha256":saved.state_sha256,"git_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD")}),
+        "state_sha256":saved.state_sha256,"git_commit":crate::build_env_v1::GIT_HEAD}),
     )
 }
 

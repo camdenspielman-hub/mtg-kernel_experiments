@@ -13,7 +13,8 @@ use std::{env, fs};
 /// The generated set, read when the tests run.
 fn mutations_text() -> String {
     fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cube_v1/m5_mutation_cases.json"),
+        Path::new(mtg_kernel::build_env_v1::MANIFEST_DIR)
+            .join("tests/fixtures/cube_v1/m5_mutation_cases.json"),
     )
     .unwrap()
 }

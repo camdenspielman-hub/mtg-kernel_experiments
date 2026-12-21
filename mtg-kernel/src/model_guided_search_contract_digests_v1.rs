@@ -212,31 +212,31 @@ pub const MODEL_GUIDED_SEARCH_BUILD_FLAG_CONTRACT_V1: &str =
 const EFFECTIVE_BUILD_FLAG_VARIABLES_V1: &[(&str, Option<&str>)] = &[
     (
         "CARGO_ENCODED_RUSTFLAGS (effective, includes .cargo/config.toml)",
-        option_env!("MTG_KERNEL_EFFECTIVE_ENCODED_RUSTFLAGS"),
+        crate::build_env_v1::EFFECTIVE_ENCODED_RUSTFLAGS,
     ),
     (
         "RUSTFLAGS (effective)",
-        option_env!("MTG_KERNEL_EFFECTIVE_RUSTFLAGS"),
+        crate::build_env_v1::EFFECTIVE_RUSTFLAGS,
     ),
     (
         "CARGO_BUILD_RUSTFLAGS (effective)",
-        option_env!("MTG_KERNEL_EFFECTIVE_BUILD_RUSTFLAGS"),
+        crate::build_env_v1::EFFECTIVE_BUILD_RUSTFLAGS,
     ),
     (
         "CARGO_TARGET_<TRIPLE>_RUSTFLAGS (effective)",
-        option_env!("MTG_KERNEL_EFFECTIVE_TARGET_RUSTFLAGS"),
+        crate::build_env_v1::EFFECTIVE_TARGET_RUSTFLAGS,
     ),
     (
         "RUSTC_WRAPPER (effective)",
-        option_env!("MTG_KERNEL_EFFECTIVE_RUSTC_WRAPPER"),
+        crate::build_env_v1::EFFECTIVE_RUSTC_WRAPPER,
     ),
     (
         "RUSTC_WORKSPACE_WRAPPER (effective)",
-        option_env!("MTG_KERNEL_EFFECTIVE_RUSTC_WORKSPACE_WRAPPER"),
+        crate::build_env_v1::EFFECTIVE_RUSTC_WORKSPACE_WRAPPER,
     ),
     (
         "CARGO_BUILD_TARGET (effective)",
-        option_env!("MTG_KERNEL_EFFECTIVE_BUILD_TARGET"),
+        crate::build_env_v1::EFFECTIVE_BUILD_TARGET,
     ),
 ];
 
@@ -252,30 +252,36 @@ const EFFECTIVE_BUILD_FLAG_VARIABLES_V1: &[(&str, Option<&str>)] = &[
 /// so its presence there means nothing, whereas at crate-compile time it
 /// is unset in a default build.
 const BUILD_OVERRIDE_VARIABLES_V1: &[(&str, Option<&str>)] = &[
-    ("RUSTFLAGS", option_env!("RUSTFLAGS")),
+    ("RUSTFLAGS", crate::build_env_v1::CRATE_LOCAL_RUSTFLAGS),
     (
         "CARGO_ENCODED_RUSTFLAGS",
-        option_env!("CARGO_ENCODED_RUSTFLAGS"),
+        crate::build_env_v1::CRATE_LOCAL_CARGO_ENCODED_RUSTFLAGS,
     ),
     (
         "CARGO_BUILD_RUSTFLAGS",
-        option_env!("CARGO_BUILD_RUSTFLAGS"),
+        crate::build_env_v1::CRATE_LOCAL_CARGO_BUILD_RUSTFLAGS,
     ),
     (
         "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS",
-        option_env!("CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS"),
+        crate::build_env_v1::CRATE_LOCAL_CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS,
     ),
     (
         "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS",
-        option_env!("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS"),
+        crate::build_env_v1::CRATE_LOCAL_CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS,
     ),
-    ("RUSTC", option_env!("RUSTC")),
-    ("RUSTC_WRAPPER", option_env!("RUSTC_WRAPPER")),
+    ("RUSTC", crate::build_env_v1::CRATE_LOCAL_RUSTC),
+    (
+        "RUSTC_WRAPPER",
+        crate::build_env_v1::CRATE_LOCAL_RUSTC_WRAPPER,
+    ),
     (
         "RUSTC_WORKSPACE_WRAPPER",
-        option_env!("RUSTC_WORKSPACE_WRAPPER"),
+        crate::build_env_v1::CRATE_LOCAL_RUSTC_WORKSPACE_WRAPPER,
     ),
-    ("CARGO_BUILD_TARGET", option_env!("CARGO_BUILD_TARGET")),
+    (
+        "CARGO_BUILD_TARGET",
+        crate::build_env_v1::CRATE_LOCAL_CARGO_BUILD_TARGET,
+    ),
 ];
 
 /// Flag fragments that enable floating-point contraction or otherwise

@@ -49,9 +49,9 @@ pub const ENGINE_IDENTITY_SCHEMA_V1: &str = "mtg-kernel-engine-identity/v1";
 pub fn engine_identity_v1() -> Value {
     json!({
         "schema": ENGINE_IDENTITY_SCHEMA_V1,
-        "git_commit": env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        "tracked_tree_sha256": env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256"),
-        "git_clean": env!("MTG_KERNEL_BUILD_GIT_CLEAN") == "true",
+        "git_commit": crate::build_env_v1::GIT_HEAD,
+        "tracked_tree_sha256": crate::build_env_v1::TRACKED_TREE_SHA256,
+        "git_clean": crate::build_env_v1::GIT_CLEAN == "true",
         "rules_version": ENGINE_RULES_VERSION_V1,
     })
 }

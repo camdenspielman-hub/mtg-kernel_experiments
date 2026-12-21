@@ -1239,8 +1239,8 @@ fn open_archived_run_v1(root: &Path) -> Result<ArchivedRunV1, String> {
 /// must not name one. Returns the executable digest checked, if any.
 fn check_pinned_build_v1(run: &ArchivedRunV1) -> Result<Option<String>, String> {
     check(
-        run.manifest["git_commit"] == env!("MTG_KERNEL_BUILD_GIT_HEAD")
-            && run.manifest["tracked_tree_sha256"] == env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256")
+        run.manifest["git_commit"] == crate::build_env_v1::GIT_HEAD
+            && run.manifest["tracked_tree_sha256"] == crate::build_env_v1::TRACKED_TREE_SHA256
             && run.manifest["implementation_sha256"]
                 == digest(include_bytes!("../native_expanded_training_run_v1.rs")),
         "the audit requires the run's pinned build (commit, tracked tree and driver)",

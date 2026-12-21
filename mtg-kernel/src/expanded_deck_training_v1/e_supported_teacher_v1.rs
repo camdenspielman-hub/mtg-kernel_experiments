@@ -121,8 +121,8 @@ pub(super) fn probe_score(
     }
     let result = json!({"schema":"mtg-kernel-e-supported-probe-score/v1","method":e_supported::METHOD,
         "complete":true,"source":source,"identity":identity,"rows":rows,
-        "runtime_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        "runtime_tree":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256")});
+        "runtime_commit":crate::build_env_v1::GIT_HEAD,
+        "runtime_tree":crate::build_env_v1::TRACKED_TREE_SHA256});
     fs::create_dir_all(output_directory).map_err(err)?;
     publish_json(output_directory, "probes.json", &result)?;
     Ok(result)
@@ -302,8 +302,8 @@ pub(super) fn teacher_diagnostic(
             && max_transitions == diagnostic::FORMAL_MAX_TRANSITIONS,
         "scope":"initial choice under plain continuation; not the full E strategy",
         "probes":rows,"totals":totals,
-        "runtime_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        "runtime_tree":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256")});
+        "runtime_commit":crate::build_env_v1::GIT_HEAD,
+        "runtime_tree":crate::build_env_v1::TRACKED_TREE_SHA256});
     fs::create_dir_all(output_directory).map_err(err)?;
     publish_json(output_directory, "diagnostic.json", &result)?;
     Ok(result)
@@ -544,7 +544,7 @@ pub(super) fn teach(
         }
     }
     let packet = json!({"schema":"mtg-kernel-e-supported-teacher-packet/v1","method":e_supported::METHOD,
-        "runtime_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD"),"runtime_tree":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256"),
+        "runtime_commit":crate::build_env_v1::GIT_HEAD,"runtime_tree":crate::build_env_v1::TRACKED_TREE_SHA256,
         "runtime_binary_sha256":hex(&Sha256::digest(binary)),"student_state_sha256":student_hash,
         "student_identity":student.identity_v1(),"feature_identity":{
             "contract":student.feature_identity_v1().feature_contract_digest,
@@ -565,8 +565,8 @@ pub(super) fn teach(
 pub fn continuation_identity(options: &ESupportedTeacherOptionsV1) -> Value {
     json!({"method":e_supported::METHOD,"teacher":options.teacher,"treatment":options.treatment,
         "prior_deck_indices":options.prior_deck_indices,"selection_transition_cap":options.selection_transition_cap,
-        "runtime_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        "runtime_tree":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256")})
+        "runtime_commit":crate::build_env_v1::GIT_HEAD,
+        "runtime_tree":crate::build_env_v1::TRACKED_TREE_SHA256})
 }
 
 fn ce_readout(logits: &[f32], target: usize) -> Result<f64, String> {

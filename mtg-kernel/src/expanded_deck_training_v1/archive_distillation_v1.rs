@@ -1191,8 +1191,8 @@ pub(super) fn bank_v1(
         parent_state_sha256: inputs.state_sha256,
         games,
         sources,
-        runtime_commit: env!("MTG_KERNEL_BUILD_GIT_HEAD").into(),
-        runtime_tree: env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256").into(),
+        runtime_commit: crate::build_env_v1::GIT_HEAD.into(),
+        runtime_tree: crate::build_env_v1::TRACKED_TREE_SHA256.into(),
         runtime_binary_sha256: runtime_binary_sha256()?,
         rows_sha256: rows_sha256_v1(&rows)?,
         game_status,
@@ -2024,8 +2024,8 @@ pub(super) fn phase1_v1(
     let identity = json!({"lineage":lineage,"arm":arm,"parent":parent,
         "parent_state_sha256":inputs.state_sha256,"games":games,"bank":bank,
         "anchor":anchor,"anchor_sha256":anchor_sha256,"recipe":recipe,
-        "runtime_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        "runtime_tree":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256"),
+        "runtime_commit":crate::build_env_v1::GIT_HEAD,
+        "runtime_tree":crate::build_env_v1::TRACKED_TREE_SHA256,
         "runtime_binary_sha256":runtime_binary_sha256()?});
     fs::create_dir_all(&output_directory).map_err(err)?;
     let mut state = NativePolicyValueTrainStateV1::new_v1(parent_model.clone()).map_err(err)?;
@@ -2261,7 +2261,7 @@ pub(super) fn phase1_v1(
                 steps: number,
                 learning_rate_bits: recipe_values.learning_rate.to_bits(),
                 phase1_state_sha256: phase1_state.clone(),
-                runtime_commit: env!("MTG_KERNEL_BUILD_GIT_HEAD").into(),
+                runtime_commit: crate::build_env_v1::GIT_HEAD.into(),
                 cell: recipe_values.cell.clone(),
                 update_scope,
                 rules_pathway,
@@ -2944,8 +2944,8 @@ pub(super) fn probe_v1(
         "anchor":anchor,"offers":offers,"anchor_held_out_rows":held_out.len(),
         "offer_episodes":offers.len(),"learner_offers":offer_rows.len(),
         "verified_parent_outputs":verified,"candidates":readouts,
-        "runtime_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        "runtime_tree":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256"),
+        "runtime_commit":crate::build_env_v1::GIT_HEAD,
+        "runtime_tree":crate::build_env_v1::TRACKED_TREE_SHA256,
         "wall_seconds":started.elapsed().as_secs_f64()});
     if let Some(pins) = &evidence {
         result["evidence"] = json!(pins);

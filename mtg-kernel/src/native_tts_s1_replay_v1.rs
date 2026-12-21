@@ -1946,7 +1946,7 @@ impl TtsS1ReplayIdentityV1 {
             && self.slo_micros == slo_micros_v1()
             && self.hard_timeout_micros == hard_timeout_micros_v1()
             && self.chain_genesis_sha256 == TTS_S1_REPLAY_CHAIN_GENESIS_V1
-            && self.engine_commit == env!("MTG_KERNEL_BUILD_GIT_HEAD")
+            && self.engine_commit == crate::build_env_v1::GIT_HEAD
     }
 }
 
@@ -2938,7 +2938,7 @@ pub(crate) fn replay_corpus_pass_v1(
     ))?;
     Ok(TtsS1ReplayPassV1 {
         identity: TtsS1ReplayIdentityV1 {
-            engine_commit: env!("MTG_KERNEL_BUILD_GIT_HEAD").to_owned(),
+            engine_commit: crate::build_env_v1::GIT_HEAD.to_owned(),
             tier: bound_ref.wrapper_identity.tier.clone(),
             transition_budget: bound_ref.wrapper_identity.transition_budget,
             policy_step_depth_cap: bound_ref.wrapper_identity.policy_step_depth_cap,

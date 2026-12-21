@@ -285,8 +285,8 @@ fn run() -> Result<(), String> {
     record["config_sha256"] = format!("{:x}", Sha256::digest(&bytes)).into();
     record["output_directory"] =
         serde_json::to_value(&config.output_directory).unwrap_or(serde_json::Value::Null);
-    record["engine_commit"] = env!("MTG_KERNEL_BUILD_GIT_HEAD").into();
-    record["tracked_tree_sha256"] = env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256").into();
+    record["engine_commit"] = mtg_kernel::build_env_v1::GIT_HEAD.into();
+    record["tracked_tree_sha256"] = mtg_kernel::build_env_v1::TRACKED_TREE_SHA256.into();
     match (publish_interval_record_v1(&path, &record), outcome) {
         (_, Err(error)) => Err(error),
         (Err(error), Ok(())) => Err(format!("interval clock record not written: {error}")),
@@ -458,8 +458,8 @@ fn validate_config_mode_v1() -> Result<(), String> {
         "collection_workers": config.collection_workers,
         "preparation_workers": config.preparation_workers,
         "runtime": {
-            "engine_commit": env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-            "tracked_tree_sha256": env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256"),
+            "engine_commit": mtg_kernel::build_env_v1::GIT_HEAD,
+            "tracked_tree_sha256": mtg_kernel::build_env_v1::TRACKED_TREE_SHA256,
             "card_db_hash": format!("{:016x}", mtg_kernel::card_def::KERNEL_CARDDB_HASH),
             "card_registry_sha256": format!("{:x}", Sha256::digest(include_bytes!("../../../data/cards_v1.json"))),
             "feature_identity_source_sha256": format!("{:x}", Sha256::digest(include_bytes!("../../../data/flat_policy_v3/feature_identity.rs"))),

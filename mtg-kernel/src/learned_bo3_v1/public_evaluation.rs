@@ -588,7 +588,7 @@ pub fn run(command: Command) -> Result<Value, String> {
         &command.output_directory,
         "start.json",
         &json!({"schema":"public-input-evaluation-start/v1","command":command,"models":identities,
-        "git_head":env!("MTG_KERNEL_BUILD_GIT_HEAD"),"execution":"cpu","training":false}),
+        "git_head":crate::build_env_v1::GIT_HEAD,"execution":"cpu","training":false}),
     )?;
     let execution = (|| -> Result<Value, String> {
         let mut hashes = Vec::new();

@@ -866,7 +866,7 @@ pub(crate) fn fit_path_v1(root: &Path, chain: u32, seed: u32, arm: &str) -> Path
 }
 
 fn engine_commit_v1() -> &'static str {
-    env!("MTG_KERNEL_BUILD_GIT_HEAD")
+    crate::build_env_v1::GIT_HEAD
 }
 
 fn host_name_v1() -> String {

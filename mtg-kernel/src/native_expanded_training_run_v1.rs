@@ -1993,8 +1993,8 @@ fn run_plan_v1(
     converted: Option<(&ExpandedInferenceIdentityV1, &Value)>,
 ) -> Result<Value, String> {
     let mut manifest = json!({"schema":SCHEMA, "config":config,
-        "git_commit":env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        "tracked_tree_sha256":env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256"),
+        "git_commit":crate::build_env_v1::GIT_HEAD,
+        "tracked_tree_sha256":crate::build_env_v1::TRACKED_TREE_SHA256,
         "feature_contract_digest":FEATURE_CONTRACT_DIGEST_V3,
         "feature_encoding_digest":FEATURE_ENCODING_DIGEST_V3,
         "device":"cpu", "gpu_ordinal":null,

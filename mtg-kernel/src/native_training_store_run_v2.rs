@@ -3474,7 +3474,7 @@ fn validate_frozen_rev3_authorities_v2() -> Result<()> {
 
 fn validate_package_v2(package: &TrainRunPackageV2) -> Result<()> {
     if package.name != "mtg-kernel"
-        || package.version != env!("CARGO_PKG_VERSION")
+        || package.version != crate::build_env_v1::PACKAGE_VERSION
         || !is_semver(&package.version)
         || !is_sha256(&package.workspace_manifest_sha256)
         || !is_sha256(&package.crate_manifest_sha256)

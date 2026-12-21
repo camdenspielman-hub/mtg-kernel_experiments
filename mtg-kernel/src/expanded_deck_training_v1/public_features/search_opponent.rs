@@ -49,9 +49,9 @@ pub(crate) struct SearchBuildV1 {
 impl SearchBuildV1 {
     pub(crate) fn current() -> Self {
         Self {
-            git_head: env!("MTG_KERNEL_BUILD_GIT_HEAD").into(),
-            git_clean: env!("MTG_KERNEL_BUILD_GIT_CLEAN").into(),
-            tracked_tree_sha256: env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256").into(),
+            git_head: crate::build_env_v1::GIT_HEAD.into(),
+            git_clean: crate::build_env_v1::GIT_CLEAN.into(),
+            tracked_tree_sha256: crate::build_env_v1::TRACKED_TREE_SHA256.into(),
         }
     }
 }

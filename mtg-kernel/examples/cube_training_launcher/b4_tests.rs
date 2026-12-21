@@ -1018,7 +1018,7 @@ const ALLOWED: &[(&str, &str, &str, usize, &str)] = &[
 ];
 
 fn crate_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    PathBuf::from(mtg_kernel::build_env_v1::MANIFEST_DIR)
 }
 
 fn relative(crate_root: &Path, path: &Path) -> String {

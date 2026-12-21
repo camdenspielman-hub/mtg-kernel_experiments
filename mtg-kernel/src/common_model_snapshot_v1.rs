@@ -1551,7 +1551,7 @@ pub(crate) fn load_common_model_snapshot_v1(
 }
 
 pub(crate) fn common_model_snapshot_paths_v1() -> (PathBuf, PathBuf) {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+    let root = Path::new(crate::build_env_v1::MANIFEST_DIR)
         .parent()
         .expect("crate has repository parent");
     let directory = root.join("data").join("common_model_snapshot_v1");
@@ -2459,7 +2459,7 @@ fn wide_record_from_validated(
 }
 
 pub(crate) fn wide_model_snapshot_paths_v1() -> (PathBuf, PathBuf) {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+    let root = Path::new(crate::build_env_v1::MANIFEST_DIR)
         .parent()
         .expect("crate has repository parent");
     let directory = root.join("data").join("wide_model_snapshot_w128");

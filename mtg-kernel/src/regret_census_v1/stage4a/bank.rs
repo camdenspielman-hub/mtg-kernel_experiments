@@ -555,8 +555,8 @@ pub(super) fn bank_binding(policy: &FrozenPlayPolicyV1, sh: &BankShared) -> Resu
     bank_binding_with_build(
         policy,
         sh,
-        env!("MTG_KERNEL_BUILD_GIT_HEAD"),
-        env!("MTG_KERNEL_BUILD_TRACKED_TREE_SHA256"),
+        crate::build_env_v1::GIT_HEAD,
+        crate::build_env_v1::TRACKED_TREE_SHA256,
     )
 }
 
