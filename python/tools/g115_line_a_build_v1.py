@@ -28,6 +28,22 @@ def git(repo, *args):
     return subprocess.check_output(['git', *args], cwd=repo, text=True).strip()
 
 
+def package_layout(repo, codegen_units):
+    """The package of the binaries in the worktree, and its codegen-units overrides.
+
+    From the training split on (mtg-kernel-train/Cargo.toml exists), the binaries are the
+    mtg-kernel-train package's and link the mtg-kernel library: both packages get the override.
+    Older worktrees have the one package, and the command they get is unchanged.
+    """
+    packages = ['mtg-kernel']
+    if (repo / 'mtg-kernel-train' / 'Cargo.toml').is_file():
+        packages.append('mtg-kernel-train')
+    overrides = []
+    for package in packages:
+        overrides += ['--config', f'profile.release.package.{package}.codegen-units={codegen_units}']
+    return packages[-1], overrides
+
+
 def build_environment(temp):
     env = os.environ.copy()
     output = subprocess.check_output(['cmd', '/d', '/c', BUILD_ENVIRONMENT], text=True)
@@ -52,8 +68,8 @@ def main():
     temp = args.root / 'temp'
     temp.mkdir()
     env = build_environment(temp)
-    command = ['cargo', '--config', 'profile.release.package.mtg-kernel.codegen-units=4', 'build', '-p', 'mtg-kernel',
-               '--release', '--features', FEATURE, '-j', '4']
+    package, overrides = package_layout(args.repo, 4)
+    command = ['cargo', *overrides, 'build', '-p', package, '--release', '--features', FEATURE, '-j', '4']
     for name in BINARIES:
         command += ['--bin', name]
     receipt = dict(schema='g115-line-a-engineering-build/v1', commit=commit, clean=True, command=command,

@@ -22,7 +22,7 @@ The destination is always the build that runs the transfer: `destination_registr
 Command, built with the destination build's features (for example `--features eternal-fixtures`):
 
 ```
-cargo run --release --features eternal-fixtures --bin card_wave_transfer_v1 -- request.json
+cargo run --release -p mtg-kernel-train --features eternal-fixtures --bin card_wave_transfer_v1 -- request.json
 ```
 
 with

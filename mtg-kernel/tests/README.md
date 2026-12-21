@@ -46,6 +46,27 @@ For one former target, use its module as the test filter:
 cargo test --release --locked -p mtg-kernel --features limited-fdn-fixtures --test fdn_integration fdn_witness_protection_v1::
 ```
 
+## Training package tests
+
+Integration tests of training code belong to the mtg-kernel-train package.
+`agent_bridge_v1`, `s_learner_profile_v1` and `spellbench_scorer_v1` live in
+`mtg-kernel-train/tests/`. Its `eternal_integration` and `pauper_integration`
+roots declare, with `#[path]`, the Cube modules of `eternal/` and two modules of
+`pauper/` (`cycle4_m3_audit_cli_v1` and `learned_bo3_configurations_v1`). Those
+files stay here, and the mtg-kernel roots do not declare them. Together the two
+packages' roots must declare every file of a suite's directory, each exactly
+once. `run_rust_integration_tests.py` runs a suite in every package that has a
+root for it, with one cargo call per package (`-p`), so the commands above cover
+both packages. The training package's tests run with working directory
+`mtg-kernel-train/`. For one module of a training root, select that package:
+
+```powershell
+cargo test --release --locked -p mtg-kernel-train --features eternal-fixtures --test eternal_integration cube_draft_build_v1::
+```
+
+Library unit tests are all in mtg-kernel's lib-test, training modules included
+(`-p mtg-kernel --lib`): the training library has `test = false`.
+
 Allocator instrumentation (it installs a global allocator), the native Store
 targets, London mulligans, the Limited session, priority and combat targets
 that CI selects by name, and the feature-gated `prepared_*` future-fixture

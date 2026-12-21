@@ -72,7 +72,7 @@ jobs:
           python-version-file: .python-version
 
       - name: Build the receipt tool
-        run: cargo build --release --locked -p mtg-kernel --bin s_transformer_v1
+        run: cargo build --release --locked -p mtg-kernel-train --bin s_transformer_v1
 
       - name: Determinism across runs and checkpoint resume
         run: |

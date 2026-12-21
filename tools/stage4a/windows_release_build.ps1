@@ -40,6 +40,12 @@ if ($null -ne $rustFlags) {
 }
 $env:TMP = $buildTemporary
 $env:TEMP = $buildTemporary
+# From the training split on, regret_census_v1 is a bin of the mtg-kernel-train package.
+$package = if (Test-Path -LiteralPath (Join-Path $SourceRoot 'mtg-kernel-train/Cargo.toml') -PathType Leaf) {
+    'mtg-kernel-train'
+} else {
+    'mtg-kernel'
+}
 $receipt = [ordered]@{
     schema = 'search-sharing-windows-release-build-v1'
     source_sha = $actualSha
@@ -52,7 +58,7 @@ $receipt = [ordered]@{
     release_lto = $Lto
     release_codegen_units = 16
     cargo_jobs = $Jobs
-    command = "cargo build -p mtg-kernel --bin regret_census_v1 --release --jobs $Jobs --locked"
+    command = "cargo build -p $package --bin regret_census_v1 --release --jobs $Jobs --locked"
     started_utc = (Get-Date).ToUniversalTime().ToString('o')
     status = 'building'
     stdout_log = $logPath
@@ -62,7 +68,7 @@ if ($TargetCpu -ne 'default') {
     $receipt.rustflags = $env:RUSTFLAGS
 }
 $receipt | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $receiptPath -Encoding utf8
-& cargo build -p mtg-kernel --bin regret_census_v1 --release --jobs $Jobs --locked 2>&1 | Tee-Object -FilePath $logPath
+& cargo build -p $package --bin regret_census_v1 --release --jobs $Jobs --locked 2>&1 | Tee-Object -FilePath $logPath
 $buildCode = $LASTEXITCODE
 $receipt.completed_utc = (Get-Date).ToUniversalTime().ToString('o')
 $receipt.exit_code = $buildCode

@@ -2,7 +2,7 @@
 
 This browser board connects to the native fixed-seat match service. The model uses its own native V3 observation and policy. No XMage engine or external service supplies its decisions.
 
-Build `cargo build -p mtg-kernel --release --bin human_match_v1`. Then run `launch.py` with an absolute `--engine`, a pinned `--template`, and a writable `--sessions` directory. Optional arguments are `--card-text`, `--human-seat 0|1`, `--starting-player 0|1`, and `--seed`. A fresh session directory, configuration, journal and local server are created. Open the printed localhost URL. Reopening that URL retains the current in-memory session; invoking the launcher creates another match.
+Build `cargo build -p mtg-kernel-train --release --bin human_match_v1`. Then run `launch.py` with an absolute `--engine`, a pinned `--template`, and a writable `--sessions` directory. Optional arguments are `--card-text`, `--human-seat 0|1`, `--starting-player 0|1`, and `--seed`. A fresh session directory, configuration, journal and local server are created. Open the printed localhost URL. Reopening that URL retains the current in-memory session; invoking the launcher creates another match.
 
 The prepared Rally mirror package is under `E:/mtg-kernel-learned-sideboarding-evidence/native-human-001/`. Its source is the engineering-007 Adam-3 checkpoint, not an automatically selected overnight successor. The human may take London mulligans, choose bottom cards, make legal game decisions, sideboard manually between games, choose play/draw after losing, and concede. The model keeps seven and its registered sideboard. Learned mulligans and learned sideboarding are not enabled in this package.
 

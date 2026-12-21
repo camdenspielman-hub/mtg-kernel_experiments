@@ -979,7 +979,7 @@ try {
         $publisherStderr = Join-Path $processSandbox 'publisher.stderr.txt'
         $publisherFanOut = Invoke-TtsS1ProcessFanOut -Jobs $publisherJobs -AfterStart {
             $publisherExit = Invoke-TtsS1Process -FilePath $cargoCommand.Source -Arguments @(
-                'run', '--quiet', '--locked', '--manifest-path', (Join-Path $repoRoot 'Cargo.toml'),
+                'run', '--quiet', '--locked', '--manifest-path', (Join-Path $repoRoot 'Cargo.toml'), '-p', 'mtg-kernel-train',
                 '--bin', 'tts_s1_replay_v1', '--',
                 '--publish-start-barrier', $publisherToken,
                 '--barrier-dir', $publisherRoot,

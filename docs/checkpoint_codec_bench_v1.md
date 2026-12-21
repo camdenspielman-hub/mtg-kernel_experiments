@@ -25,7 +25,7 @@ itself establish a complete-update gain (mtg-kernel#594).
 Timings use the checked-in release profile (thin LTO, one codegen unit):
 
 ```bash
-cargo build --release --locked -p mtg-kernel --features checkpoint-codec-bench-v1 \
+cargo build --release --locked -p mtg-kernel-train --features checkpoint-codec-bench-v1 \
     --example checkpoint_codec_bench_v1
 cp target/release/examples/checkpoint_codec_bench_v1 /abs/bins/bench-<sha>
 ```

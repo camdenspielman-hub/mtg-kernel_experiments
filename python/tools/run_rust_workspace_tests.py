@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tomllib
 
 from run_rust_integration_tests import (MAX_COMMAND, SUITES, command_length, listed_tests, run_recorded,
                                         run_suite, suite_modules)
@@ -16,11 +17,22 @@ import rust_workspace_lib_plan as lib_plan
 
 
 TIMING_TEST = "snapshot::tests::snapshot_clone_cost_is_bounded"
+# The workspace has two libraries named mtg_kernel: the engine (package
+# mtg-kernel, src/lib.rs) and the training crate (package mtg-kernel-train,
+# src/lib_train.rs, `test = false`). Every library unit test is the engine's:
+# the training modules are cfg(test) modules of the engine's lib-test. An explicit
+# `--lib` ignores `test = false`, so `--workspace --lib` would also compile the
+# training library in test mode, beside the engine's lib-test. The lib part
+# therefore names the engine package, and the runner tells the two test
+# executables apart by package and library source, never by file name alone.
+LIBRARY_PACKAGE = "mtg-kernel"
+LIBRARY_SOURCE = ("mtg-kernel", "src", "lib.rs")
+LIBRARY_PREFIX = "mtg_kernel-"
 # The targets part names its benchmark targets one by one. `--benches` selects
 # every target with `bench = true`, and the library has that by default, so
 # with it the targets part compiled and ran the library's unit tests a second
 # time (2026-11-16: all 3,841 test names of the lib part ran again there).
-PARTS = {"lib": ["--lib"], "targets": ["--bins", "--examples"]}
+PARTS = {"lib": ["-p", LIBRARY_PACKAGE, "--lib"], "targets": ["--workspace", "--bins", "--examples"]}
 NAMED_KINDS = {"test": "--test", "bench": "--bench"}
 # From this script to its own Cargo runner process: the part of the library's
 # tests to run ([index, count]), a file for the names of the binary's tests
@@ -47,7 +59,7 @@ def named_targets(metadata: dict) -> list[str]:
     Naming a target whose required features are off is an error, while
     --all-targets skips it, so keep only targets the default features enable.
     """
-    selected = []
+    selected, seen = [], set()
     for package in metadata["packages"]:
         features = package["features"]
         enabled, pending = set(), ["default"] if "default" in features else []
@@ -59,8 +71,34 @@ def named_targets(metadata: dict) -> list[str]:
         for target in package["targets"]:
             flag = NAMED_KINDS.get(target["kind"][0]) if len(target["kind"]) == 1 else None
             if flag and set(target.get("required-features", [])) <= enabled:
-                selected += [flag, target["name"]]
+                # A name both packages use (an integration suite split over
+                # them) is one flag: with --workspace it selects the target in
+                # every package that has it.
+                if (flag, target["name"]) not in seen:
+                    seen.add((flag, target["name"]))
+                    selected += [flag, target["name"]]
     return selected
+
+
+def library_source(manifest_dir: Path) -> Path:
+    """The library source of the package in manifest_dir: its [lib] path, or Cargo's default src/lib.rs."""
+    manifest = tomllib.loads((manifest_dir / "Cargo.toml").read_text(encoding="utf-8"))
+    return (manifest_dir / manifest.get("lib", {}).get("path", "src/lib.rs")).resolve()
+
+
+def is_engine_library(executable: str) -> bool:
+    """Whether Cargo runs the engine library's test executable, by package name and library source.
+
+    Cargo gives the runner the package of the executable it runs (CARGO_PKG_NAME and CARGO_MANIFEST_DIR).
+    Both libraries' executables are named mtg_kernel-<hash>; the training library's source is
+    src/lib_train.rs, and only the engine package's library is src/lib.rs under mtg-kernel/.
+    """
+    if not Path(executable).name.startswith(LIBRARY_PREFIX):
+        return False
+    manifest_dir = os.environ.get("CARGO_MANIFEST_DIR")
+    if os.environ.get("CARGO_PKG_NAME") != LIBRARY_PACKAGE or not manifest_dir:
+        return False
+    return library_source(Path(manifest_dir)).parts[-len(LIBRARY_SOURCE):] == LIBRARY_SOURCE
 
 
 def timing_options() -> dict:
@@ -193,11 +231,12 @@ def run_library_part(executable: str, index: int, count: int, executed_path: str
 
 def run_tests(executable: str, arguments: list[str]) -> int:
     """The Cargo runner: one test executable of the workspace suite."""
-    library = Path(executable).name.startswith("mtg_kernel-")
+    library = is_engine_library(executable)
     if not library and (os.environ.get(LIST_ENV) or os.environ.get(SHARD_ENV)):
         # Listing and parts cover the mtg-kernel library only. Another
-        # workspace library's tests would run in the build job and again in
-        # every part, and no inventory would record them: refuse instead.
+        # workspace library's tests (the training library's among them) would
+        # run in the build job and again in every part, and no inventory would
+        # record them: refuse instead.
         raise ValueError(f"Only the mtg-kernel library's tests can be listed or run in parts, and Cargo also "
                          f"ran {executable}: give that library a plan and an inventory first")
     if library:
@@ -245,7 +284,7 @@ def main() -> int:
         parser.error("A shard needs 0 <= --shard-index < --shard-count and --executed-list")
     if args.executed_list and not sharded:
         parser.error("--executed-list needs a shard")
-    targets = ["--all-targets"]
+    targets = ["--workspace", "--all-targets"]
     if args.part:
         targets = PARTS[args.part]
         if args.part == "targets":
@@ -268,7 +307,7 @@ def main() -> int:
     # reuses the build job's output through Cargo's own freshness checks.
     return subprocess.run([
         "cargo", "test", "--release", "--locked", "--config", configuration,
-        "--workspace", *targets, *(["--no-fail-fast"] if args.no_fail_fast else []),
+        *targets, *(["--no-fail-fast"] if args.no_fail_fast else []),
         *(["--no-run"] if args.no_run else []),
     ], env=environment, check=False).returncode
 

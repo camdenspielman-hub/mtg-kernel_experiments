@@ -662,7 +662,8 @@ class MatrixTests(unittest.TestCase):
         import tomllib
 
         root = WORKFLOW.parents[2]
-        manifest = tomllib.loads((root / "mtg-kernel" / "Cargo.toml").read_text(encoding="utf-8"))
+        # A training example: the mtg-kernel-train package declares it; its sources stay under mtg-kernel/.
+        manifest = tomllib.loads((root / "mtg-kernel-train" / "Cargo.toml").read_text(encoding="utf-8"))
         (example,) = [entry for entry in manifest["example"] if entry["name"] == "cube_training_launcher_v1"]
         source = (root / "mtg-kernel" / "examples" / "cube_training_launcher_v1.rs").read_text(encoding="utf-8")
         self.assertIn('#[path = "cube_training_launcher/tests.rs"]\nmod tests;', source)
@@ -692,7 +693,7 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual(conditional, ['if [ "$RUNNER_OS" = Linux ]; then', "export CARGO_BUILD_JOBS=2", "fi"])
         self.assertEqual(script[3].strip(), command)
         # M5 PR5 round 2: the shared build's features, the test-only m5-driver-fixtures included.
-        self.assertEqual(command, "cargo test --release --locked -p mtg-kernel --features "
+        self.assertEqual(command, "cargo test --release --locked -p mtg-kernel-train --features "
                                   "eternal-fixtures,m5-driver-fixtures --example cube_training_launcher_v1")
         features = command.split("--features ", 1)[1].split()[0].split(",")
         self.assertLessEqual(set(example["required-features"]), set(features))

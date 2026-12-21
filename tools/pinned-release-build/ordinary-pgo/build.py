@@ -133,6 +133,11 @@ def build_environment(source, target, guide, sysroot, cargo_home, epoch):
     return env
 
 
+def trainer_package(source):
+    """The package of the trainer binary: mtg-kernel-train from the training split on, else mtg-kernel."""
+    return "mtg-kernel-train" if (source / "mtg-kernel-train" / "Cargo.toml").is_file() else "mtg-kernel"
+
+
 def run(args):
     source = args.source.resolve(strict=True)
     guide = args.profdata.resolve(strict=True)
@@ -160,7 +165,7 @@ def run(args):
     target.mkdir()
     subprocess.run(
         [str(sysroot / "bin/cargo"), "build", "--release", "--locked", "--offline",
-         "-p", "mtg-kernel", "--bin", BIN, "-j", "4"],
+         "-p", trainer_package(source), "--bin", BIN, "-j", "4"],
         cwd=source, env=env, check=True,
     )
     verify_source(source, manifest, env)

@@ -424,10 +424,14 @@ jobs:
       # and the Limited rules-vector tests in the Limited group; repeating
       # them here cost three more release test builds.
       - name: Run non-Windows native Store feature Clippy
-        run: cargo clippy --release --locked -p mtg-kernel --all-targets --features native-training-store-v2-production -- -D warnings
+        run: |
+          cargo clippy --release --locked -p mtg-kernel --all-targets --features native-training-store-v2-production -- -D warnings
+          cargo clippy --release --locked -p mtg-kernel-train --all-targets --features native-training-store-v2-production -- -D warnings
 
       - name: Run Limited feature Clippy
-        run: cargo clippy --release --locked -p mtg-kernel --all-targets --features limited-fdn-fixtures -- -D warnings
+        run: |
+          cargo clippy --release --locked -p mtg-kernel --all-targets --features limited-fdn-fixtures -- -D warnings
+          cargo clippy --release --locked -p mtg-kernel-train --all-targets --features limited-fdn-fixtures -- -D warnings
 
       - name: Report generated catalog hashes
         if: always()
@@ -459,7 +463,9 @@ jobs:
       # under the local merge protocol; this step still fails closed on any
       # merged change that breaks the CUDA feature's compilation or lints.
       - name: Run CUDA backend feature Clippy (compile gate, no device)
-        run: cargo clippy --release --locked -p mtg-kernel --all-targets --features experimental-burn-net8-packed-cuda-v1,gpu-exact-v1 -- -D warnings
+        run: |
+          cargo clippy --release --locked -p mtg-kernel --all-targets --features experimental-burn-net8-packed-cuda-v1,gpu-exact-v1 -- -D warnings
+          cargo clippy --release --locked -p mtg-kernel-train --all-targets --features experimental-burn-net8-packed-cuda-v1,gpu-exact-v1 -- -D warnings
 
       - name: Save compiled quality output
         if: success()
@@ -793,9 +799,13 @@ jobs:
           # and its test build side by side; the test build holds about 11 GB
           # before code generation and the library nearly as much, on a 16 GB
           # runner. Checking the library first leaves the second command only
-          # the test build and the small targets.
+          # the test build and the small targets. Each command is run for the
+          # engine (mtg-kernel) and then for the training package
+          # (mtg-kernel-train), whose library and targets build on the engine's.
           cargo clippy --release --locked -p mtg-kernel --lib --features eternal-fixtures -- -D warnings
+          cargo clippy --release --locked -p mtg-kernel-train --lib --features eternal-fixtures -- -D warnings
           cargo clippy --release --locked -p mtg-kernel --all-targets --features eternal-fixtures,m5-driver-fixtures -- -D warnings
+          cargo clippy --release --locked -p mtg-kernel-train --all-targets --features eternal-fixtures,m5-driver-fixtures -- -D warnings
           # Check an effect payment above the ordinary pool limit.
           python python/tools/run_rust_lib_filters.py --features eternal-fixtures mana::tests::direct_nonspell_payment_can_spend_both_mine_units_at_the_byte_limit
           # Reuse the Eternal library binary for Storm restore, replay,
@@ -878,7 +888,9 @@ jobs:
           # One whole-crate check at a time, as in the Eternal group: this
           # group's runner was lost 38 minutes in on 2026-11-15.
           cargo clippy --release --locked -p mtg-kernel --lib --features gameplay-decision-trace-v1 -- -D warnings
+          cargo clippy --release --locked -p mtg-kernel-train --lib --features gameplay-decision-trace-v1 -- -D warnings
           cargo clippy --release --locked -p mtg-kernel --all-targets --features gameplay-decision-trace-v1 -- -D warnings
+          cargo clippy --release --locked -p mtg-kernel-train --all-targets --features gameplay-decision-trace-v1 -- -D warnings
           cargo test --release --locked -p mtg-kernel --features gameplay-decision-trace-v1 --lib gameplay_trace
 
       - name: Saved input, checkpoint and S learner diagnostic guards
@@ -887,7 +899,9 @@ jobs:
           SAVED_INPUT_FEATURES: saved-input-scalar-diagnostic,gameplay-checkpoint-reconstruction-v1,s-update-profile-v1,s-learner-profile-v1,checkpoint-codec-bench-v1
         run: |
           features="$SAVED_INPUT_FEATURES"
-          cargo clippy --release --locked -p mtg-kernel --features "$features" --lib \
+          # The named binaries, test and example are the training package's (mtg-kernel-train).
+          cargo clippy --release --locked -p mtg-kernel --features "$features" --lib -- -D warnings
+          cargo clippy --release --locked -p mtg-kernel-train --features "$features" --lib \
             --bin saved_input_scalar_diagnostic --bin gameplay_checkpoint_reconstruction_v1 \
             --bin s_transformer_v1 --bin s_update_fixture_v1 --test s_learner_profile_v1 --example checkpoint_codec_bench_v1 -- -D warnings
           python python/tools/run_rust_lib_filters.py --features "$features" \
@@ -895,7 +909,7 @@ jobs:
             checkpoint_codec_bench_v1::fixture_tests:: s_transformer_v1::parallel::partial_block_counts_inactive_slot_capacity_separately \
             s_update_fixture_v1::tests:: s_transformer_v1::update_profile_v1::tests:: \
             tape_bytes_bound_matches_the_buffers_a_forward_sizes parallel_gae_reports_first_batch_error_without_updating_adam
-          cargo test --release --locked -p mtg-kernel --features "$features" --test s_learner_profile_v1
+          cargo test --release --locked -p mtg-kernel-train --features "$features" --test s_learner_profile_v1
           python -m unittest discover -s scripts/experiments/s_learner_attribution_v1 -p test_run.py
 
       # The library test binary and the plain library with the CLI stub test
@@ -2030,7 +2044,7 @@ jobs:
           python python/tools/run_rust_integration_tests.py standard_integration --features eternal-fixtures
 
       # The Cube training launcher example needs eternal-fixtures (its
-      # required-features in mtg-kernel/Cargo.toml). Its tests also take the
+      # required-features in mtg-kernel-train/Cargo.toml). Its tests also take the
       # test-only m5-driver-fixtures feature (M5 PR5 round 2: the short trained
       # lineage K2's launcher tests run on); no M5 build ever enables it.
       # No other job runs an example's tests (#1155).
@@ -2040,7 +2054,7 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             export CARGO_BUILD_JOBS=2
           fi
-          cargo test --release --locked -p mtg-kernel --features eternal-fixtures,m5-driver-fixtures --example cube_training_launcher_v1
+          cargo test --release --locked -p mtg-kernel-train --features eternal-fixtures,m5-driver-fixtures --example cube_training_launcher_v1
 
       - name: Upload the names of the tests this part executed
         if: matrix.group != 'eternal-standard'
@@ -2571,8 +2585,12 @@ jobs:
         with:
           scope: python-env
 
+      # kernel_rl_env is the engine's binary and agent_bridge_v1 the training
+      # package's, so each is built with its own package.
       - name: Build release JSONL environment
-        run: cargo build --release --locked --bin kernel_rl_env --bin agent_bridge_v1
+        run: |
+          cargo build --release --locked -p mtg-kernel --bin kernel_rl_env
+          cargo build --release --locked -p mtg-kernel-train --bin agent_bridge_v1
 
       - name: Save compiled Python environment
         if: success()
@@ -2772,10 +2790,14 @@ jobs:
         if: runner.arch == 'ARM64'
         run: |
           target_dir="${MTG_CI_TARGET_ROOT:?}/python-env"
+          # The engine's build gives the generated sources; the training
+          # package (agent_bridge_v1) has no build script of its own.
           out_dir=$(CARGO_TARGET_DIR="$target_dir" CARGO_PROFILE_RELEASE_INCREMENTAL=true \
-            cargo build --release --locked --bin kernel_rl_env --bin agent_bridge_v1 --message-format=json-render-diagnostics |
+            cargo build --release --locked -p mtg-kernel --bin kernel_rl_env --message-format=json-render-diagnostics |
             jq -r 'select(.reason == "build-script-executed") | .out_dir | select(test("/build/mtg-kernel-[0-9a-f]+/out$"))')
           test -d "$out_dir"
+          CARGO_TARGET_DIR="$target_dir" CARGO_PROFILE_RELEASE_INCREMENTAL=true \
+            cargo build --release --locked -p mtg-kernel-train --bin agent_bridge_v1
           placed="target/release/build/$(basename "$(dirname "$out_dir")")/out"
           mkdir -p "$placed"
           cp "$out_dir"/*.rs "$placed/"

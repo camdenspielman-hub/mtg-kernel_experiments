@@ -45,7 +45,7 @@ campaign will launch on**:
 
 ```powershell
 $env:CARGO_TARGET_DIR = 'D:\cargo-target-cycle4'
-cargo build -p mtg-kernel --release --features experimental-burn-net8-packed-cuda-v1,native-training-store-v2-production --bin cycle4_arm_v1 --bin cycle4_refresh_build_v1 --bin cycle4_run_record_v1
+cargo build -p mtg-kernel-train --release --features experimental-burn-net8-packed-cuda-v1,native-training-store-v2-production --bin cycle4_arm_v1 --bin cycle4_refresh_build_v1 --bin cycle4_run_record_v1
 
 # The tree MUST be clean: a binary built from a dirty worktree at commit X is
 # not the binary a clean tree at X would produce, and the receipt may not claim
@@ -464,7 +464,7 @@ Store handle, take no lock, and touch no device.
 
 ```
 $env:CARGO_TARGET_DIR = 'D:\cargo-target-cycle4'
-cargo build -p mtg-kernel --release --bin cycle4_m3_audit_v1 --bin cycle4_routing_v1
+cargo build -p mtg-kernel-train --release --bin cycle4_m3_audit_v1 --bin cycle4_routing_v1
 ```
 
 **Step 2, the reference statistic.** `--audit-note` is REQUIRED and binds the
@@ -598,7 +598,7 @@ Nothing in this chain accepts a document on its say-so.
 
 ```
 cargo test -p mtg-kernel --release --lib -- native_cycle4_m3_audit_v1 native_cycle4_routing_v1
-cargo test -p mtg-kernel --release --bin cycle4_m3_audit_v1 --bin cycle4_routing_v1
+cargo test -p mtg-kernel-train --release --bin cycle4_m3_audit_v1 --bin cycle4_routing_v1
 cd scripts\experiments\population_v2_cycle4_v1
 python -m unittest discover -p "test_*.py" -v
 ```

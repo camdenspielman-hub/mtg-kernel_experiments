@@ -35,8 +35,10 @@ cache. The benchmark manifest records the roster and the draws of selected cases
 Build the baseline (for example `origin/main`) and the candidate in separate worktrees. Use the same toolchain, profile and flags for both. Name both binaries in the results.
 
 ```bash
-cargo build --release --locked -j 1 -p mtg-kernel --bin native_expanded_training_run_v1
+cargo build --release --locked -j 1 -p mtg-kernel-train --bin native_expanded_training_run_v1
 ```
+
+The trainer is a bin of the mtg-kernel-train package. In a worktree from before that package existed, build it with `-p mtg-kernel`.
 
 On Windows the binary is `native_expanded_training_run_v1.exe`, built with the MSVC toolchain. On a shared project machine, run every build and timed run through its installed reservation and build guard (#594): builds as `python/tools/host_slots_v1.py run --wait` claims, and the timed comparison inside a `python/tools/host_reservation_v1.py` reservation with `host_slots_v1.py timed --cores` ([docs/host_slots_v1.md](../../docs/host_slots_v1.md)).
 

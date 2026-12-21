@@ -49,12 +49,14 @@ file. Take one from a test that commits an event of the new kind:
 MTG_EVENT_SAMPLES_V1=/tmp/samples cargo test --release -p mtg-kernel --lib [--features ...] -- FILTER
 ```
 
-Library tests always carry the hook; integration tests need
-`--features event-sample-harvest-v1`. The first event of each kind a test
-process commits is written to `/tmp/samples/<Kind>.json`, and existing files
-are never overwritten. Leave out the tests that read this file
-(`event_history_v1` and `history_guard_tests`): they commit its events, so a
-harvest that runs them copies the file back, hand-built events included.
+Library tests always carry the hook; they are all in mtg-kernel's lib-test,
+training modules included. Integration tests, in either package (`-p mtg-kernel`
+or `-p mtg-kernel-train`), need `--features event-sample-harvest-v1`. The first
+event of each kind a test process commits is written to
+`/tmp/samples/<Kind>.json`, and existing files are never overwritten. Leave out
+the tests that read this file (`event_history_v1` and `history_guard_tests`):
+they commit its events, so a harvest that runs them copies the file back,
+hand-built events included.
 Insert that line where the variant sits in `CommittedEvent`. When no test
 commits the kind, build the event by hand from its fields, reusing a harvested
 sibling's payload where the types match.

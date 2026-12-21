@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
+ROOT = Path(__file__).resolve().parents[2]
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
@@ -21,6 +22,17 @@ import run_rust_workspace_tests as workspace  # noqa: E402
 # Cargo flags that select the library in test mode: the library has `test = true` and `bench = true` by
 # default, so each of these builds and runs its unit tests.
 LIBRARY_TEST_FLAGS = {"--lib", "--tests", "--benches", "--all-targets"}
+# What Cargo tells the runner when it runs a test executable of the engine package.
+ENGINE = {"CARGO_PKG_NAME": "mtg-kernel", "CARGO_MANIFEST_DIR": str(ROOT / "mtg-kernel")}
+
+
+def training_package(directory):
+    """A training package beside the engine, whose library mtg_kernel is ../mtg-kernel/src/lib_train.rs."""
+    package = Path(directory) / "mtg-kernel-train"
+    package.mkdir()
+    (package / "Cargo.toml").write_text('[package]\nname = "mtg-kernel-train"\n\n[lib]\nname = "mtg_kernel"\n'
+                                        'path = "../mtg-kernel/src/lib_train.rs"\ntest = false\n', encoding="utf-8")
+    return {"CARGO_PKG_NAME": "mtg-kernel-train", "CARGO_MANIFEST_DIR": str(package)}
 
 
 def target(kind, name, required=()):
@@ -48,8 +60,17 @@ class WorkspacePartsTests(unittest.TestCase):
         self.assertEqual(workspace.named_targets(metadata), ["--test", "plain", "--bench", "speed"])
 
     def test_only_the_lib_part_selects_the_library_unit_tests(self):
-        self.assertEqual(workspace.PARTS["lib"], ["--lib"])
+        # The engine package's library only: --workspace --lib would also build the training library's tests.
+        self.assertEqual(workspace.PARTS["lib"], ["-p", "mtg-kernel", "--lib"])
+        self.assertNotIn("--workspace", workspace.PARTS["lib"])
         self.assertFalse(LIBRARY_TEST_FLAGS & set(workspace.PARTS["targets"]))
+
+    def test_a_test_name_two_packages_use_is_named_once(self):
+        metadata = {"packages": [METADATA["packages"][0], {
+            "features": {}, "targets": [target("lib", "mtg_kernel"), target("test", "plain"),
+                                        target("test", "train_only"), target("bin", "tool")]}]}
+        self.assertEqual(workspace.named_targets(metadata), ["--test", "plain", "--test", "needs_default",
+                                                             "--bench", "speed", "--test", "train_only"])
 
     def run_part(self, part):
         calls = []
@@ -74,7 +95,8 @@ class WorkspacePartsTests(unittest.TestCase):
 
     def test_the_lib_part_selects_only_the_library(self):
         command = self.run_part("lib")
-        self.assertEqual(command[command.index("--workspace") + 1:], ["--lib", "--no-fail-fast"])
+        self.assertNotIn("--workspace", command)
+        self.assertEqual(command[command.index("-p"):], ["-p", "mtg-kernel", "--lib", "--no-fail-fast"])
 
 
 
@@ -353,7 +375,7 @@ class LibraryRunnerTests(unittest.TestCase):
         with patch.object(workspace, "list_library", lambda *args: calls.append(("list", *args)) or 0), \
                 patch.object(workspace, "run_library_part", lambda *args: calls.append(("part", *args)) or 0), \
                 patch.object(workspace, "run_library", lambda *args: calls.append(("all", *args)) or 0), \
-                patch.dict(os.environ, environment):
+                patch.dict(os.environ, {**ENGINE, **environment}):
             for name in (workspace.LIST_ENV, workspace.SHARD_ENV, workspace.EXECUTED_ENV):
                 if name not in environment:
                     os.environ.pop(name, None)
@@ -363,20 +385,36 @@ class LibraryRunnerTests(unittest.TestCase):
     def test_another_library_is_refused_in_list_and_part_mode(self):
         # Cargo runs every workspace library's tests for --workspace --lib. Only mtg-kernel's are listed,
         # planned and inventoried, so another library's would run unrecorded in the build job and in every part.
-        # Near misses of mtg-kernel's executable (mtg_kernel-<hash>) are other libraries too.
+        # Near misses of mtg-kernel's executable (mtg_kernel-<hash>) are other libraries too, and so is the
+        # training library, whose executable has the same name: only its package and source tell them apart.
         ran = []
-        for environment in ({workspace.LIST_ENV: "list.json"},
-                            {workspace.SHARD_ENV: "[1, 4]", workspace.EXECUTED_ENV: "out.json"}):
-            for name in ("other_lib-abc", "mtg_kernel_extra-abc", "mtg_kernel", "mtg_kernelx-abc", "mtg-kernel-abc"):
-                with self.subTest(environment=environment, name=name), \
-                        patch.object(workspace.subprocess, "run", lambda *args, **_: ran.append(args)), \
-                        patch.object(workspace, "run_suite", lambda *args, **_: ran.append(args)), \
-                        patch.object(workspace, "list_library", lambda *args: ran.append(args) or 0), \
-                        patch.object(workspace, "run_library_part", lambda *args: ran.append(args) or 0), \
-                        patch.object(workspace, "run_library", lambda *args: ran.append(args) or 0), \
-                        patch.dict(os.environ, environment), \
-                        self.assertRaisesRegex(ValueError, "Only the mtg-kernel library's tests"):
-                    workspace.run_tests(f"target/release/deps/{name}", [])
+        with tempfile.TemporaryDirectory() as directory:
+            training = training_package(directory)
+            impostor = Path(directory) / "mtg-kernel"
+            impostor.mkdir()
+            (impostor / "Cargo.toml").write_text('[package]\nname = "mtg-kernel"\n\n[lib]\npath = "src/other.rs"\n',
+                                                 encoding="utf-8")
+            cases = [(name, ENGINE) for name in ("other_lib-abc", "mtg_kernel_extra-abc", "mtg_kernel",
+                                                 "mtg_kernelx-abc", "mtg-kernel-abc")]
+            cases += [("mtg_kernel-abc", training), ("mtg_kernel-abc", {}),
+                      ("mtg_kernel-abc", {"CARGO_PKG_NAME": "mtg-kernel", "CARGO_MANIFEST_DIR": str(impostor)}),
+                      ("mtg_kernel-abc", {"CARGO_PKG_NAME": "mtg-kernel-train",
+                                          "CARGO_MANIFEST_DIR": ENGINE["CARGO_MANIFEST_DIR"]})]
+            for environment in ({workspace.LIST_ENV: "list.json"},
+                                {workspace.SHARD_ENV: "[1, 4]", workspace.EXECUTED_ENV: "out.json"}):
+                for name, package in cases:
+                    with self.subTest(environment=environment, name=name, package=package), \
+                            patch.object(workspace.subprocess, "run", lambda *args, **_: ran.append(args)), \
+                            patch.object(workspace, "run_suite", lambda *args, **_: ran.append(args)), \
+                            patch.object(workspace, "list_library", lambda *args: ran.append(args) or 0), \
+                            patch.object(workspace, "run_library_part", lambda *args: ran.append(args) or 0), \
+                            patch.object(workspace, "run_library", lambda *args: ran.append(args) or 0), \
+                            patch.dict(os.environ, {**environment, **package}), \
+                            self.assertRaisesRegex(ValueError, "Only the mtg-kernel library's tests"):
+                        for variable in ("CARGO_PKG_NAME", "CARGO_MANIFEST_DIR"):
+                            if variable not in package:
+                                os.environ.pop(variable, None)
+                        workspace.run_tests(f"target/release/deps/{name}", [])
         self.assertEqual(ran, [])
 
     def test_an_unsplit_run_keeps_every_executable_as_before(self):
@@ -389,15 +427,19 @@ class LibraryRunnerTests(unittest.TestCase):
         with patch.object(workspace.subprocess, "run", run), \
                 patch.object(workspace, "run_suite", lambda executable, **_: ran.append(["suite", executable]) or 0), \
                 patch.object(workspace, "run_library", lambda executable: ran.append(["library", executable]) or 0), \
-                patch.dict(os.environ, {}):
+                patch.dict(os.environ, ENGINE), tempfile.TemporaryDirectory() as directory:
             for name in (workspace.LIST_ENV, workspace.SHARD_ENV, workspace.EXECUTED_ENV):
                 os.environ.pop(name, None)
             for executable in ("deps/other_lib-abc", "deps/tool-abc", "deps/eternal_integration-abc",
                                "deps/mtg_kernel-abc"):
                 self.assertEqual(workspace.run_tests(executable, []), 0)
             self.assertEqual(workspace.run_tests("deps/bench-abc", ["--bench"]), 0)
+            # The training library's test executable has the engine's file name; it runs as itself.
+            with patch.dict(os.environ, training_package(directory)):
+                self.assertEqual(workspace.run_tests("deps/mtg_kernel-def", []), 0)
         self.assertEqual(ran, [["deps/other_lib-abc"], ["deps/tool-abc"], ["suite", "deps/eternal_integration-abc"],
-                               ["library", "deps/mtg_kernel-abc"], ["deps/bench-abc", "--bench"]])
+                               ["library", "deps/mtg_kernel-abc"], ["deps/bench-abc", "--bench"],
+                               ["deps/mtg_kernel-def"]])
 
     def test_the_cargo_runner_lists_runs_a_part_or_runs_everything(self):
         self.assertEqual(self.dispatch({workspace.LIST_ENV: "list.json"}),
@@ -438,7 +480,8 @@ class LibraryRunnerTests(unittest.TestCase):
         self.assertEqual(check[-1], "--no-run")
         self.assertEqual(listing, check[:-1])
         self.assertEqual(listing, part)
-        self.assertEqual(listing[listing.index("--workspace"):], ["--workspace", "--lib"])
+        self.assertNotIn("--workspace", listing)
+        self.assertEqual(listing[listing.index("-p"):], ["-p", "mtg-kernel", "--lib"])
         self.assertEqual(listing_env[workspace.LIST_ENV], str(Path("tests.json").resolve()))
         self.assertEqual(json.loads(part_env[workspace.SHARD_ENV]), [3, 4])
         self.assertEqual(part_env[workspace.EXECUTED_ENV], str(Path("executed.json").resolve()))
@@ -485,9 +528,10 @@ class FailurePropagationTests(unittest.TestCase):
 
     def main(self, *arguments, run, environment=None):
         environment = environment or {}
+        # As Cargo runs it: the runner sees the engine package of the executable.
         with patch.object(workspace, "suite_modules"), patch.object(workspace.subprocess, "run", run), \
                 patch.object(sys, "argv", ["run_rust_workspace_tests.py", *arguments]), \
-                patch.dict(os.environ, environment), patch("builtins.print"):
+                patch.dict(os.environ, {**ENGINE, **environment}), patch("builtins.print"):
             for name in (workspace.LIST_ENV, workspace.SHARD_ENV, workspace.EXECUTED_ENV):
                 if name not in environment:
                     os.environ.pop(name, None)

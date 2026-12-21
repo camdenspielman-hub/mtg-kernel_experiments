@@ -38,27 +38,65 @@ def command_length(command: list[str]) -> int:
     return len(subprocess.list2cmdline(command).encode("utf-16-le")) // 2 + 1
 
 
-def suite_modules(root: Path, suite: str) -> list[str]:
-    directory = root / "mtg-kernel" / "tests"
-    source = (directory / f"{suite}.rs").read_text()
+# The workspace packages whose integration roots may declare a suite's modules
+# (DESIGN 6.7, union semantics). The training package's roots declare the
+# modules they take by #[path] into mtg-kernel/tests/<suite directory>/, so a
+# suite's sources stay in one directory whichever package compiles them.
+PACKAGES = {"mtg-kernel": "mtg-kernel/tests", "mtg-kernel-train": "mtg-kernel-train/tests"}
+
+
+def declared_modules(root: Path, package: str, suite: str) -> list[str] | None:
+    """The suite modules one package's root declares; None if the package has no such root."""
+    directory = root / PACKAGES[package]
+    source_path = directory / f"{suite}.rs"
+    if not source_path.is_file():
+        return None
+    suite_directory = os.path.normpath(root / "mtg-kernel" / "tests" / SUITES[suite])
     # A module that a `#[path]` attribute places outside the suite's own
     # directory (a helper the suites share, such as `common/issue_v1.rs`) is
     # not one of the suite's modules.
     declared, outside = [], False
-    for line in source.splitlines():
+    for line in source_path.read_text().splitlines():
         module = re.fullmatch(r"mod (\w+);", line)
         if module and not outside:
             declared.append(module.group(1))
         path = re.fullmatch(r'#\[path = "([^"]+)"\]', line)
-        outside = bool(path) and not path.group(1).startswith(SUITES[suite] + "/")
+        outside = bool(path) and os.path.dirname(os.path.normpath(directory / path.group(1))) != suite_directory
+    return declared
+
+
+def package_modules(root: Path, suite: str) -> dict[str, list[str]]:
+    """{package: the suite modules its root declares}, for every package with a root for the suite.
+
+    Together the roots must declare every source of the suite's directory,
+    each in exactly one package: a module declared nowhere would never be
+    compiled, and one declared twice would run twice.
+    """
+    directory = root / "mtg-kernel" / "tests"
+    found = {}
+    for package in PACKAGES:
+        declared = declared_modules(root, package, suite)
+        if declared is not None:
+            found[package] = declared
+    if "mtg-kernel" not in found:
+        raise ValueError(f"{suite}: no mtg-kernel root")
     expected = sorted(path.stem for path in (directory / SUITES[suite]).glob("*.rs"))
     ungrouped = [path.name for path in directory.glob(SUITES[suite] + "_*.rs")
                  if path.stem != suite]
     if ungrouped:
         raise ValueError(f"{suite}: ungrouped integration sources: {ungrouped}")
-    if not expected or sorted(declared) != expected:
+    union = [module for declared in found.values() for module in declared]
+    if len(set(union)) != len(union):
+        twice = sorted({module for module in union if union.count(module) > 1})
+        raise ValueError(f"{suite}: modules declared in more than one package: {twice}")
+    if not expected or sorted(union) != expected:
         raise ValueError(f"{suite}: module declarations do not match source inventory")
-    return sorted(declared)
+    return {package: sorted(declared) for package, declared in found.items() if declared or package == "mtg-kernel"}
+
+
+def suite_modules(root: Path, suite: str) -> list[str]:
+    """Every module of the suite, whichever package declares it."""
+    return sorted(module for declared in package_modules(root, suite).values() for module in declared)
 
 
 def module_seconds(suite: str, inventory: list[str],
@@ -235,7 +273,12 @@ def run_suite(executable: str, *, allow_empty: bool = False, selection: dict | N
         if "plan" in selection:
             # Every part checks the whole plan against the binary it runs.
             check_assignment(selection["plan"], tests)
-            if selection["plan"][selection["shard"][0]] != selection["selected"]:
+            shard_units = selection["plan"][selection["shard"][0]]
+            if "package" in selection:
+                # One package of a suite split over two: its part of the shard.
+                own = set(selection["package"]["modules"])
+                shard_units = [unit for unit in shard_units if unit.split("::", 1)[0] in own]
+            if shard_units != selection["selected"]:
                 raise ValueError("The selected units are not this shard of the plan")
             every_unit = [unit for shard in selection["plan"] for unit in shard]
         selected = set(selection["selected"])
@@ -320,10 +363,12 @@ def main() -> int:
                         help="Write the names of the tests this run executed to FILE")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
-    modules = suite_modules(root, args.suite)
+    packages = package_modules(root, args.suite)
+    modules = sorted(module for declared in packages.values() for module in declared)
     environment = os.environ.copy()
     for name in (SHARD_ENV, LIST_ENV, EXECUTED_ENV):
         environment.pop(name, None)
+    selection = None
     if args.shard_index is not None or args.shard_count is not None:
         if (args.shard_index is None or args.shard_count is None
                 or not 0 <= args.shard_index < args.shard_count):
@@ -332,23 +377,62 @@ def main() -> int:
         recorded, default = module_seconds(args.suite, units)
         plan = shard_plan(units, args.shard_count, recorded, default)
         report_plan(args.suite, plan, args.shard_index, recorded, default)
-        environment[SHARD_ENV] = json.dumps({"inventory": modules, "plan": plan,
-                                             "selected": plan[args.shard_index],
-                                             "shard": [args.shard_index, args.shard_count]})
-    # The runner process starts in the package directory, so the files are
-    # named by their full paths.
-    if args.list_only:
-        environment[LIST_ENV] = str(args.list_only.resolve())
-    if args.executed_list:
-        environment[EXECUTED_ENV] = str(args.executed_list.resolve())
+        selection = {"inventory": modules, "plan": plan, "selected": plan[args.shard_index],
+                     "shard": [args.shard_index, args.shard_count]}
     runner = [sys.executable, str(Path(__file__).resolve()), "--run"]
     configuration = "target.'cfg(all())'.runner=" + json.dumps(runner)
-    command = ["cargo", "test", "--release", "--locked", "--config", configuration,
-               "-p", "mtg-kernel", "--features", args.features, "--test", args.suite]
-    if args.no_run:
-        command.append("--no-run")
-    return subprocess.run(command, env=environment, check=False).returncode
+    split = len(packages) > 1
+    returncode = 0
+    outputs = []
+    for package, own in packages.items():
+        package_environment = dict(environment)
+        if selection is not None:
+            package_selection = dict(selection)
+            if split:
+                package_selection["package"] = {"name": package, "modules": own}
+                package_selection["selected"] = [unit for unit in selection["selected"]
+                                                 if unit.split("::", 1)[0] in own]
+            package_environment[SHARD_ENV] = json.dumps(package_selection)
+        # The runner process starts in the package directory, so the files are
+        # named by their full paths. A split suite writes one file per package
+        # here and merges them below into the file asked for.
+        for flag, name in ((args.list_only, LIST_ENV), (args.executed_list, EXECUTED_ENV)):
+            if flag:
+                path = flag.resolve()
+                if split:
+                    path = path.with_name(f"{path.name}.{package}.part")
+                    outputs.append((name, path, flag.resolve()))
+                package_environment[name] = str(path)
+        command = ["cargo", "test", "--release", "--locked", "--config", configuration,
+                   "-p", package, "--features", args.features, "--test", args.suite]
+        if args.no_run:
+            command.append("--no-run")
+        # Every package runs, whatever an earlier one returned.
+        result = subprocess.run(command, env=package_environment, check=False).returncode
+        returncode = returncode or result
+    if split and outputs and not returncode:
+        merge_outputs(outputs)
+    return returncode
 
+
+def merge_outputs(outputs: list[tuple[str, Path, Path]]) -> None:
+    """Merge the per-package list or executed files of a split suite into the files asked for."""
+    by_target: dict[Path, list[tuple[str, Path]]] = {}
+    for name, part, target in outputs:
+        by_target.setdefault(target, []).append((name, part))
+    for target, parts in by_target.items():
+        records = [json.loads(part.read_text(encoding="utf-8")) for _, part in parts]
+        if parts[0][0] == LIST_ENV:
+            tests = [test for record in records for test in record["tests"]]
+            merged = {"attempt": records[0]["attempt"], "tests": sorted(tests)}
+        else:
+            merged = {"shard": records[0]["shard"], "attempt": records[0]["attempt"],
+                      "listed": sorted(test for record in records for test in record["listed"]),
+                      "executed": sorted(test for record in records for test in record["executed"]),
+                      "failed": sum(record["failed"] for record in records)}
+        target.write_text(json.dumps(merged, indent=1) + "\n", encoding="utf-8")
+        for _, part in parts:
+            part.unlink()
 
 if __name__ == "__main__":
     raise SystemExit(main())

@@ -462,16 +462,27 @@ class MainTests(unittest.TestCase):
         with patch.object(integration.subprocess, "run", run), patch.object(sys, "argv", argv), \
                 patch("builtins.print"):
             self.assertEqual(integration.main(), 0)
-        ((command, environment),) = commands
-        self.assertEqual(command[-2:], ["--test", "eternal_integration"])
-        shard = json.loads(environment[integration.SHARD_ENV])
+        packages = integration.package_modules(ROOT, "eternal_integration")
         modules = integration.suite_modules(ROOT, "eternal_integration")
         units = integration.plan_units(modules, integration.isolated_tests("eternal_integration"))
         recorded, default = integration.module_seconds("eternal_integration", units)
         plan = integration.shard_plan(units, 3, recorded, default)
-        self.assertEqual(shard, {"inventory": modules, "shard": [2, 3], "plan": plan, "selected": plan[2]})
-        self.assertNotIn(integration.LIST_ENV, environment)
-        self.assertNotIn(integration.EXECUTED_ENV, environment)
+        # One cargo run per package that declares modules of the suite, every one of them whatever the shard holds.
+        self.assertEqual([command[command.index("-p") + 1] for command, _ in commands], list(packages))
+        selected = []
+        for command, environment in commands:
+            self.assertEqual(command[-2:], ["--test", "eternal_integration"])
+            shard = json.loads(environment[integration.SHARD_ENV])
+            package = command[command.index("-p") + 1]
+            expected = {"inventory": modules, "shard": [2, 3], "plan": plan,
+                        "selected": [unit for unit in plan[2] if unit.split("::")[0] in packages[package]]}
+            if len(packages) > 1:
+                expected["package"] = {"name": package, "modules": packages[package]}
+            self.assertEqual(shard, expected)
+            selected += shard["selected"]
+            self.assertNotIn(integration.LIST_ENV, environment)
+            self.assertNotIn(integration.EXECUTED_ENV, environment)
+        self.assertEqual(sorted(selected), sorted(plan[2]))
 
     def test_the_list_and_executed_files_reach_the_runner_by_full_path(self):
         for flag, name in (("--list-only", integration.LIST_ENV), ("--executed-list", integration.EXECUTED_ENV)):
@@ -522,6 +533,107 @@ class MainTests(unittest.TestCase):
                 "--shard-index", "3", "--shard-count", "3"]
         with patch.object(sys, "argv", argv), patch("sys.stderr"), self.assertRaises(SystemExit):
             integration.main()
+
+
+class SplitSuiteTests(unittest.TestCase):
+    """DESIGN 6.7 union semantics: a suite whose modules two packages declare."""
+
+    def tree(self, temp, core, train, sources):
+        root = Path(temp)
+        tests = root / "mtg-kernel" / "tests"
+        (tests / "eternal").mkdir(parents=True)
+        for name in sources:
+            (tests / "eternal" / f"{name}.rs").write_text("")
+        (tests / "eternal_integration.rs").write_text("".join(f"mod {name};\n" for name in core))
+        if train is not None:
+            (root / "mtg-kernel-train" / "tests").mkdir(parents=True)
+            (root / "mtg-kernel-train" / "tests" / "eternal_integration.rs").write_text("".join(
+                f'#[path = "../../mtg-kernel/tests/eternal/{name}.rs"]\nmod {name};\n' for name in train))
+        return root
+
+    def test_the_union_of_both_roots_is_the_inventory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = self.tree(temp, ["alpha", "gamma"], ["beta"], ["alpha", "beta", "gamma"])
+            self.assertEqual(integration.package_modules(root, "eternal_integration"),
+                             {"mtg-kernel": ["alpha", "gamma"], "mtg-kernel-train": ["beta"]})
+            self.assertEqual(integration.suite_modules(root, "eternal_integration"), ["alpha", "beta", "gamma"])
+
+    def test_a_pre_split_tree_has_one_package(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = self.tree(temp, ["alpha", "beta"], None, ["alpha", "beta"])
+            self.assertEqual(integration.package_modules(root, "eternal_integration"), {"mtg-kernel": ["alpha", "beta"]})
+
+    def test_a_module_declared_in_both_packages_or_in_neither_fails(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = self.tree(temp, ["alpha", "beta"], ["beta"], ["alpha", "beta"])
+            with self.assertRaisesRegex(ValueError, "more than one package"):
+                integration.package_modules(root, "eternal_integration")
+        with tempfile.TemporaryDirectory() as temp:
+            root = self.tree(temp, ["alpha"], ["beta"], ["alpha", "beta", "gamma"])
+            with self.assertRaisesRegex(ValueError, "do not match"):
+                integration.package_modules(root, "eternal_integration")
+
+    def test_a_training_path_outside_the_suite_directory_is_a_helper(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = self.tree(temp, ["alpha"], ["beta"], ["alpha", "beta"])
+            train = root / "mtg-kernel-train" / "tests" / "eternal_integration.rs"
+            train.write_text('#[path = "../../mtg-kernel/tests/common/issue_v1.rs"]\nmod issue_v1;\n' + train.read_text())
+            self.assertEqual(integration.package_modules(root, "eternal_integration")["mtg-kernel-train"], ["beta"])
+
+    def test_a_split_shard_runs_each_package_and_merges_their_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = self.tree(temp, ["alpha", "gamma"], ["beta"], ["alpha", "beta", "gamma"])
+            out = Path(temp) / "executed.json"
+            commands = []
+
+            def run(command, env=None, **_):
+                commands.append((command, env))
+                package = command[command.index("-p") + 1]
+                own = {"mtg-kernel": ["alpha::one", "gamma::one"], "mtg-kernel-train": ["beta::one"]}[package]
+                selection = json.loads(env[integration.SHARD_ENV])
+                ran = [test for test in own if test.split("::")[0] in selection["selected"]]
+                Path(env[integration.EXECUTED_ENV]).write_text(json.dumps(
+                    {"shard": selection["shard"], "attempt": 0, "listed": own, "executed": ran, "failed": 0}))
+                return type("Result", (), {"returncode": 0})()
+
+            argv = ["run_rust_integration_tests.py", "eternal_integration", "--features", "x",
+                    "--shard-index", "0", "--shard-count", "1", "--executed-list", str(out)]
+            fake = Path(temp) / "python" / "tools" / "run_rust_integration_tests.py"
+            with patch.object(integration.subprocess, "run", run), patch.object(sys, "argv", argv), \
+                    patch.object(integration, "__file__", str(fake)), patch("builtins.print"):
+                self.assertEqual(integration.main(), 0)
+            self.assertEqual([command[command.index("-p") + 1] for command, _ in commands],
+                             ["mtg-kernel", "mtg-kernel-train"])
+            record = json.loads(out.read_text())
+            self.assertEqual(record, {"shard": [0, 1], "attempt": 0, "listed": ["alpha::one", "beta::one", "gamma::one"],
+                                      "executed": ["alpha::one", "beta::one", "gamma::one"], "failed": 0})
+            self.assertEqual(sorted(path.name for path in Path(temp).iterdir() if path.name.endswith(".part")), [])
+
+    def test_a_failed_package_does_not_stop_the_other(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = self.tree(temp, ["alpha"], ["beta"], ["alpha", "beta"])
+            commands = []
+
+            def run(command, env=None, **_):
+                commands.append(command)
+                return type("Result", (), {"returncode": 101 if "mtg-kernel" == command[command.index("-p") + 1] else 0})()
+
+            argv = ["run_rust_integration_tests.py", "eternal_integration", "--features", "x"]
+            fake = Path(temp) / "python" / "tools" / "run_rust_integration_tests.py"
+            with patch.object(integration.subprocess, "run", run), patch.object(sys, "argv", argv), \
+                    patch.object(integration, "__file__", str(fake)):
+                self.assertEqual(integration.main(), 101)
+            self.assertEqual(len(commands), 2)
+
+    def test_a_package_part_of_a_shard_is_checked_against_the_plan(self):
+        selection = {"inventory": ["alpha", "beta"], "plan": [["alpha", "beta"]], "shard": [0, 1],
+                     "selected": ["alpha"], "package": {"name": "mtg-kernel", "modules": ["alpha"]}}
+        with patch.object(integration, "listed_tests", lambda *_: ["alpha::one"]), \
+                patch.object(integration.subprocess, "run", lambda *a, **k: type("R", (), {"returncode": 0})()), \
+                patch("builtins.print"):
+            self.assertEqual(integration.run_suite("exe", selection=selection), 0)
+            with self.assertRaisesRegex(ValueError, "not this shard"):
+                integration.run_suite("exe", selection=dict(selection, selected=["alpha", "beta"]))
 
 
 if __name__ == "__main__":

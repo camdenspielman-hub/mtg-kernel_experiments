@@ -5,6 +5,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "ci"))
@@ -166,8 +167,9 @@ class ScopeTests(unittest.TestCase):
             if rel.split("/")[0].removesuffix(".rs") in roots or rel in ("bin/native_expanded_training_run_v1.rs",):
                 continue
             text = path.read_text(encoding="utf-8", errors="replace")
-            if rel == "lib.rs":
-                # The crate root declares every module; only its declarations are exempt.
+            if rel in ("lib.rs", "lib_train.rs"):
+                # A crate root declares every module of its crate (lib_train.rs is the training package's);
+                # only the roots' declarations are exempt.
                 text = re.sub(r"^\s*(pub(\([a-z]+\))? )?mod [a-z_0-9]+;\s*$", "", text, flags=re.MULTILINE)
             refs.update(trainer_references(text))
         for root, item in refs:
@@ -884,6 +886,82 @@ class ReferenceGuardTests(unittest.TestCase):
                     math.write_text(original + "\n" + added + "\n", encoding="utf-8")
                     self.assertEqual(ci_scope.training_reference_gaps(tmp)[0], expected)
         self.assertIn("run: python tools/ci/ci_scope.py check-references", WORKFLOW.read_text(encoding="utf-8"))
+
+
+def workspace_runner():
+    sys.path.insert(0, str(ROOT / "python" / "tools"))
+    try:
+        import run_rust_workspace_tests
+    finally:
+        sys.path.remove(str(ROOT / "python" / "tools"))
+    return run_rust_workspace_tests
+
+
+def cargo_commands(text):
+    """Each `cargo` command of the workflow, with its backslash continuation lines joined."""
+    joined = re.sub(r"\\\n\s*", " ", text)
+    return [line.strip() for line in joined.splitlines() if re.search(r"\bcargo (test|clippy|build)\b", line)]
+
+
+class EngineLibraryTestTests(unittest.TestCase):
+    """Every library unit test is in the engine's (mtg-kernel's) lib-test; the training library has none.
+
+    An explicit `--lib` ignores `test = false`, so a `--lib` command must name the engine package, and the
+    workspace runner must tell the engine's lib-test from the training library's executable (both are
+    mtg_kernel-<hash>) by package and library source.
+    """
+
+    def test_the_training_library_has_no_tests_of_its_own(self):
+        import tomllib
+        root = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+        for member in root["workspace"]["members"]:
+            manifest = tomllib.loads((ROOT / member / "Cargo.toml").read_text(encoding="utf-8"))
+            if manifest["package"]["name"] != "mtg-kernel" and "lib" in manifest:
+                with self.subTest(package=manifest["package"]["name"]):
+                    self.assertIs(manifest["lib"].get("test"), False)
+
+    def test_the_lib_part_runs_only_the_engine_library(self):
+        runner = workspace_runner()
+        self.assertEqual(runner.PARTS["lib"], ["-p", "mtg-kernel", "--lib"])
+        self.assertNotIn("--lib", runner.PARTS["targets"])
+
+    def test_no_workflow_command_builds_a_library_test_outside_the_engine(self):
+        commands = cargo_commands(WORKFLOW.read_text(encoding="utf-8"))
+        self.assertTrue(commands)
+        for command in commands:
+            words = command.split()
+            if "--lib" not in words:
+                continue
+            with self.subTest(command=command):
+                self.assertNotIn("--workspace", words)
+                self.assertIn("-p", words)
+                if words[words.index("cargo") + 1] == "test":
+                    self.assertEqual(words[words.index("-p") + 1], "mtg-kernel")
+        lib_parts = [line for line in WORKFLOW.read_text(encoding="utf-8").splitlines()
+                     if "run_rust_workspace_tests.py" in line and "--part" in line]
+        self.assertTrue(lib_parts)
+        for line in lib_parts:
+            with self.subTest(step=line.strip()):
+                self.assertRegex(line, r"--part (lib|targets)\b")
+
+    def test_the_runner_picks_the_engine_library_by_package_and_source(self):
+        import tomllib
+        runner = workspace_runner()
+        root = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+        chosen = []
+        for member in root["workspace"]["members"]:
+            name = tomllib.loads((ROOT / member / "Cargo.toml").read_text(encoding="utf-8"))["package"]["name"]
+            environment = {"CARGO_PKG_NAME": name, "CARGO_MANIFEST_DIR": str(ROOT / member)}
+            with mock.patch.dict(os.environ, environment):
+                if runner.is_engine_library(str(ROOT / "target" / "release" / "deps" / "mtg_kernel-0123456789abcdef")):
+                    chosen.append(name)
+        self.assertEqual(chosen, ["mtg-kernel"])
+        # The engine package name with another library source, or no package at all, is refused too.
+        with mock.patch.dict(os.environ, {"CARGO_PKG_NAME": "mtg-kernel",
+                                          "CARGO_MANIFEST_DIR": str(ROOT / "mtg-kernel-train")}):
+            self.assertFalse(runner.is_engine_library("deps/mtg_kernel-0123456789abcdef"))
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(runner.is_engine_library("deps/mtg_kernel-0123456789abcdef"))
 
 
 SCOPE_SCRIPT = ROOT / "tools" / "ci" / "ci_scope.py"

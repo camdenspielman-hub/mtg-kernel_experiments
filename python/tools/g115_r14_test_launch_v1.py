@@ -46,6 +46,19 @@ def save(path, value):
     os.replace(temporary, path)
 
 
+def suite_packages(repo, suite):
+    """The packages a suite tests in the source checkout.
+
+    Library suites run the mtg-kernel lib-test, which holds every library unit test in both layouts
+    (the training modules are its cfg(test) modules after the split). From the training split on
+    (mtg-kernel-train/Cargo.toml exists), the integration suite is the union of both packages'
+    integration tests. Older sources have the one package, and the command they get is unchanged.
+    """
+    if suite == 'collector-integration' and (repo / 'mtg-kernel-train' / 'Cargo.toml').is_file():
+        return ['mtg-kernel', 'mtg-kernel-train']
+    return ['mtg-kernel']
+
+
 def structural(plan, host):
     require(plan['schema'] == SCHEMA and host == 'desktop', 'Build mode is the maintainer Windows only')
     require(plan['jobs'] in (1, 2, 3, 4), 'Build jobs must be 1..4')
@@ -148,10 +161,13 @@ def admission(plan, host):
     memory = available_memory()
     require(memory >= 32 * GIB, 'desktop memory reserve unavailable')
     features = FEATURES if plan['suite'] == 'panel' else 'experimental-burn-net8-packed-cuda-v1'
-    command = [str(cargo), 'test', '--config', "build.rustc='" + str(rustc) + "'", '--locked', '--offline', '-p', 'mtg-kernel', '--release',
+    packages = suite_packages(repo, plan['suite'])
+    command = [str(cargo), 'test', '--config', "build.rustc='" + str(rustc) + "'", '--locked', '--offline',
+               *[flag for package in packages for flag in ('-p', package)], '--release',
                '--config', 'profile.release.lto=false',
                '--config', 'profile.release.codegen-units=16',
-               '--config', 'profile.release.package.mtg-kernel.codegen-units=16',
+               *[flag for package in packages
+                 for flag in ('--config', f'profile.release.package.{package}.codegen-units=16')],
                '--features', features, '-j', str(plan['jobs'])]
     if plan['suite'] == 'collector-integration':
         command += ['--test', '*', '--no-fail-fast']

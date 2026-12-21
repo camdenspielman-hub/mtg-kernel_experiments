@@ -48,7 +48,7 @@ sizes), the sum of those tape bytes, trajectory bytes and decoded payload.
 ## Commands
 
 ```bash
-cargo build --release --locked -p mtg-kernel --bin s_update_fixture_v1 --bin expanded_deck_training_v1
+cargo build --release --locked -p mtg-kernel-train --bin s_update_fixture_v1 --bin expanded_deck_training_v1
 F=/path/to/new/fixture
 target/release/s_update_fixture_v1 generate out=$F
 target/release/s_update_fixture_v1 generate out=$F-s shape=s episodes=8 collection_workers=4

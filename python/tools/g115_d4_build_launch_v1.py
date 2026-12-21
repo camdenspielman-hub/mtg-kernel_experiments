@@ -44,6 +44,22 @@ def save(path, value):
     os.replace(temporary, path)
 
 
+def package_layout(repo, codegen_units):
+    """The package of the g115 binaries in the source checkout, and its codegen-units overrides.
+
+    From the training split on (mtg-kernel-train/Cargo.toml exists), the binaries are the
+    mtg-kernel-train package's and link the mtg-kernel library: both packages get the override.
+    Older sources have the one package, and the command they get is unchanged.
+    """
+    packages = ['mtg-kernel']
+    if (repo / 'mtg-kernel-train' / 'Cargo.toml').is_file():
+        packages.append('mtg-kernel-train')
+    overrides = []
+    for package in packages:
+        overrides += ['--config', f'profile.release.package.{package}.codegen-units={codegen_units}']
+    return packages[-1], overrides
+
+
 def structural(plan, host):
     require(plan['schema'] == SCHEMA and host == 'desktop', 'Build mode is the maintainer Windows only')
     require(plan['jobs'] in (1, 2, 3, 4), 'Build jobs must be 1..4')
@@ -107,8 +123,8 @@ def admission(plan, host):
     require(free >= 60 * GIB + plan['additional_growth_bytes'], 'E reserve plus build growth unavailable')
     memory = available_memory()
     require(memory >= 32 * GIB, 'desktop memory reserve unavailable')
-    command = [str(cargo), 'build', '--locked', '--offline', '-p', 'mtg-kernel', '--release',
-               '--config', 'profile.release.package.mtg-kernel.codegen-units=4',
+    package, overrides = package_layout(repo, 4)
+    command = [str(cargo), 'build', '--locked', '--offline', '-p', package, '--release', *overrides,
                '--features', FEATURES, '-j', str(plan['jobs'])]
     for binary in plan['bins']:
         command += ['--bin', binary]

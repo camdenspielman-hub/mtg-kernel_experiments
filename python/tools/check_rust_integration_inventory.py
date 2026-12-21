@@ -8,12 +8,13 @@ import os
 from pathlib import Path
 import subprocess
 
-from run_rust_integration_tests import SUITES, listed_tests, suite_modules
+from run_rust_integration_tests import SUITES, listed_tests, package_modules
 
 
-def inventory(root: Path, targets: list[str], features: str, target_dir: Path) -> set[tuple[str, str]]:
+def inventory(root: Path, targets: list[str], features: str, target_dir: Path,
+              package: str = "mtg-kernel") -> set[tuple[str, str]]:
     command = ["cargo", "test", "--locked", "--no-run", "--message-format=json",
-               "-p", "mtg-kernel", "--features", features]
+               "-p", package, "--features", features]
     for target in targets:
         command += ["--test", target]
     environment = os.environ.copy()
@@ -52,11 +53,18 @@ def main() -> int:
     parser.add_argument("--features", required=True)
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
-    modules = suite_modules(root, args.suite)
+    # A suite split over two packages (DESIGN 6.7) is compared as the union of
+    # both packages' binaries; the baseline checkout has one package.
+    packages = package_modules(root, args.suite)
+    modules = sorted(module for declared in packages.values() for module in declared)
     before = inventory(args.baseline.resolve(), modules, args.features,
                        args.target_root.resolve() / "baseline")
-    after = inventory(root, [args.suite], args.features,
-                      args.target_root.resolve() / "grouped")
+    after: set[tuple[str, str]] = set()
+    for package in packages:
+        grouped = inventory(root, [args.suite], args.features, args.target_root.resolve() / "grouped", package)
+        if after & grouped:
+            raise ValueError(f"Tests compiled in more than one package: {sorted(after & grouped)}")
+        after |= grouped
     if before != after or not before:
         raise ValueError(f"Inventory mismatch: missing={sorted(before - after)}, added={sorted(after - before)}")
     print(f"Compiled inventory parity: {len(before)} tests in {len(modules)} original files", flush=True)

@@ -9,7 +9,7 @@ Files:
 - `data/card_semantics_v1/pauper_table_v1.txt`: the human-readable dump (tokens per card, mapping marks, vocabulary with carrier counts, census, pair results).
 - `data/card_semantics_v1/leaf_mapping_v1.json`: the mapping layer.
 
-Regenerate with `cargo run --release -p mtg-kernel --bin card_semantics_table_v1 -- --write`. Both modes require the default Pauper catalog. A failed census, pair pin, twin check or unrelated-pair ceiling leaves the previous files in place. `--check` also verifies the committed files against the generated output.
+Regenerate with `cargo run --release -p mtg-kernel-train --bin card_semantics_table_v1 -- --write`. Both modes require the default Pauper catalog. A failed census, pair pin, twin check or unrelated-pair ceiling leaves the previous files in place. `--check` also verifies the committed files against the generated output.
 
 The writer (`--write`, and `--cube --write` for the cube table below) takes an exclusive lock on `writer.lock.tmp` inside the table's staging directory (`<table>.staging/`, next to the table) before it reads the committed table, and holds it through publication and cleanup; tracked data files are never locked. The lock file is permanent: no writer deletes it, so every writer locks the same file (a lock file removed on release could be locked by a writer that had already opened it, while a later writer locked its replacement). It and its staging directory therefore stay after a run, and may be deleted by hand only while no writer is running; the name falls under the repository's `*.tmp` ignore rule, so it never shows as an untracked change. The writer stages both outputs, saves the previous dump as `previous.txt`, publishes the dump and then the JSON, and restores the dump if the JSON cannot be replaced. If that restore fails, or a run is interrupted between the two renames, `previous.txt` is kept as the only copy of the previous dump, and every later write refuses to run, naming that file, until it is reconciled by hand. Only a missing committed table counts as an empty prior; any other read or parse error fails. Cleanup attempts every step, removes only the generator's own staged files, and reports its errors beside the primary one. Outputs are not fsynced: they are tracked in git, and `--check` detects a mismatched pair. Unexpected or extra arguments get the usage error.
 
@@ -81,8 +81,8 @@ Zero missing rows (M3.10): every active card (the cube list minus the signed fen
 
 Regenerate and check (requires `--features eternal-fixtures`):
 
-- Regenerate: `cargo run --release -p mtg-kernel --features eternal-fixtures --bin card_semantics_table_v1 -- --cube --write`
-- Check: `cargo run --release -p mtg-kernel --features eternal-fixtures --bin card_semantics_table_v1 -- --cube --check`
+- Regenerate: `cargo run --release -p mtg-kernel-train --features eternal-fixtures --bin card_semantics_table_v1 -- --cube --write`
+- Check: `cargo run --release -p mtg-kernel-train --features eternal-fixtures --bin card_semantics_table_v1 -- --cube --check`
 
 The default build refuses `--cube`. Without `--cube`, the `eternal-fixtures` build refuses to write the Pauper table and notes that the Pauper table is checked in the default build. The cube table records the eternal build's `KERNEL_CARDDB_HASH`, the cube list SHA-256, the mapping SHA-256, the SHA-256 of the Pauper vocabulary it extends (`index\tkind\ttoken\n`), and a content SHA-256. A card database mismatch fails `--cube --check` and names the regeneration command above. Hard validation failures leave previous output files untouched.
 

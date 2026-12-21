@@ -28,7 +28,7 @@ declared matchup key, bound by the caller before the policy is invoked.
 From this checkout:
 
 ```powershell
-cargo build --locked -p mtg-kernel --bin learned_sideboard_v1
+cargo build --locked -p mtg-kernel-train --bin learned_sideboard_v1
 & "$env:CARGO_TARGET_DIR/debug/learned_sideboard_v1.exe" --config C:/path/to/config.json
 ```
 

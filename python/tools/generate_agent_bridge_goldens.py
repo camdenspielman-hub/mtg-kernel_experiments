@@ -624,7 +624,7 @@ def resolve_binary(repo_root: Path) -> Path:
     if not path.is_file():
         raise GoldenError(
             f"agent_bridge_v1 binary not found at {path}; "
-            f"build it with `cargo build --release --locked --bin agent_bridge_v1` "
+            f"build it with `cargo build --release --locked -p mtg-kernel-train --bin agent_bridge_v1` "
             f"or set {ENV_BIN_VAR}"
         )
     return path
