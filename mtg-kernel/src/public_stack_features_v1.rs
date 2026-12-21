@@ -15,10 +15,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 pub(crate) const SCHEMA: &str = "mtg-kernel-public-stack-input/v1";
-pub(crate) const FEATURE_WIDTH: usize = 312;
-pub(crate) const CONTRACT: &[u8] =
-    include_bytes!("../../data/public_stack_features_v1/contract.json");
-pub(crate) const PERMUTATION_CONTRACT: &[u8] =
+pub const FEATURE_WIDTH: usize = 312;
+pub const CONTRACT: &[u8] = include_bytes!("../../data/public_stack_features_v1/contract.json");
+pub const PERMUTATION_CONTRACT: &[u8] =
     include_bytes!("../../data/public_stack_features_v1/permutation.json");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,14 +31,14 @@ pub enum StackInputModeV1 {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct StackColumnPermutationV1 {
+pub struct StackColumnPermutationV1 {
     pub(crate) schema: String,
     pub(crate) contract_sha256: String,
     pub(crate) columns: Vec<u16>,
 }
 impl StackColumnPermutationV1 {
     #[cfg(any(test, feature = "experimental-burn-net8-packed-cuda-v1"))]
-    pub(crate) fn sample(rng: &mut crate::state::SplitMix64) -> Self {
+    pub fn sample(rng: &mut crate::state::SplitMix64) -> Self {
         let mut columns: Vec<_> = (0..FEATURE_WIDTH as u16).collect();
         for i in (1..FEATURE_WIDTH).rev() {
             let bound = i as u64 + 1;
@@ -79,44 +78,44 @@ impl StackColumnPermutationV1 {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct StackMessageRowV1 {
-    pub(crate) source_node: usize,
-    pub(crate) target_node: Option<usize>,
-    pub(crate) features: Vec<f32>,
+pub struct StackMessageRowV1 {
+    pub source_node: usize,
+    pub target_node: Option<usize>,
+    pub features: Vec<f32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct StackFeatureRowsV1 {
+pub struct StackFeatureRowsV1 {
     pub(crate) schema: String,
     pub(crate) contract_sha256: String,
     pub(crate) object_count: usize,
-    pub(crate) stack_items: usize,
-    pub(crate) rows: Vec<StackMessageRowV1>,
+    pub stack_items: usize,
+    pub rows: Vec<StackMessageRowV1>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) permutation: Option<StackColumnPermutationV1>,
+    pub permutation: Option<StackColumnPermutationV1>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct StackEncodedDecisionV1 {
-    pub(crate) legacy: NativeFlatDecisionTensorV4,
-    pub(crate) stack: StackFeatureRowsV1,
+pub struct StackEncodedDecisionV1 {
+    pub legacy: NativeFlatDecisionTensorV4,
+    pub stack: StackFeatureRowsV1,
 }
 
 impl StackEncodedDecisionV1 {
-    pub(crate) fn view(&self) -> NativeEncodedDecisionViewV1<'_> {
+    pub fn view(&self) -> NativeEncodedDecisionViewV1<'_> {
         encoded_decision_view_v4(&self.legacy)
     }
 }
 
 impl StackFeatureRowsV1 {
-    pub(crate) fn append_model_features(&self, row: &StackMessageRowV1, output: &mut Vec<f32>) {
+    pub fn append_model_features(&self, row: &StackMessageRowV1, output: &mut Vec<f32>) {
         match &self.permutation {
             None => output.extend_from_slice(&row.features),
             Some(p) => output.extend(p.columns.iter().map(|&c| row.features[c as usize])),
         }
     }
-    pub(crate) fn validate(&self, object_count: usize) -> Result<(), String> {
+    pub fn validate(&self, object_count: usize) -> Result<(), String> {
         if let Some(p) = &self.permutation {
             p.validate()?;
         }
@@ -188,7 +187,7 @@ impl StackFeatureRowsV1 {
 
 /// Both outputs are derived transactionally from the same bound actor view.
 #[cfg(any(test, feature = "experimental-burn-net8-packed-cuda-v1"))]
-pub(crate) fn encode_stack_decision_v1(
+pub fn encode_stack_decision_v1(
     view: FlatScoringDecisionViewV4<'_>,
 ) -> Result<StackEncodedDecisionV1, NativeFlatTensorErrorV2> {
     // Existing validation includes stack payload consistency, ordering, public

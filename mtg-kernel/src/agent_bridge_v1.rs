@@ -870,13 +870,13 @@ impl SpellbenchBridgeServerV1 {
             None => (None, None),
         };
         if self.options.private_v2_support {
-            session.enable_spellbench_neutral_choices();
+            session.enable_spellbench_neutral_choices_ta1();
             if let Some(copy) = lockstep.as_mut() {
                 copy.enable_spellbench_neutral_choices();
             }
         }
         if self.options.reveal_meaning_v3 {
-            session.enable_reveal_meaning_v3();
+            session.enable_reveal_meaning_v3_ta1();
         }
         let counts = (
             session.policy_step_count(),
@@ -1190,8 +1190,8 @@ fn attach_reveal_meaning_v3(game: &mut SpellbenchBridgeGameV1, response: &mut Va
     if let Some(delta) = game
         .session
         .game_state()
-        .reveal_meaning_v3
-        .take_delta(&mut game.reveal_cursor)
+        .reveal_meaning_v3_ta1()
+        .take_delta_ta1(&mut game.reveal_cursor)
     {
         response["extensions"]["x_kernel_v2_support"]["reveal_meaning_v3"] = delta;
     }
@@ -1460,7 +1460,7 @@ fn flat_v4_extension_v1(
             lockstep.fast_session(),
             decision,
             infoset,
-            &session.game_state().reveal_meaning_v3,
+            session.game_state().reveal_meaning_v3_ta1(),
         )?;
     }
     Ok(Some(value))
@@ -1791,12 +1791,12 @@ fn private_v2_support(game: &SpellbenchBridgeGameV1) -> Value {
         .as_ref()
         .filter(|pending| PlayerSeatV1::from(pending.controller) == actor)
     {
-        support["announcement_x_value"] = json!(pending.selected_x_v59());
+        support["announcement_x_value"] = json!(pending.selected_x_v59_ta1());
         let def = &crate::card_def::CARD_DEFS[state.objects.get(pending.spell).card_def as usize];
         let staged = pending.source_contract.cast_method;
         support["announcement_cast_method"] =
             json!(crate::engine::finalized_cast_method(pending, staged, def));
-        if pending.selected_x_v59().is_none() {
+        if pending.selected_x_v59_ta1().is_none() {
             support["choice"] = json!({"purpose": "x_value", "stage": "number"});
         }
         if let Some(form) = pending.mode_chosen {

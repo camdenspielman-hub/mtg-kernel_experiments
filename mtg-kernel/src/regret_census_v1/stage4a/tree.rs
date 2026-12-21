@@ -329,7 +329,7 @@ pub(crate) fn raw_decision(
     d: FastActorDecisionV1,
 ) -> Result<(Value, Vec<Value>), PlayErr> {
     let (obs, sem) = s
-        .actor_visible_decision_v4(d)
+        .actor_visible_decision_v4_ta1(d)
         .map_err(|e| PlayErr::Fault(format!("actor-visible decision: {e:?}")))?;
     let obs = serde_json::to_value(&obs).map_err(|e| PlayErr::Fault(e.to_string()))?;
     let sem: Vec<Value> = sem

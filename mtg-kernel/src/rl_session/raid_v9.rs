@@ -24,7 +24,7 @@ impl FastActorSessionV1 {
         .map_err(|_| FlatActionDecisionSliceErrorV1::CorruptCurrentBinding)
     }
 
-    pub(crate) fn flat_raid_observation_v9(
+    pub fn flat_raid_observation_v9(
         &self,
         expected: FastActorDecisionV1,
     ) -> Result<crate::policy_observation_v9::ObservationV9, FlatActionDecisionSliceErrorV1> {

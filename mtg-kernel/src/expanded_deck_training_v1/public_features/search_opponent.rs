@@ -454,15 +454,15 @@ impl SearchOpponentV1 {
     ) -> Result<(), String> {
         let (learner, searcher) = (PlayerId(1 - self.seat), PlayerId(self.seat));
         let variants = [
-            session.diagnostic_draw_consistent_swap_clone_v1(learner),
+            session.diagnostic_draw_consistent_swap_clone_v1_ta1(learner),
             session
-                .diagnostic_certificate_perturbed_clone_v1(Some(learner.index()), false)
+                .diagnostic_certificate_perturbed_clone_v1_ta1(Some(learner.index()), false)
                 .ok(),
             session
-                .diagnostic_certificate_perturbed_clone_v1(Some(searcher.index()), false)
+                .diagnostic_certificate_perturbed_clone_v1_ta1(Some(searcher.index()), false)
                 .ok(),
             session
-                .diagnostic_certificate_perturbed_clone_v1(None, true)
+                .diagnostic_certificate_perturbed_clone_v1_ta1(None, true)
                 .ok(),
         ];
         self.audit_variants(net, session, decision, recorded, variants, counts)

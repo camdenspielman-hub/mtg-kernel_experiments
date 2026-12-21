@@ -28,7 +28,7 @@ pub(crate) use identity::*;
 /// The V7 tensorizer: the V4 fill in-game, the London pregame fill at a
 /// London decision. Poisoned by its first failure, as V4 is.
 #[derive(Default)]
-pub(crate) struct NativeFlatTensorizerV7 {
+pub struct NativeFlatTensorizerV7 {
     poisoned: bool,
     scratch: NativeFlatTensorScratchV3,
 }
@@ -40,16 +40,16 @@ impl NativeFlatTensorizerV7 {
     }
 
     /// See `NativeFlatTensorizerV2::set_state_digest_v1`.
-    pub(crate) fn set_state_digest_v1(&mut self, on: bool) {
+    pub fn set_state_digest_v1(&mut self, on: bool) {
         self.scratch.set_state_digest_v1(on);
     }
 
     /// See `NativeFlatTensorizerV2::set_action_digest_v1`.
-    pub(crate) fn set_action_digest_v1(&mut self, on: bool) {
+    pub fn set_action_digest_v1(&mut self, on: bool) {
         self.scratch.set_action_digest_v1(on);
     }
 
-    pub(crate) fn fill(
+    pub fn fill(
         &mut self,
         decision: FlatScoringDecisionViewV4<'_>,
         output: &mut NativeFlatDecisionTensorV2,
@@ -73,9 +73,7 @@ pub(crate) fn schema_v7() -> NativeEncodedDecisionSchemaV1 {
 }
 
 /// A V7-labeled view of tensors the V7 tensorizer produced.
-pub(crate) fn encoded_decision_view_v7(
-    t: &NativeFlatDecisionTensorV2,
-) -> NativeEncodedDecisionViewV1<'_> {
+pub fn encoded_decision_view_v7(t: &NativeFlatDecisionTensorV2) -> NativeEncodedDecisionViewV1<'_> {
     NativeEncodedDecisionViewV1::from_slices_unvalidated(
         schema_v7(),
         &t.state,

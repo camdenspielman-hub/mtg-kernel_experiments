@@ -3971,7 +3971,7 @@ fn episode_session_v1(
     } else {
         episode.validate_opening_v1()?;
         if episode.cube_flat_action_contract {
-            FastActorSessionV1::reset_cube_flat_action_v1(
+            FastActorSessionV1::reset_cube_flat_action_v1_ta1(
                 1,
                 game_seed,
                 physical + episode.max_physical_decisions,
@@ -4002,7 +4002,7 @@ fn episode_session_v1(
     }
     session.set_max_stack_objects(episode.max_stack_objects);
     if episode.flat_v9 {
-        session.enable_flat_v9_history_v1()?;
+        session.enable_flat_v9_history_v1_ta1()?;
     }
     Ok(session)
 }
@@ -4394,7 +4394,7 @@ fn collect_episode_hooked_with_options_v1(
                 };
                 if typed_refusals {
                     last_action = Some((
-                        session.current_action_source_card_v1(selected),
+                        session.current_action_source_card_v1_ta1(selected),
                         seat(d.acting_player),
                     ));
                 }
@@ -4449,7 +4449,7 @@ fn encoder_refusal_record_v1(
             .and_then(encoder_refusal_voids_v1::card_name_v1),
         last_acting_seat: last_action.map(|(_, seat)| seat),
         menu_cards: session
-            .current_action_source_cards_v1()
+            .current_action_source_cards_v1_ta1()
             .into_iter()
             .filter_map(encoder_refusal_voids_v1::card_name_v1)
             .collect::<BTreeSet<_>>()

@@ -1514,7 +1514,7 @@ impl Roles {
                 }
                 (super::world::WorldMode::CensusV1, _) => ctx
                     .root
-                    .census_redeterminized_clone_v1(seed)
+                    .census_redeterminized_clone_v1_ta1(seed)
                     .map(|w| super::world::fresh_future_world(&w, seed)),
                 (super::world::WorldMode::PinnedV1, Some(base)) => {
                     Ok(super::world::fresh_future_world(base, seed))

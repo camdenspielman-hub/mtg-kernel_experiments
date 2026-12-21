@@ -1136,7 +1136,7 @@ impl<S: std::borrow::BorrowMut<KeyStats>> Keyer<S> {
             return self.step(s, d);
         }
         let (obs, sem) = s
-            .actor_visible_decision_v4(d)
+            .actor_visible_decision_v4_ta1(d)
             .map_err(|e| PlayErr::Fault(format!("actor-visible decision: {e:?}")))?;
         self.key_typed_memo(&obs, &sem, memo)
     }

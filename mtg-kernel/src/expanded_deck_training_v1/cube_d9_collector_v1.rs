@@ -393,13 +393,13 @@ impl CollectionPlayHookV1 for PlayAccountV1 {
         d: &FastActorDecisionV1,
         selected: u32,
     ) {
-        let chosen = known_card_v1(session.current_action_source_card_v1(selected));
+        let chosen = known_card_v1(session.current_action_source_card_v1_ta1(selected));
         if let Some(sample) = self.sample.as_mut() {
             sample.decisions += 1;
             let mut offered_null = false;
             let mut offered = std::collections::BTreeSet::new();
             for index in 0..d.legal_action_count {
-                match known_card_v1(session.current_action_source_card_v1(index)) {
+                match known_card_v1(session.current_action_source_card_v1_ta1(index)) {
                     Some(card) => {
                         *sample.offered_actions_by_card.entry(card).or_insert(0) += 1;
                         if offered.insert(card) {

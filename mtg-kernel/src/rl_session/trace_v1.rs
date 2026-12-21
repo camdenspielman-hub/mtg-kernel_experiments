@@ -4,7 +4,7 @@ use serde_json::json;
 
 impl FastActorSessionV1 {
     #[cfg(feature = "viewer-recording-v1")]
-    pub(crate) fn viewer_observation_v1(
+    pub fn viewer_observation_v1(
         &self,
         seat: PlayerSeatV1,
     ) -> Result<crate::policy_observation_v6::ObservationV6, String> {
@@ -20,7 +20,7 @@ impl FastActorSessionV1 {
         .map_err(|e| format!("viewer projection: {e:?}"))
     }
 
-    pub(crate) fn gameplay_trace_visible_v1(
+    pub fn gameplay_trace_visible_v1(
         &self,
         expected: FastActorDecisionV1,
         v4: bool,
@@ -60,7 +60,7 @@ impl FastActorSessionV1 {
         ))
     }
 
-    pub(crate) fn arm_gameplay_trace_v1(&self, mut pending: PendingTrace) {
+    pub fn arm_gameplay_trace_v1(&self, mut pending: PendingTrace) {
         let Some(current) = self.current.as_ref() else {
             return;
         };

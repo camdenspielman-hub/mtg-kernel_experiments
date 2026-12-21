@@ -47,7 +47,7 @@ fn position(
         "forced-loss fixture lacks target decision",
     )?;
     Ok((
-        FastActorSessionV1::from_public_terminal_fixture_v1(state),
+        FastActorSessionV1::from_public_terminal_fixture_v1_ta1(state),
         attackers,
     ))
 }

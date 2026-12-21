@@ -6,7 +6,7 @@ use mtg_kernel::m4_sampler_v1::{sample_v1, GRID_SIZE};
 #[path = "../src/deterministic_math_v1.rs"]
 mod deterministic_math_v1;
 mod line_b_teacher_target_v1 {
-    pub(crate) use mtg_kernel::m4_sampler_v1::ln_f64_v1_for_goldens as ln_v1;
+    pub use mtg_kernel::m4_sampler_v1::ln_f64_v1_for_goldens as ln_v1;
 }
 
 #[path = "../src/m4_sampler_v1/golden_cases.rs"]

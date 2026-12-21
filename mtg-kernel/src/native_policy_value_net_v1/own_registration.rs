@@ -5,15 +5,15 @@ use crate::own_registration_v1::{
     RegistrationExpectationV1, RegistrationFeatureRowsV1, RegistrationModeV1, WIDTH,
 };
 
-pub(crate) const ARCHITECTURE: &str = "native-net8-own-registration-state-projection/v1";
+pub const ARCHITECTURE: &str = "native-net8-own-registration-state-projection/v1";
 pub(crate) const PARAMETER_NAME: &str = "own_registration_state.weight";
 
 #[derive(Clone, Debug)]
-pub(crate) struct RegistrationInputWeightsV1 {
+pub struct RegistrationInputWeightsV1 {
     values: Vec<f32>,
 }
 impl RegistrationInputWeightsV1 {
-    pub(crate) fn new(values: Vec<f32>) -> Result<Self, NativePolicyValueErrorV1> {
+    pub fn new(values: Vec<f32>) -> Result<Self, NativePolicyValueErrorV1> {
         exact_len(
             "own_registration_weights",
             values.len(),
@@ -26,7 +26,7 @@ impl RegistrationInputWeightsV1 {
         }
         Ok(Self { values })
     }
-    pub(crate) fn zero() -> Self {
+    pub fn zero() -> Self {
         Self {
             values: vec![0.0; HIDDEN_DIM_V1 * WIDTH],
         }
@@ -34,20 +34,20 @@ impl RegistrationInputWeightsV1 {
     pub(crate) fn values(&self) -> &[f32] {
         &self.values
     }
-    pub(crate) fn is_zero(&self) -> bool {
+    pub fn is_zero(&self) -> bool {
         self.values.iter().all(|value| *value == 0.0)
     }
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct NativeRegistrationNetV1 {
+pub struct NativeRegistrationNetV1 {
     base: NativePolicyValueNetV1,
     weights: RegistrationInputWeightsV1,
     mode: RegistrationModeV1,
     projection_enabled: bool,
 }
 impl NativeRegistrationNetV1 {
-    pub(crate) fn new(
+    pub fn new(
         base: NativePolicyValueNetV1,
         weights: RegistrationInputWeightsV1,
         mode: RegistrationModeV1,
@@ -60,9 +60,7 @@ impl NativeRegistrationNetV1 {
             projection_enabled: true,
         })
     }
-    pub(crate) fn new_legacy(
-        base: NativePolicyValueNetV1,
-    ) -> Result<Self, NativePolicyValueErrorV1> {
+    pub fn new_legacy(base: NativePolicyValueNetV1) -> Result<Self, NativePolicyValueErrorV1> {
         let mut model = Self::new(
             base,
             RegistrationInputWeightsV1::zero(),
@@ -82,7 +80,7 @@ impl NativeRegistrationNetV1 {
     ) -> Result<NativePolicyValueOutputV1, NativePolicyValueErrorV1> {
         self.forward_rows_mode(encoded, rows, expected, ForwardActivationModeV1::LibmTanh)
     }
-    pub(crate) fn forward_rows_mode(
+    pub fn forward_rows_mode(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
         rows: &RegistrationFeatureRowsV1,

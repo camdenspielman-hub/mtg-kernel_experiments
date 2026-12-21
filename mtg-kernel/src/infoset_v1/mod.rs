@@ -19,7 +19,7 @@
 
 pub(crate) mod export;
 pub(crate) mod ledger;
-pub(crate) mod order;
+pub mod order;
 pub(crate) mod payload;
 pub(crate) mod pins;
 pub(crate) mod projection;
@@ -54,8 +54,9 @@ mod transcript;
 pub(crate) use tests::reanimated_glint_hawk_offer;
 
 pub(crate) use export::export_reveal_v4_from_journal;
+pub(crate) use export::MutantV1;
 pub use export::{export_reveal_v4, export_v2, export_v3, ExportInputV1, InfosetV1};
-pub(crate) use export::{export_v1, ExportOptionsV1, MutantV1};
+pub use export::{export_v1, ExportOptionsV1};
 pub use payload::PayloadV1;
 
 use serde::Serialize;

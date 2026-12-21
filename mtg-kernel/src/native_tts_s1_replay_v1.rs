@@ -2736,7 +2736,7 @@ pub(crate) fn replay_corpus_pass_v1(
                         seed_block_id,
                         action_seed,
                         &value_domain,
-                        session.kernel_search_private_diagnostic_identity_v1(),
+                        session.kernel_search_private_diagnostic_identity_v1_ta1(),
                         identity,
                         architecture,
                     )
@@ -2747,7 +2747,7 @@ pub(crate) fn replay_corpus_pass_v1(
                 "model_guided_search_authority_unbound",
             ))?;
             if bound_ref.private_diagnostic_identity
-                != session.kernel_search_private_diagnostic_identity_v1()
+                != session.kernel_search_private_diagnostic_identity_v1_ta1()
             {
                 return Err(TtsS1ReplayErrorV1::Search(
                     "model_guided_search_diagnostic_identity_changed",
@@ -2805,7 +2805,7 @@ pub(crate) fn replay_corpus_pass_v1(
             session
                 .consume_current_flat_action_slice_v2(
                     session
-                        .native_full_trajectory_current_binding_v2(expected)
+                        .native_full_trajectory_current_binding_v2_ta1(expected)
                         .map_err(|error| TtsS1ReplayErrorV1::Binding(format!("{error:?}")))?,
                     action,
                 )

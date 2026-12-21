@@ -105,7 +105,9 @@ fn fixture(
         ),
         "fixture did not reach target decision",
     )?;
-    Ok(FastActorSessionV1::from_public_terminal_fixture_v1(state))
+    Ok(FastActorSessionV1::from_public_terminal_fixture_v1_ta1(
+        state,
+    ))
 }
 
 pub fn run(command: Command) -> Result<Value, String> {

@@ -25,33 +25,33 @@ use crate::native_policy_value_net_v1::{
 include!("../../data/flat_policy_v4/feature_identity.rs");
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct NativeFlatDecisionTensorV4 {
-    pub(crate) common: NativeFlatDecisionTensorV2,
+pub struct NativeFlatDecisionTensorV4 {
+    pub common: NativeFlatDecisionTensorV2,
 }
 
 #[derive(Default)]
-pub(crate) struct NativeFlatTensorizerV4 {
+pub struct NativeFlatTensorizerV4 {
     poisoned: bool,
     scratch: NativeFlatTensorScratchV3,
 }
 
 impl NativeFlatTensorizerV4 {
     /// See `NativeFlatTensorizerV2::set_state_digest_v1`.
-    pub(crate) fn set_state_digest_v1(&mut self, on: bool) {
+    pub fn set_state_digest_v1(&mut self, on: bool) {
         self.scratch.set_state_digest_v1(on);
     }
 
     /// See `NativeFlatTensorizerV2::set_action_digest_v1`.
-    pub(crate) fn set_action_digest_v1(&mut self, on: bool) {
+    pub fn set_action_digest_v1(&mut self, on: bool) {
         self.scratch.set_action_digest_v1(on);
     }
 
     /// The canonical observation JSON of the last successful `fill`.
-    pub(crate) fn canonical_observation_v1(&self) -> &[u8] {
+    pub fn canonical_observation_v1(&self) -> &[u8] {
         self.scratch.canonical_observation_v1()
     }
 
-    pub(crate) fn fill(
+    pub fn fill(
         &mut self,
         decision: FlatScoringDecisionViewV4<'_>,
         output: &mut NativeFlatDecisionTensorV4,
@@ -73,7 +73,7 @@ impl NativeFlatTensorizerV4 {
     }
 }
 
-pub(crate) fn schema_v4() -> NativeEncodedDecisionSchemaV1 {
+pub fn schema_v4() -> NativeEncodedDecisionSchemaV1 {
     NativeEncodedDecisionSchemaV1 {
         version: FEATURE_SCHEMA_VERSION_V4,
         registry_version: FEATURE_REGISTRY_VERSION_V4,
@@ -83,7 +83,7 @@ pub(crate) fn schema_v4() -> NativeEncodedDecisionSchemaV1 {
     }
 }
 
-pub(crate) fn encoded_decision_view_v4(
+pub fn encoded_decision_view_v4(
     tensor: &NativeFlatDecisionTensorV4,
 ) -> NativeEncodedDecisionViewV1<'_> {
     let t = &tensor.common;

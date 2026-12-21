@@ -160,7 +160,7 @@ impl FlatScoredFamilyCore for Family {
             ),
         };
         session
-            .map(FastActorSessionV1::into_flat_action_v3)
+            .map(FastActorSessionV1::into_flat_action_v3_ta1)
             .map_err(|_| ())
     }
 

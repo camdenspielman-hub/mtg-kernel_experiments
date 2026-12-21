@@ -252,7 +252,7 @@ impl FastActorSessionV1 {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn reset_cube_pauper_london_windows_deck_format_v1(
+    pub fn reset_cube_pauper_london_windows_deck_format_v1(
         episode_id: u64,
         pair_environment_seed: u64,
         max_physical_decisions: u64,

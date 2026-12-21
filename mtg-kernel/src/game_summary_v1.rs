@@ -271,7 +271,7 @@ impl FastGameSummaryAccumulatorV1 {
             .ok_or("summary decision count overflow")?;
         self.history.observe_turn(state);
         self.history.offered_as_cast[seat_index_v1(decision.acting_player)]
-            .extend(session.current_offered_hand_cast_ids_v1());
+            .extend(session.current_offered_hand_cast_ids_v1_ta1());
         self.last_decision = Some(decision);
         self.last_event_count = state.engine.event_history.len();
         self.last_observed_turn = state.turn;

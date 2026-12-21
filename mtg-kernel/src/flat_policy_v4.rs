@@ -81,7 +81,7 @@ pub struct FlatLondonPregameV7 {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct FlatDecisionV4 {
+pub struct FlatDecisionV4 {
     pub binding: FlatActionDecisionBindingV3,
     pub globals: FlatGlobalsV2,
     pub extensions: FlatScoringExtensionsV4,
@@ -96,7 +96,7 @@ pub struct FlatScoringDecisionViewV4<'a> {
 }
 
 impl<'a> FlatScoringDecisionViewV4<'a> {
-    pub(crate) fn new(
+    pub fn new(
         common: FlatScoringDecisionViewV2<'a>,
         extensions: &'a FlatScoringExtensionsV4,
     ) -> Self {
@@ -113,7 +113,7 @@ impl<'a> FlatScoringDecisionViewV4<'a> {
 }
 
 #[derive(Default)]
-pub(crate) struct FlatDecisionEncoderV4 {
+pub struct FlatDecisionEncoderV4 {
     pub(crate) common: FlatDecisionEncoderV2,
 }
 

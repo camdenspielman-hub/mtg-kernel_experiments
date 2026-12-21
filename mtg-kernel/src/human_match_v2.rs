@@ -233,7 +233,7 @@ impl HumanMatchServiceV2 {
             .map_err(|e| format!("Fresh human V2 journal required: {e}"))?;
         let human = PlayerId(config.human_seat);
         let projector = if policy.feature_generation_v1() == PlayPolicyGenerationV1::V4 {
-            HumanDecisionProjectorV1::new_v4(human.into())
+            HumanDecisionProjectorV1::new_v4_ta1(human.into())
         } else {
             HumanDecisionProjectorV1::new(human.into())
         };

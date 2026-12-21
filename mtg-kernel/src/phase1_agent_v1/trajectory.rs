@@ -289,10 +289,10 @@ impl Bo3DecisionRecordV1 {
             }
         };
         let (observation, ordered_actions) = if v4 {
-            session.diagnostic_current_decision_input_v4(expected)
+            session.diagnostic_current_decision_input_v4_ta1(expected)
         } else {
             session
-                .human_current_decision_input_v1(expected, expected.acting_player)
+                .human_current_decision_input_v1_ta1(expected, expected.acting_player)
                 .map(|(observation, actions, _)| (observation, actions))
         }
         .map_err(|error| format!("actor-visible binding unavailable: {error:?}"))?;

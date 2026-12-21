@@ -4,16 +4,16 @@ use super::*;
 use crate::policy_observation_v6::ObservationV6;
 use crate::public_cost_features_v1::{from_actor_v4_v1, OBJECT_WIDTH, STATE_WIDTH};
 
-pub(crate) const ARCHITECTURE: &str = "native-net8-public-input-projections/v1";
+pub const ARCHITECTURE: &str = "native-net8-public-input-projections/v1";
 
 #[derive(Clone, Debug)]
-pub(crate) struct PublicInputWeightsV1 {
+pub struct PublicInputWeightsV1 {
     pub(super) object: Vec<f32>,
     pub(super) state: Vec<f32>,
 }
 
 impl PublicInputWeightsV1 {
-    pub(crate) fn new(object: Vec<f32>, state: Vec<f32>) -> Result<Self, NativePolicyValueErrorV1> {
+    pub fn new(object: Vec<f32>, state: Vec<f32>) -> Result<Self, NativePolicyValueErrorV1> {
         exact_len(
             "public_object_weights",
             object.len(),
@@ -32,7 +32,7 @@ impl PublicInputWeightsV1 {
         Ok(Self { object, state })
     }
 
-    pub(crate) fn zero() -> Self {
+    pub fn zero() -> Self {
         Self {
             object: vec![0.0; HIDDEN_DIM_V1 * OBJECT_WIDTH],
             state: vec![0.0; HIDDEN_DIM_V1 * STATE_WIDTH],
@@ -41,14 +41,14 @@ impl PublicInputWeightsV1 {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct NativePublicInputNetV1 {
+pub struct NativePublicInputNetV1 {
     base: NativePolicyValueNetV1,
     weights: PublicInputWeightsV1,
     inputs_enabled: bool,
 }
 
 impl NativePublicInputNetV1 {
-    pub(crate) fn new(
+    pub fn new(
         base: NativePolicyValueNetV1,
         weights: PublicInputWeightsV1,
     ) -> Result<Self, NativePolicyValueErrorV1> {
@@ -64,14 +64,14 @@ impl NativePublicInputNetV1 {
         ARCHITECTURE
     }
 
-    pub(crate) fn with_inputs_enabled(mut self, enabled: bool) -> Self {
+    pub fn with_inputs_enabled(mut self, enabled: bool) -> Self {
         self.inputs_enabled = enabled;
         self
     }
 
     /// Both arguments must describe the same validated actor decision. Auxiliary
     /// features are derived here, never accepted from hidden-state callers.
-    pub(crate) fn forward(
+    pub fn forward(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
         observation: &ObservationV6,
@@ -82,7 +82,7 @@ impl NativePublicInputNetV1 {
         self.forward_rows(encoded, &rows)
     }
 
-    pub(crate) fn forward_rows(
+    pub fn forward_rows(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
         rows: &crate::public_cost_features_v1::PublicFeatureRowsV1,

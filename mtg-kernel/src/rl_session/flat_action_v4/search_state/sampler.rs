@@ -593,7 +593,7 @@ pub(super) fn same_current_unknown_pool_v69(
 /// library slots; `OpponentOnly` leaves the actor's own library in its
 /// realized order and permutes only the opponent's unknown slots.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum SlotFilterV1 {
+pub enum SlotFilterV1 {
     All,
     LibrariesOnly,
     OpponentOnly,

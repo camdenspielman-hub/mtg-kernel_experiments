@@ -162,7 +162,7 @@ pub(super) fn run(
                     journal: state.observation_journal.notes(),
                     viewer: seat,
                     decklists: [&lists[0], &lists[1]],
-                    marks: Some(&s.infoset_marks_v1(seat)),
+                    marks: Some(&s.infoset_marks_v1_ta1(seat)),
                 },
                 ExportOptionsV1::default(),
             );
@@ -217,7 +217,7 @@ pub(super) fn run(
                         let imported = PayloadV1::from_bytes(&bytes)?.import()?;
                         // The in-memory import with the payload's own surface
                         // context: only the serialization differs.
-                        let direct = FastActorSessionV1::import_infoset_with_surface_v1(
+                        let direct = FastActorSessionV1::import_infoset_with_surface_v1_ta1(
                             &s,
                             x.state.clone(),
                             own_index[seat.index()],

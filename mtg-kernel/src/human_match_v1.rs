@@ -296,7 +296,7 @@ impl HumanMatchServiceV1 {
         let mut summary =
             json!({"game_index":self.game_index,"winner":winner_label,"reason":reason});
         if let Some(session) = &self.session {
-            let state = session.kernel_search_state_v1();
+            let state = session.kernel_search_state_v1_ta1();
             summary["turn"] = json!(state.turn);
             summary["life_totals"] = json!([state.players[0].life, state.players[1].life]);
         }

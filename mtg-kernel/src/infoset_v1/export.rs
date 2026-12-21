@@ -898,7 +898,7 @@ fn live_storm_markers_v1(
 }
 
 /// The exported state of one viewer at one decision.
-pub(crate) fn export_v1(
+pub fn export_v1(
     input: &ExportInputV1<'_>,
     options: ExportOptionsV1,
 ) -> Result<InfosetV1, ExportErrorV1> {

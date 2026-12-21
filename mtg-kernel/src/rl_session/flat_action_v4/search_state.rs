@@ -5,11 +5,11 @@ use crate::state::GameState;
 mod chance_tests;
 mod effect_refs;
 mod key_step;
-pub(crate) use key_step::V4SearchActionTokenV1;
+pub use key_step::V4SearchActionTokenV1;
 #[cfg(test)]
 pub(super) mod library_tests;
 mod sampler;
-pub(crate) use sampler::SlotFilterV1;
+pub use sampler::SlotFilterV1;
 pub(super) fn redeterminize_call_v62(
     state: &mut GameState,
     actor: PlayerId,
@@ -81,7 +81,7 @@ mod sampler_tests;
 mod throne_tests;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
-pub(crate) enum V4SearchStateErrorV1 {
+pub enum V4SearchStateErrorV1 {
     UnsupportedActionContract,
     NoLiveDecision,
     DecisionLocalLibrary,
@@ -103,7 +103,7 @@ pub(crate) enum V4SearchStateErrorV1 {
 use V4SearchStateErrorV1 as Error;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum V4SearchSampleMode {
+pub enum V4SearchSampleMode {
     Legacy,
     #[cfg_attr(
         not(any(test, feature = "experimental-burn-net8-packed-cuda-v1")),
@@ -117,12 +117,12 @@ pub(crate) enum V4SearchSampleMode {
 /// stage and its own error. Recording only (mtg-kernel#380); the sampler's
 /// decision still reads only `V4SearchStateErrorV1::SampleBoundaryEncodingFailed`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct V4BoundaryEncodingFailureV1 {
+pub struct V4BoundaryEncodingFailureV1 {
     /// Bounded kind: `<stage>:<inner error variant>`.
-    pub(crate) kind: String,
+    pub kind: String,
     /// Short description of the failing state (inner error with its payload,
     /// decision shape and the first live candidate that differs from the root's).
-    pub(crate) detail: String,
+    pub detail: String,
 }
 
 /// Char-bounded copy of a diagnostic string.
@@ -168,7 +168,7 @@ struct Boundary {
 /// Reusable scratch buffers for encoding and comparing resampled search
 /// boundaries across many simulations of one search.
 #[derive(Default)]
-pub(crate) struct V4BoundaryScratchV1 {
+pub struct V4BoundaryScratchV1 {
     visible: Vec<u8>,
     semantics: Vec<ActionSemanticV1>,
     encoder: crate::flat_policy_v4::FlatDecisionEncoderV4,
@@ -189,7 +189,7 @@ pub(crate) struct V4BoundaryScratchV1 {
 
 /// Precomputed root boundary and library-choice plan for an immutable search
 /// root (`FastActorSessionV1`), shared across all simulations at that root.
-pub(crate) struct PreparedV4SearchRootV1 {
+pub struct PreparedV4SearchRootV1 {
     mode: V4SearchSampleMode,
     inner: Result<PreparedV4RootOkV1, Error>,
 }
@@ -379,7 +379,7 @@ fn validate_library_origin_candidates_v4(
 /// The future-chance stream `FutureChanceV3` installs for a sample `seed`:
 /// the first eight bytes (little-endian) of
 /// SHA256("mtg-kernel/v4-search-future-chance/v3\0" || seed LE).
-pub(crate) fn future_chance_seed_v3(seed: u64) -> u64 {
+pub fn future_chance_seed_v3(seed: u64) -> u64 {
     let mut hash = Sha256::new();
     hash.update(b"mtg-kernel/v4-search-future-chance/v3\0");
     hash.update(seed.to_le_bytes());
@@ -393,7 +393,7 @@ impl FastActorSessionV1 {
     /// future engine randomness is replaced by the stream `future` seeds
     /// (`resample_future_randomness_for_search_v3`). Nothing the actor
     /// observes changes, so the live decision and its candidates stay valid.
-    pub(crate) fn kernel_clone_with_future_randomness_v1(&self, future: u64) -> Self {
+    pub fn kernel_clone_with_future_randomness_v1(&self, future: u64) -> Self {
         let mut copy = self.clone();
         copy.state.resample_future_randomness_for_search_v3(future);
         copy
@@ -403,7 +403,7 @@ impl FastActorSessionV1 {
     pub(crate) fn kernel_search_redeterminized_clone_v4(&self, seed: u64) -> Result<Self, Error> {
         self.search_clone_v4_inner(seed, |_, _| {})
     }
-    pub(crate) fn kernel_search_redeterminized_clone_mode_v4(
+    pub fn kernel_search_redeterminized_clone_mode_v4(
         &self,
         seed: u64,
         mode: V4SearchSampleMode,
@@ -418,7 +418,7 @@ impl FastActorSessionV1 {
     /// sampled world's boundary fails to encode, `encoding_failure` receives
     /// the encoder stage and inner error (recording only; the returned error
     /// is still `SampleBoundaryEncodingFailed`).
-    pub(crate) fn kernel_search_redeterminized_clone_hooked_v4(
+    pub fn kernel_search_redeterminized_clone_hooked_v4(
         &self,
         seed: u64,
         mode: V4SearchSampleMode,
@@ -430,7 +430,7 @@ impl FastActorSessionV1 {
     /// SD1 (opt-in, diagnostic only): `kernel_search_redeterminized_clone_hooked_v4`
     /// in `FutureChanceV3` mode whose whole-object determinization permutes
     /// only the unknown slots `filter` keeps (`SlotFilterV1`).
-    pub(crate) fn kernel_search_partial_clone_hooked_v1(
+    pub fn kernel_search_partial_clone_hooked_v1(
         &self,
         seed: u64,
         filter: SlotFilterV1,
@@ -469,10 +469,7 @@ impl FastActorSessionV1 {
             None,
         )
     }
-    pub(crate) fn prepare_v4_search_root_v1(
-        &self,
-        mode: V4SearchSampleMode,
-    ) -> PreparedV4SearchRootV1 {
+    pub fn prepare_v4_search_root_v1(&self, mode: V4SearchSampleMode) -> PreparedV4SearchRootV1 {
         let inner = (|| -> Result<PreparedV4RootOkV1, Error> {
             if self.flat_action_contract_mode != FlatActionContractModeV1::V3 {
                 return Err(Error::UnsupportedActionContract);
@@ -502,7 +499,7 @@ impl FastActorSessionV1 {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn kernel_search_redeterminized_clone_prepared_hooked_v4(
+    pub fn kernel_search_redeterminized_clone_prepared_hooked_v4(
         &self,
         prepared: &PreparedV4SearchRootV1,
         scratch: &mut V4BoundaryScratchV1,

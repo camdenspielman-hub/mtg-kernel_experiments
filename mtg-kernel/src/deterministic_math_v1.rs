@@ -415,7 +415,7 @@ fn expm1_f64_v1(t: f64) -> f64 {
 /// doc above for the full, order-pinned algorithm. No call in this
 /// function's body, or in [`expm1_f64_v1`]'s, reaches the platform's
 /// system libm.
-pub(crate) fn tanh_f32_v1(x: f32) -> f32 {
+pub fn tanh_f32_v1(x: f32) -> f32 {
     if x.is_nan() {
         return f32::NAN;
     }
@@ -447,7 +447,7 @@ pub(crate) fn tanh_f32_v1(x: f32) -> f32 {
 /// elements, and every element on other CPUs, go through [`tanh_f32_v1`]
 /// itself. `tanh_f32_in_place_v1_matches_the_scalar_bits_on_every_input`
 /// compares the two over all 2^32 inputs.
-pub(crate) fn tanh_f32_in_place_v1(values: &mut [f32]) {
+pub fn tanh_f32_in_place_v1(values: &mut [f32]) {
     #[cfg(target_arch = "x86_64")]
     if std::arch::is_x86_feature_detected!("avx2") {
         // SAFETY: AVX2 support was detected at run time just above.
@@ -549,7 +549,7 @@ unsafe fn tanh_f32_in_place_avx2_v1(values: &mut [f32]) {
 /// argue precisely about a tight boundary. `k` (this function's own
 /// range-reduction integer, see [`exp_f64_v1`]'s doc) stays in `-174..=0`
 /// for this floor, still far inside `f64`'s normal exponent range.
-pub(crate) const EXP_DOMAIN_FLOOR_V1: f64 = -120.0;
+pub const EXP_DOMAIN_FLOOR_V1: f64 = -120.0;
 
 /// Domain-restricted deterministic `exp` (`e^x`). Valid only for
 /// finite `x` in `[EXP_DOMAIN_FLOOR_V1, 0.0]`. Callers clamp to this domain before
@@ -618,7 +618,7 @@ pub(crate) const EXP_DOMAIN_FLOOR_V1: f64 = -120.0;
 /// For the oracle comparison after narrowing to `f32`, see
 /// `exp_f64_v1_oracle_correctly_rounded_comparison_v1` for the committed,
 /// generation-script-provenanced measurement.
-pub(crate) fn exp_f64_v1(x: f64) -> f64 {
+pub fn exp_f64_v1(x: f64) -> f64 {
     let k_f = (x * EXPM1_INV_LN2_F64_V1).round();
     let k = k_f as i32;
     let k_as_f64 = f64::from(k);
@@ -652,7 +652,7 @@ pub(crate) fn exp_f64_v1(x: f64) -> f64 {
 /// and adds. Reconstruct as `e*ln2_hi + (e*ln2_lo + 2*(t*series))`.
 /// The existing Line B test grid measures agreement within 3 ulps of the
 /// platform ln. This is a tested accuracy figure.
-pub(crate) use crate::line_b_teacher_target_v1::ln_v1 as ln_f64_v1;
+pub use crate::line_b_teacher_target_v1::ln_v1 as ln_f64_v1;
 
 /// Deterministic softmax-numerator conversion over one node's legal-action
 /// logits, in the caller's own ascending index order (`weights[i]`
@@ -667,7 +667,7 @@ pub(crate) use crate::line_b_teacher_target_v1::ln_v1 as ln_f64_v1;
 /// identically to `expm1_f64_v1`/`exp_f64_v1`'s own "caller's job"
 /// contract); `model_guided_search_core_v1`'s own caller already validates
 /// this upstream before calling.
-pub(crate) fn softmax_legal_action_weights_v1(logits: &[f32]) -> Vec<f32> {
+pub fn softmax_legal_action_weights_v1(logits: &[f32]) -> Vec<f32> {
     let mut max_logit = f32::NEG_INFINITY;
     for &logit in logits {
         if logit > max_logit {
@@ -784,16 +784,16 @@ pub(crate) fn write_mxcsr_v1(value: u32) {
 /// is what a scorer, launcher, or selector calls when it must refuse a
 /// decision instead of aborting a live episode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct MxcsrPinnedStateErrorV1 {
+pub struct MxcsrPinnedStateErrorV1 {
     observed: u32,
 }
 
 impl MxcsrPinnedStateErrorV1 {
-    pub(crate) const fn observed_v1(self) -> u32 {
+    pub const fn observed_v1(self) -> u32 {
         self.observed
     }
 
-    pub(crate) const fn code(self) -> &'static str {
+    pub const fn code(self) -> &'static str {
         "mxcsr_pinned_state_mismatch"
     }
 }
@@ -820,7 +820,7 @@ const fn mxcsr_state_is_pinned_v1(mxcsr: u32) -> bool {
 /// Fail-closed read-and-verify of the calling thread's pinned MXCSR state.
 /// Never repairs, never panics; the caller decides what a mismatch means.
 #[cfg(target_arch = "x86_64")]
-pub(crate) fn verify_pinned_mxcsr_state_v1() -> Result<(), MxcsrPinnedStateErrorV1> {
+pub fn verify_pinned_mxcsr_state_v1() -> Result<(), MxcsrPinnedStateErrorV1> {
     let observed = read_mxcsr_v1();
     if mxcsr_state_is_pinned_v1(observed) {
         Ok(())
@@ -836,7 +836,7 @@ pub(crate) fn verify_pinned_mxcsr_state_v1() -> Result<(), MxcsrPinnedStateError
 /// error, not a silent success: the write is a plain `ldmxcsr`, so the only
 /// ways it can fail to take are ones this module must not paper over.
 #[cfg(target_arch = "x86_64")]
-pub(crate) fn normalize_pinned_mxcsr_state_v1() -> Result<(), MxcsrPinnedStateErrorV1> {
+pub fn normalize_pinned_mxcsr_state_v1() -> Result<(), MxcsrPinnedStateErrorV1> {
     let observed = read_mxcsr_v1();
     if !mxcsr_state_is_pinned_v1(observed) {
         let normalized = observed
@@ -857,14 +857,14 @@ pub(crate) fn normalize_pinned_mxcsr_state_v1() -> Result<(), MxcsrPinnedStateEr
 /// register does not exist. Cross-target byte-identity remains out of
 /// scope, exactly as the forward-determinism audit records.
 #[cfg(not(target_arch = "x86_64"))]
-pub(crate) fn verify_pinned_mxcsr_state_v1() -> Result<(), MxcsrPinnedStateErrorV1> {
+pub fn verify_pinned_mxcsr_state_v1() -> Result<(), MxcsrPinnedStateErrorV1> {
     Ok(())
 }
 
 /// Non-`x86_64` counterpart of [`normalize_pinned_mxcsr_state_v1`]; see
 /// the non-`x86_64` [`verify_pinned_mxcsr_state_v1`] for why this is `Ok`.
 #[cfg(not(target_arch = "x86_64"))]
-pub(crate) fn normalize_pinned_mxcsr_state_v1() -> Result<(), MxcsrPinnedStateErrorV1> {
+pub fn normalize_pinned_mxcsr_state_v1() -> Result<(), MxcsrPinnedStateErrorV1> {
     Ok(())
 }
 
@@ -884,7 +884,7 @@ thread_local! {
 /// the first normalization (an in-process CUDA context initializing on
 /// that thread, say) is still caught, fail-closed, rather than trusted
 /// because the latch is already set.
-pub(crate) fn ensure_thread_mxcsr_normalized_v1() -> Result<(), MxcsrPinnedStateErrorV1> {
+pub fn ensure_thread_mxcsr_normalized_v1() -> Result<(), MxcsrPinnedStateErrorV1> {
     let already = MXCSR_THREAD_NORMALIZED_V1.with(Cell::get);
     if already {
         return verify_pinned_mxcsr_state_v1();

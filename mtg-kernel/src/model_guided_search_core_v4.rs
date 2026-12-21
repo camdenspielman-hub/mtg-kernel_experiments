@@ -446,7 +446,7 @@ fn search_observed<E: Evaluator>(
     if count == 0 || l.depth == 0 || l.simulations < count || l.transitions < count {
         return Err(Error::InvalidBudget);
     }
-    let headroom = session.diagnostic_remaining_headroom_v1();
+    let headroom = session.diagnostic_remaining_headroom_v1_ta1();
     if headroom.iter().any(|x| *x < u64::from(l.depth)) {
         return Err(Error::InsufficientHeadroom);
     }

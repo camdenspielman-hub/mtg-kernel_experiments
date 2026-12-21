@@ -583,10 +583,10 @@ fn capture(session: &FastActorSessionV1) -> Result<(Value, Value), String> {
         )
         .map_err(|e| format!("live V4 tensor: {e:?}"))?;
     let (_, _, bound) = session
-        .human_current_decision_input_v4(current, current.acting_player)
+        .human_current_decision_input_v4_ta1(current, current.acting_player)
         .map_err(|e| format!("target binding: {e:?}"))?;
     ensure(bound == encoded.binding, "visible/scorer binding differs")?;
-    let b = bound.0;
+    let b = bound.binding_v2_ta1();
     let binding = json!({"slice_version":b.slice_version,"ref_role_mapping_version":b.ref_role_mapping_version,
         "card_token_mapping_version":b.card_token_mapping_version,"candidate_commitment_version":b.candidate_commitment_version,
         "card_db_hash":b.card_db_hash,"episode_id":b.episode_id,"environment_revision":b.environment_revision,
@@ -712,7 +712,7 @@ fn prefix_run(
     let mut applied = 0_u64;
     let result = (|| -> Result<(), String> {
         let mut session = setup(prefix, opening_count)?;
-        let mut human = HumanDecisionProjectorV1::new_v4(if prefix.human_seat == 0 {
+        let mut human = HumanDecisionProjectorV1::new_v4_ta1(if prefix.human_seat == 0 {
             PlayerSeatV1::P0
         } else {
             PlayerSeatV1::P1
@@ -727,7 +727,7 @@ fn prefix_run(
                 "actor/step binding differs",
             )?;
             let (obs, menu, _) = session
-                .human_current_decision_input_v4(current, current.acting_player)
+                .human_current_decision_input_v4_ta1(current, current.acting_player)
                 .map_err(|e| format!("live menu: {e:?}"))?;
             let observation = value(obs)?;
             let actions = value(menu)?;

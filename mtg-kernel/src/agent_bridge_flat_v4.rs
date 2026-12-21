@@ -149,7 +149,7 @@ impl FlatV4LockstepV1 {
     }
 
     pub(crate) fn enable_spellbench_neutral_choices(&mut self) {
-        self.fast.enable_spellbench_neutral_choices();
+        self.fast.enable_spellbench_neutral_choices_ta1();
     }
 
     #[cfg(test)]

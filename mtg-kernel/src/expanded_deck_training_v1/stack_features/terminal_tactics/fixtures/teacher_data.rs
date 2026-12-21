@@ -85,7 +85,7 @@ fn position(spec: &Spec, hidden: bool) -> Result<(FastActorSessionV1, Option<Obj
         "teacher root lacks target decision",
     )?;
     Ok((
-        FastActorSessionV1::from_public_terminal_fixture_v1(state),
+        FastActorSessionV1::from_public_terminal_fixture_v1_ta1(state),
         creature_target,
     ))
 }

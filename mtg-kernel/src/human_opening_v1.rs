@@ -81,7 +81,7 @@ pub(crate) struct ReadyHumanOpeningPartsV1 {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum HumanOpeningErrorV1 {
+pub enum HumanOpeningErrorV1 {
     InvalidChoice(&'static str),
     Engine(String),
 }
@@ -229,7 +229,7 @@ impl HumanOpeningV1 {
     /// Coordinator-only projection of the automatic other-seat keep. It is
     /// captured from this opening's actual hand, before the explicit seat
     /// keeps. It must never be passed to the explicit seat's policy.
-    pub(crate) fn automatic_keep_seven_view_v1(&self) -> Result<HumanOpeningViewV1, String> {
+    pub fn automatic_keep_seven_view_v1(&self) -> Result<HumanOpeningViewV1, String> {
         if self.phase != HumanOpeningPhaseV1::Mulligan || self.mulligans_taken != 0 {
             return Err("automatic keep capture requires the untouched keep-seven opening".into());
         }
@@ -259,7 +259,7 @@ impl HumanOpeningV1 {
             .map_err(HumanOpeningErrorV1::into_message)
     }
 
-    pub(crate) fn mulligan_checked(&mut self) -> Result<(), HumanOpeningErrorV1> {
+    pub fn mulligan_checked(&mut self) -> Result<(), HumanOpeningErrorV1> {
         crossed_native_v1(&self.state).map_err(HumanOpeningErrorV1::Engine)?;
         if self.phase != HumanOpeningPhaseV1::Mulligan || self.mulligans_taken >= 7 {
             return Err(HumanOpeningErrorV1::InvalidChoice(
@@ -298,7 +298,7 @@ impl HumanOpeningV1 {
             .map_err(HumanOpeningErrorV1::into_message)
     }
 
-    pub(crate) fn keep_checked(&mut self) -> Result<(), HumanOpeningErrorV1> {
+    pub fn keep_checked(&mut self) -> Result<(), HumanOpeningErrorV1> {
         crossed_native_v1(&self.state).map_err(HumanOpeningErrorV1::Engine)?;
         if self.phase != HumanOpeningPhaseV1::Mulligan {
             return Err(HumanOpeningErrorV1::InvalidChoice("keep is not available"));
@@ -320,7 +320,7 @@ impl HumanOpeningV1 {
             .map_err(HumanOpeningErrorV1::into_message)
     }
 
-    pub(crate) fn bottom_checked(
+    pub fn bottom_checked(
         &mut self,
         ordered_hand_indices: &[u32],
     ) -> Result<(), HumanOpeningErrorV1> {
@@ -399,7 +399,7 @@ impl HumanOpeningV1 {
 
     /// Trusted summary extraction only. This does not advance opening or expose
     /// a state through the human transport. The episode id binds its provenance.
-    pub(crate) fn summary_state_v2(&self) -> Result<(&GameState, u64), String> {
+    pub fn summary_state_v2(&self) -> Result<(&GameState, u64), String> {
         validate_opening_state(&self.state, self.deck_format)?;
         Ok((&self.state, self.episode_id))
     }

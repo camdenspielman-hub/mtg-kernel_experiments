@@ -24,32 +24,32 @@
 use super::*;
 
 /// Architecture identity of the V8 inclusion net.
-pub(crate) const V8_MODEL_ARCHITECTURE_VERSION_V1: &str = "kernel-policy-value-net-8-v8-inclusion";
+pub const V8_MODEL_ARCHITECTURE_VERSION_V1: &str = "kernel-policy-value-net-8-v8-inclusion";
 /// FlatV8 action width: the FlatV7 width plus the include column.
-pub(crate) const V8_ACTION_FEATURE_DIM_V1: usize = ACTION_FEATURE_DIM_V1 + 1;
+pub const V8_ACTION_FEATURE_DIM_V1: usize = ACTION_FEATURE_DIM_V1 + 1;
 /// The include column's index in a FlatV8 action row.
-pub(crate) const V8_INCLUDE_COLUMN_V1: usize = ACTION_FEATURE_DIM_V1;
+pub const V8_INCLUDE_COLUMN_V1: usize = ACTION_FEATURE_DIM_V1;
 /// `action_encoder.0`'s input width in the V8 net.
-pub(crate) const V8_ACTION_ENCODER_INPUT_V1: usize = V8_ACTION_FEATURE_DIM_V1 + HIDDEN_DIM_V1;
+pub const V8_ACTION_ENCODER_INPUT_V1: usize = V8_ACTION_FEATURE_DIM_V1 + HIDDEN_DIM_V1;
 /// The pairing path's input: the blocker's then the attacker's
 /// object-encoder output.
-pub(crate) const V8_PAIRING_INPUT_DIM_V1: usize = 2 * HIDDEN_DIM_V1;
+pub const V8_PAIRING_INPUT_DIM_V1: usize = 2 * HIDDEN_DIM_V1;
 /// Net-8's count plus the include column (64), `pairing_encoder.0`
 /// (64 x 128 + 64) and `pairing_encoder.2` (64 x 64 + 64).
-pub(crate) const V8_PARAMETER_COUNT_V1: usize = PARAMETER_COUNT_V1
+pub const V8_PARAMETER_COUNT_V1: usize = PARAMETER_COUNT_V1
     + HIDDEN_DIM_V1
     + HIDDEN_DIM_V1 * V8_PAIRING_INPUT_DIM_V1
     + HIDDEN_DIM_V1
     + HIDDEN_DIM_V1 * HIDDEN_DIM_V1
     + HIDDEN_DIM_V1;
 /// The pairing path's four tensors, appended after net-8's 33 in this order.
-pub(crate) const V8_PAIRING_PARAMETER_NAMES_V1: [&str; 4] = [
+pub const V8_PAIRING_PARAMETER_NAMES_V1: [&str; 4] = [
     "pairing_encoder.0.weight",
     "pairing_encoder.0.bias",
     "pairing_encoder.2.weight",
     "pairing_encoder.2.bias",
 ];
-pub(crate) const V8_PAIRING_PARAMETER_SHAPES_V1: [&[usize]; 4] = [
+pub const V8_PAIRING_PARAMETER_SHAPES_V1: [&[usize]; 4] = [
     &[HIDDEN_DIM_V1, V8_PAIRING_INPUT_DIM_V1],
     &[HIDDEN_DIM_V1],
     &[HIDDEN_DIM_V1, HIDDEN_DIM_V1],
@@ -119,7 +119,7 @@ impl PairingEncoderV1 {
 /// guard, which keeps negative-zero legacy values at a zero message. The
 /// training forward and backward use the same rule (the backward treats the
 /// add as unconditional, so the guard never suppresses a gradient).
-pub(crate) fn add_nonzero_message_v1(pooled: &mut [f32], message: &[f32]) {
+pub fn add_nonzero_message_v1(pooled: &mut [f32], message: &[f32]) {
     for (sum, value) in pooled.iter_mut().zip(message) {
         if *value != 0.0 {
             *sum += value;
@@ -129,7 +129,7 @@ pub(crate) fn add_nonzero_message_v1(pooled: &mut [f32], message: &[f32]) {
 
 /// The guarded input column of `action_encoder.0` for an action width: the
 /// include column for the V8 width, none for net-8.
-pub(crate) const fn include_guard_v1(action_feature_dim: usize) -> Option<usize> {
+pub const fn include_guard_v1(action_feature_dim: usize) -> Option<usize> {
     if action_feature_dim == V8_ACTION_FEATURE_DIM_V1 {
         Some(V8_INCLUDE_COLUMN_V1)
     } else {
@@ -142,7 +142,7 @@ pub(crate) const fn include_guard_v1(action_feature_dim: usize) -> Option<usize>
 /// zero product then leaves the accumulator's bits, negative zero included,
 /// as net-8 computes them without the column. The backward still takes the
 /// column's full derivative.
-pub(crate) fn add_nonzero_products_v1(accumulator: &mut [f32], value: f32, weights: &[f32]) {
+pub fn add_nonzero_products_v1(accumulator: &mut [f32], value: f32, weights: &[f32]) {
     debug_assert_eq!(accumulator.len(), weights.len());
     for (sum, &weight) in accumulator.iter_mut().zip(weights) {
         let product = value * weight;
@@ -283,7 +283,7 @@ pub(super) fn validate_variant_v1(
 
 impl NativePolicyValueNetV1 {
     /// Whether this is the V8 inclusion net.
-    pub(crate) fn is_v8_inclusion_v1(&self) -> bool {
+    pub fn is_v8_inclusion_v1(&self) -> bool {
         self.pairing.is_some()
     }
 
@@ -295,7 +295,7 @@ impl NativePolicyValueNetV1 {
     /// pooled action-ref columns move up by one to make room for the include
     /// column), so the V8 net computes net-8's function on every FlatV8 row
     /// whose relation is empty or whose messages are zero.
-    pub(crate) fn into_v8_inclusion_v1(
+    pub fn into_v8_inclusion_v1(
         self,
         pairing_first_weight: Vec<f32>,
     ) -> Result<Self, NativePolicyValueErrorV1> {
@@ -359,14 +359,14 @@ impl NativePolicyValueNetV1 {
 
     /// A V8 net to load a V8 snapshot into (`replace_parameter_snapshot_v1`):
     /// the runner-fixed net-8 with every new coordinate +0.
-    pub(crate) fn v8_inclusion_template_v1() -> Result<Self, NativePolicyValueErrorV1> {
+    pub fn v8_inclusion_template_v1() -> Result<Self, NativePolicyValueErrorV1> {
         Self::runner_fixed_v1(NativePolicyValueModelConfigV1::contract_v1())?
             .into_v8_inclusion_v1(vec![0.0; HIDDEN_DIM_V1 * V8_PAIRING_INPUT_DIM_V1])
     }
 
     /// The FlatV8 input config: the V8 net's own; any other net's carries
     /// net-8's action width, which no FlatV8 view has.
-    pub(crate) fn feature_transfer_config_v8(&self) -> NativePolicyValueModelConfigV1 {
+    pub fn feature_transfer_config_v8(&self) -> NativePolicyValueModelConfigV1 {
         if self.pairing.is_some() {
             return self.config;
         }
@@ -381,7 +381,7 @@ impl NativePolicyValueNetV1 {
     }
 
     /// The reference forward over FlatV8 inputs (pairing relation included).
-    pub(crate) fn forward_feature_transfer_v8_mode(
+    pub fn forward_feature_transfer_v8_mode(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
         activation_mode: ForwardActivationModeV1,
@@ -399,7 +399,7 @@ impl NativePolicyValueNetV1 {
         all(test, not(feature = "limited-fdn-fixtures")),
         feature = "experimental-burn-net8-packed-cuda-v1"
     ))]
-    pub(crate) fn forward_feature_transfer_v8_hidden_v1(
+    pub fn forward_feature_transfer_v8_hidden_v1(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
         activation_mode: ForwardActivationModeV1,

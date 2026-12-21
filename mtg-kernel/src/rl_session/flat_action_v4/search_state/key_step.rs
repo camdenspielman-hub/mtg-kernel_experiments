@@ -3,10 +3,10 @@ use super::*;
 
 /// Opaque authority over an ordered visible menu, never over a hidden world.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct V4SearchActionTokenV1(FlatActionDecisionSliceV3);
+pub struct V4SearchActionTokenV1(FlatActionDecisionSliceV3);
 
 impl V4SearchActionTokenV1 {
-    pub(crate) fn commitment(self) -> [u8; 16] {
+    pub fn commitment(self) -> [u8; 16] {
         self.0.binding.0.candidate_order_commitment
     }
 }
@@ -116,7 +116,7 @@ fn visible_first_key_v1(
 }
 
 impl FastActorSessionV1 {
-    pub(crate) fn kernel_search_canonical_visible_first_v4(
+    pub fn kernel_search_canonical_visible_first_v4(
         &self,
         expected: FastActorDecisionV1,
     ) -> Result<u32, Error> {
@@ -155,7 +155,7 @@ impl FastActorSessionV1 {
             .ok_or(Error::InvalidVisibleBinding)
     }
 
-    pub(crate) fn kernel_search_visible_key_v4(&self, depth: u32) -> Result<[u8; 32], Error> {
+    pub fn kernel_search_visible_key_v4(&self, depth: u32) -> Result<[u8; 32], Error> {
         if self.flat_action_contract_mode != FlatActionContractModeV1::V3 {
             return Err(Error::UnsupportedActionContract);
         }
@@ -177,7 +177,7 @@ impl FastActorSessionV1 {
         hash_visible(observation, semantics, history, depth)
     }
 
-    pub(crate) fn kernel_search_action_token_v4(
+    pub fn kernel_search_action_token_v4(
         &self,
         expected: FastActorDecisionV1,
     ) -> Result<V4SearchActionTokenV1, Error> {
@@ -208,7 +208,7 @@ impl FastActorSessionV1 {
         Ok(V4SearchActionTokenV1(slice))
     }
 
-    pub(crate) fn kernel_search_consume_v4(
+    pub fn kernel_search_consume_v4(
         &mut self,
         expected: FastActorDecisionV1,
         token: V4SearchActionTokenV1,

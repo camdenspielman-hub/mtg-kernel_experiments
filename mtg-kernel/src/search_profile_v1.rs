@@ -9,7 +9,7 @@
 /// Exclusive cost buckets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[allow(dead_code, reason = "variants are only constructed with the feature")]
-pub(crate) enum Bucket {
+pub enum Bucket {
     /// World sampling, including the root clone it makes.
     Sample = 0,
     /// Policy role reseeding per simulation.
@@ -103,7 +103,7 @@ mod imp {
         static ACC: RefCell<[(u64, u64); BUCKETS]> = const { RefCell::new([(0, 0); BUCKETS]) };
     }
 
-    pub(crate) struct Span {
+    pub struct Span {
         bucket: Bucket,
         start: Instant,
     }
@@ -121,7 +121,7 @@ mod imp {
     }
 
     #[inline]
-    pub(crate) fn span(bucket: Bucket) -> Span {
+    pub fn span(bucket: Bucket) -> Span {
         Span {
             bucket,
             start: Instant::now(),
@@ -129,7 +129,7 @@ mod imp {
     }
 
     /// Takes and clears this thread's accumulators: (nanoseconds, spans).
-    pub(crate) fn take() -> Option<[(u64, u64); BUCKETS]> {
+    pub fn take() -> Option<[(u64, u64); BUCKETS]> {
         Some(ACC.with(|a| std::mem::replace(&mut *a.borrow_mut(), [(0, 0); BUCKETS])))
     }
 }
@@ -138,7 +138,7 @@ mod imp {
 mod imp {
     use super::{Bucket, BUCKETS};
 
-    pub(crate) struct Span;
+    pub struct Span;
 
     // Ends a span explicitly at `drop(span)` call sites in both builds.
     impl Drop for Span {
@@ -147,23 +147,23 @@ mod imp {
     }
 
     #[inline(always)]
-    pub(crate) fn span(_: Bucket) -> Span {
+    pub fn span(_: Bucket) -> Span {
         Span
     }
 
-    pub(crate) fn take() -> Option<[(u64, u64); BUCKETS]> {
+    pub fn take() -> Option<[(u64, u64); BUCKETS]> {
         None
     }
 }
 
-pub(crate) use imp::{span, take};
+pub use imp::{span, take};
 
 /// Digest workload of the tensorizer's SHA-512 step (measurement only):
 /// how many blocks are hashed, how many the prefix cache skips, and how
 /// often a whole message repeats within one search. Feature-gated like the
 /// spans; default builds record nothing.
 #[cfg(feature = "s4a-profile-v1")]
-pub(crate) mod digest {
+pub mod digest {
     use std::cell::RefCell;
     use std::collections::{HashSet, VecDeque};
 
@@ -271,7 +271,7 @@ pub(crate) mod digest {
     }
 
     /// Takes and clears this thread's digest counters.
-    pub(crate) fn take_json() -> serde_json::Value {
+    pub fn take_json() -> serde_json::Value {
         ACC.with(|acc| {
             let a = std::mem::take(&mut *acc.borrow_mut());
             serde_json::json!({
@@ -292,7 +292,7 @@ pub(crate) mod digest {
 }
 
 /// The accumulators as JSON (`null` without the feature).
-pub(crate) fn take_json() -> serde_json::Value {
+pub fn take_json() -> serde_json::Value {
     match take() {
         None => serde_json::Value::Null,
         Some(acc) => {

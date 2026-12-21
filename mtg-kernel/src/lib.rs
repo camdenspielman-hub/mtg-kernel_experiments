@@ -182,7 +182,7 @@ pub mod eaten_public_v46;
 // framing used by src/bin/agent_bridge_v1.rs. Purely additive surface; no
 // kernel_rl_jsonl v5/v6 behavior changes.
 pub(crate) mod agent_bridge_flat_v4;
-pub(crate) mod agent_bridge_infoset_v1;
+pub mod agent_bridge_infoset_v1;
 pub mod agent_bridge_v1;
 pub mod async_flat_scored_rollout_v1;
 pub mod async_flat_scored_rollout_v2;
@@ -600,7 +600,7 @@ pub mod flat_policy_v2;
 pub mod flat_policy_v3;
 pub mod flat_policy_v4;
 pub mod flat_policy_v5;
-pub(crate) mod flat_policy_v6;
+pub mod flat_policy_v6;
 pub mod flat_v9_history_v1;
 pub mod heartfire_history_v1;
 pub mod heartfire_public_v1;
@@ -704,17 +704,17 @@ pub(crate) mod native_flat_cpu_reference_v1;
 // the module doc for the full algorithm and
 // `docs/audits/model_guided_forward_determinism_audit_v1.md` for the
 // determinism hole it closes.
-pub(crate) mod deterministic_math_v1;
+pub mod deterministic_math_v1;
 // The run-wide choice between the platform libm and portable, bit-defined
 // tanh/exp/ln for training (collection forwards, replay checks, learner).
 pub(crate) mod training_math_v1;
-pub(crate) mod vector_tanh_v1;
+pub mod vector_tanh_v1;
 // Auditable CPU inference reference for Python kernel-policy-value-net-8;
 // deliberately not a production or performance backend.
 #[cfg(feature = "gameplay-checkpoint-reconstruction-v1")]
 pub mod gameplay_checkpoint_reconstruction_v1;
 #[allow(dead_code)]
-pub(crate) mod native_policy_value_net_v1;
+pub mod native_policy_value_net_v1;
 // Native S, the W5 XS arm's object transformer (forward, backward, Adam,
 // checkpoint) and its receipt tools. Opt-in: nothing else calls it yet.
 pub mod s_transformer_v1;
@@ -770,14 +770,14 @@ pub mod native_cuda_qualification_metrics_v1;
 #[cfg(feature = "native-flat-tensorizer-diagnostic")]
 pub mod native_flat_tensorizer_diagnostic_v1;
 #[allow(dead_code)]
-pub(crate) mod native_flat_tensorizer_v2;
-pub(crate) mod native_flat_tensorizer_v3;
-pub(crate) mod native_flat_tensorizer_v4;
+pub mod native_flat_tensorizer_v2;
+pub mod native_flat_tensorizer_v3;
+pub mod native_flat_tensorizer_v4;
 pub mod native_flat_tensorizer_v5;
 pub mod native_flat_tensorizer_v6;
-pub(crate) mod native_flat_tensorizer_v7;
-pub(crate) mod native_flat_tensorizer_v8;
-pub(crate) mod native_flat_tensorizer_v9;
+pub mod native_flat_tensorizer_v7;
+pub mod native_flat_tensorizer_v8;
+pub mod native_flat_tensorizer_v9;
 // Multi-buffer SHA-512 for the tensorizer digest tails (byte-identical to sha2).
 pub(crate) mod sha512_multi_v1;
 // Deterministic-CPU-forward audit probe (model-guided-searcher design v1,
@@ -810,7 +810,7 @@ pub(crate) mod native_policy_train_step_v1;
 #[allow(dead_code)]
 pub(crate) mod native_train_state_payload_v1;
 #[allow(dead_code)]
-pub(crate) mod native_trainer_schedule_v1;
+pub mod native_trainer_schedule_v1;
 // Ladder opponent seed schedule additions layered on the V1 schedule above
 // (Self-Play Ladder Design Contract S2, Section 2): two new namespaces only.
 #[allow(dead_code)]
@@ -1004,7 +1004,7 @@ mod native_gate3_terminal_blind_coefficient_screen_v1;
 pub mod native_training_store_v2;
 pub mod paired_bo1_harness_v1;
 pub mod phase1_w8a_live_swap_self_play_v1;
-pub(crate) mod search_profile_v1;
+pub mod search_profile_v1;
 pub mod sideboard_play_policy_v1;
 pub mod sideboard_search_campaign_v1;
 // MEASUREMENT HARNESS ONLY (throughput remeasure task, 2026-08-25): times
@@ -1123,7 +1123,7 @@ pub mod ashroot_dispatch_v2;
 pub mod ashroot_public_v1;
 mod frenzied_goblin_v1;
 pub mod public_cost_features_v1;
-pub(crate) mod public_stack_features_v1;
+pub mod public_stack_features_v1;
 pub mod rules_meaning_ashroot_v1;
 pub mod rules_meaning_crystal_barricade_v1;
 pub mod rules_meaning_frenzied_goblin_v1;
@@ -1398,3 +1398,8 @@ pub mod flat_policy_owned_facade_v1;
 ))]
 #[doc(hidden)]
 pub mod native_store_build_capture_export_v1;
+
+/// Forwarding wrappers for crate-private items of files this split leaves unedited, for
+/// mtg-kernel-train (reached through the facade modules in lib_train.rs).
+#[doc(hidden)]
+pub mod train_access_v1;

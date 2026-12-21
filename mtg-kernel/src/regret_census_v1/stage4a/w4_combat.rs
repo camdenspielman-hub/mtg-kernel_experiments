@@ -858,7 +858,7 @@ fn a2_position(
         let mut worlds = Vec::new();
         if position.worlds {
             for w in world_seeds(&job.id, position.index, WORLDS) {
-                let world = s.census_redeterminized_clone_v1(w)?;
+                let world = s.census_redeterminized_clone_v1_ta1(w)?;
                 let mut rows = Vec::new();
                 for seed in WORLD_PLAYOUT_SEEDS {
                     rows.push(row(continuation(

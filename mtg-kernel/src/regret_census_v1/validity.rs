@@ -333,7 +333,7 @@ fn check_decision(
     let mut hidden_errors: Vec<Value> = Vec::new();
     for r in 0..2u64 {
         let det = mix(game_seed ^ mix(0x4849_4444 ^ (ordinal << 4) ^ r));
-        let clone = session.census_redeterminized_clone_v1(det)?;
+        let clone = session.census_redeterminized_clone_v1_ta1(det)?;
         let tc = match score_tensor(roll, &clone, "redeterminized") {
             Ok((_, tc)) => tc,
             Err(e) => {
@@ -403,7 +403,7 @@ fn check_decision(
             st.objects.get(mine).card_def,
             st.objects.get(theirs).card_def,
         );
-        let edited = session.census_edited_clone_v1(|s| {
+        let edited = session.census_edited_clone_v1_ta1(|s| {
             set_def(s, mine, db);
             set_def(s, theirs, da);
         });
@@ -428,7 +428,7 @@ fn check_decision(
             if st.objects.get(o).card_def == donor_def {
                 continue;
             }
-            let edited = session.census_edited_clone_v1(|s| set_def(s, o, donor_def));
+            let edited = session.census_edited_clone_v1_ta1(|s| set_def(s, o, donor_def));
             let d: Value = match score_tensor(roll, &edited, "graveyard_edit") {
                 Ok((_, te)) => json!(tensor_diff(&t0, &te)),
                 Err(e) => json!(format!("encode_error: {e}")),
@@ -447,7 +447,7 @@ fn check_decision(
         )
     });
     if let Some(i) = shield {
-        let edited = session.census_edited_clone_v1(|s| {
+        let edited = session.census_edited_clone_v1_ta1(|s| {
             if let crate::event::ReplacementEffectKind::PreventDamageFromColorUntilEndOfTurn {
                 color,
                 ..
@@ -465,7 +465,7 @@ fn check_decision(
             Err(e) => json!(format!("encode_error: {e}")),
         };
         edits.insert("strands_shield_colour".into(), json!(d));
-        let removed = session.census_edited_clone_v1(|s| {
+        let removed = session.census_edited_clone_v1_ta1(|s| {
             s.engine.active_replacements.remove(i);
         });
         let d: Value = match score_tensor(roll, &removed, "shield_removed") {

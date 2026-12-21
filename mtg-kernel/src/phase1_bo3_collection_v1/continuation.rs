@@ -173,7 +173,7 @@ pub fn collect_bo3_with_continuation_v1(
     if let Some(capture) = sink.committed {
         root = json!({"record":capture.record,"headroom_before":capture.headroom_before,
             "state_hash_before":capture.state_hash_before,"state_hash_after":capture.session.diagnostic_state_hash(),
-            "headroom_after":capture.session.diagnostic_remaining_headroom_v1()});
+            "headroom_after":capture.session.diagnostic_remaining_headroom_v1_ta1()});
         let hashes = collection
             .packages
             .each_ref()
@@ -263,7 +263,7 @@ fn run_one(
         json!({"policy_seeds":seeds,"natural":natural,"terminal":terminal,"error":error,
         "committed_steps":count,"record_bytes":bytes,"records":records,
         "trajectory_sha256":format!("{:x}",digest.finalize()),
-        "remaining_headroom":session.diagnostic_remaining_headroom_v1()}),
+        "remaining_headroom":session.diagnostic_remaining_headroom_v1_ta1()}),
     )
 }
 

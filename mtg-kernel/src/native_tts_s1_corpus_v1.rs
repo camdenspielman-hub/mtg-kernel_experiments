@@ -780,7 +780,7 @@ pub(crate) fn decision_labels_v1(
     decision: FastActorDecisionV1,
 ) -> TtsS1DecisionLabelsV1 {
     use crate::state::Step;
-    let state = session.kernel_search_state_v1();
+    let state = session.kernel_search_state_v1_ta1();
     let life_p0 = state.players[0].life;
     let life_p1 = state.players[1].life;
     let kernel_turn = state.turn;

@@ -172,14 +172,14 @@ pub struct LineBDivergenceValueV1 {
 /// Libm-free natural logarithm for finite `x >= 1` (sums of softmax weights):
 /// `x = m * 2^e` with `m` in `[sqrt(1/2), sqrt 2]` and `ln m = 2 atanh((m -
 /// 1) / (m + 1))`. `m - 1` is exact; the series is truncated after `t^23/23`.
-pub(crate) fn ln_v1(x: f64) -> f64 {
+pub fn ln_v1(x: f64) -> f64 {
     debug_assert!(x.is_finite() && x >= 1.0);
     ln_normal_v1(x)
 }
 
 /// `ln_v1`'s arithmetic for any positive normal `x` (EX1's student mass on
 /// its supported set, which is at most 1).
-pub(crate) fn ln_normal_v1(x: f64) -> f64 {
+pub fn ln_normal_v1(x: f64) -> f64 {
     debug_assert!(x.is_normal() && x > 0.0);
     let bits = x.to_bits();
     let mut exponent = ((bits >> 52) & 0x7ff) as i64 - 1023;

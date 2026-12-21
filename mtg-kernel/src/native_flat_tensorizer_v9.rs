@@ -44,7 +44,7 @@ pub(crate) const V9_STATE_FEATURE_DIM_V1: usize =
 /// The V9 tensorizer: the V8 fill, then the FlatV9 object and state
 /// columns. Poisoned by its first failure, as V8 is.
 #[derive(Default)]
-pub(crate) struct NativeFlatTensorizerV9 {
+pub struct NativeFlatTensorizerV9 {
     poisoned: bool,
     v8: NativeFlatTensorizerV8,
     v8_tensor: NativeFlatDecisionTensorV2,
@@ -53,19 +53,19 @@ pub(crate) struct NativeFlatTensorizerV9 {
 
 impl NativeFlatTensorizerV9 {
     /// See `NativeFlatTensorizerV2::set_state_digest_v1`.
-    pub(crate) fn set_state_digest_v1(&mut self, on: bool) {
+    pub fn set_state_digest_v1(&mut self, on: bool) {
         self.v8.set_state_digest_v1(on);
     }
 
     /// See `NativeFlatTensorizerV2::set_action_digest_v1`.
-    pub(crate) fn set_action_digest_v1(&mut self, on: bool) {
+    pub fn set_action_digest_v1(&mut self, on: bool) {
         self.v8.set_action_digest_v1(on);
     }
 
     /// Fills `common` (131-wide object rows, 290-wide state, 196-wide action
     /// rows) and `pairing` transactionally: on an error both keep their
     /// previous decision.
-    pub(crate) fn fill(
+    pub fn fill(
         &mut self,
         decision: FlatScoringDecisionViewV9<'_>,
         common: &mut NativeFlatDecisionTensorV2,
@@ -188,7 +188,7 @@ pub(crate) fn schema_v9() -> NativeEncodedDecisionSchemaV1 {
 }
 
 /// A V9-labeled view of FlatV9 tensors and their pairing relation.
-pub(crate) fn encoded_decision_view_v9<'a>(
+pub fn encoded_decision_view_v9<'a>(
     t: &'a NativeFlatDecisionTensorV2,
     pairing_node_indices: &'a [i64],
 ) -> NativeEncodedDecisionViewV1<'a> {

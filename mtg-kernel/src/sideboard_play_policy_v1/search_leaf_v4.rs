@@ -189,7 +189,7 @@ pub(crate) fn diagnostic_report(
         ),
         ("randomness", None, true),
     ] {
-        let changed = session.diagnostic_certificate_perturbed_clone_v1(library, rng_change)?;
+        let changed = session.diagnostic_certificate_perturbed_clone_v1_ta1(library, rng_change)?;
         let t = e.tensor(&changed, d.legal_action_count)?;
         require(
             capture(&t) == capture(&tensor),

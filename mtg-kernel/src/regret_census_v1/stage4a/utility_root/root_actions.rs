@@ -381,7 +381,7 @@ fn diagnose(
         }
         let (observation, menu) = root
             .session
-            .actor_visible_decision_v4(d)
+            .actor_visible_decision_v4_ta1(d)
             .map_err(|_| "root actor-visible V4 projection unavailable")?;
         if menu.len() != d.legal_action_count as usize {
             return Err("root executable menu width differs".into());

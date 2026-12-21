@@ -7,10 +7,9 @@
 use crate::rl::PlayerSeatV1;
 use sha2::{Digest, Sha256};
 
-pub(crate) const NATIVE_TRAINER_SCHEDULE_VERSION_V1: &str =
-    "mtg-kernel-native-trainer-schedule-sha256-v1";
-pub(crate) const PYTHON_REFERENCE_SEED_VERSION_V1: &str = "kernel-python-rl-trainer-sha256-v2";
-pub(crate) const NATIVE_TRAINER_SCHEDULE_GOLDENS_SHA256_V1: &str =
+pub const NATIVE_TRAINER_SCHEDULE_VERSION_V1: &str = "mtg-kernel-native-trainer-schedule-sha256-v1";
+pub const PYTHON_REFERENCE_SEED_VERSION_V1: &str = "kernel-python-rl-trainer-sha256-v2";
+pub const NATIVE_TRAINER_SCHEDULE_GOLDENS_SHA256_V1: &str =
     "6b2e1edbbe49b4e02f98794f9057f5c2bb8e3079d2ba8cb3e2a4b9ea6c34867c";
 pub(crate) const NATIVE_TRAINER_PYTHON_PARITY_CLAIM_V1: &str =
     "bit-exact Python terminal_reinforce_value/v3 seed and seat reproduction";
@@ -56,22 +55,22 @@ const OPPONENT_GROUP_FIELDS: &str = "base_seed,episode_index,opponent_physical_d
 const OPPONENT_SUBSTEP_FIELDS: &str = "group_seed,substep_index";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum NativeTrainerScheduleErrorV1 {
+pub enum NativeTrainerScheduleErrorV1 {
     IntegerOutsideU63 { field: &'static str, value: u64 },
     IntegerOutsideU32 { field: &'static str, value: u64 },
     AtomLengthOverflow,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct NativeTrainerEpisodeScheduleV1 {
-    pub(crate) episode_index: u64,
-    pub(crate) pair_index: u64,
-    pub(crate) learner_seat: PlayerSeatV1,
-    pub(crate) environment_seed: u64,
+pub struct NativeTrainerEpisodeScheduleV1 {
+    pub episode_index: u64,
+    pub pair_index: u64,
+    pub learner_seat: PlayerSeatV1,
+    pub environment_seed: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct NativeTrainerScheduleContractV1 {
+pub struct NativeTrainerScheduleContractV1 {
     pub(crate) trainer_schedule_version: &'static str,
     pub(crate) python_reference_seed_version: &'static str,
     pub(crate) python_parity_claim: &'static str,
@@ -102,7 +101,7 @@ pub(crate) struct NativeTrainerScheduleContractV1 {
     pub(crate) goldens_sha256: &'static str,
 }
 
-pub(crate) const NATIVE_TRAINER_SCHEDULE_CONTRACT_V1: NativeTrainerScheduleContractV1 =
+pub const NATIVE_TRAINER_SCHEDULE_CONTRACT_V1: NativeTrainerScheduleContractV1 =
     NativeTrainerScheduleContractV1 {
         trainer_schedule_version: NATIVE_TRAINER_SCHEDULE_VERSION_V1,
         python_reference_seed_version: PYTHON_REFERENCE_SEED_VERSION_V1,
@@ -221,7 +220,7 @@ fn derive_seed(
     Ok(u64::from_be_bytes(prefix) & SEED_MASK)
 }
 
-pub(crate) fn native_trainer_episode_schedule_v1(
+pub fn native_trainer_episode_schedule_v1(
     base_seed: u64,
     episode_index: u64,
 ) -> Result<NativeTrainerEpisodeScheduleV1, NativeTrainerScheduleErrorV1> {
@@ -248,7 +247,7 @@ pub(crate) fn native_trainer_episode_schedule_v1(
     })
 }
 
-pub(crate) fn derive_native_trainer_model_init_seed_v1(
+pub fn derive_native_trainer_model_init_seed_v1(
     base_seed: u64,
 ) -> Result<u64, NativeTrainerScheduleErrorV1> {
     derive_seed(MODEL_INIT_NAMESPACE, &[u63_field("base_seed", base_seed)])
@@ -272,7 +271,7 @@ pub(crate) fn derive_native_trainer_learner_group_seed_v1(
     )
 }
 
-pub(crate) fn derive_native_trainer_learner_action_seed_v1(
+pub fn derive_native_trainer_learner_action_seed_v1(
     base_seed: u64,
     episode_index: u64,
     learner_physical_decision_index: u64,
@@ -292,7 +291,7 @@ pub(crate) fn derive_native_trainer_learner_action_seed_v1(
     )
 }
 
-pub(crate) fn derive_native_trainer_opponent_group_seed_v1(
+pub fn derive_native_trainer_opponent_group_seed_v1(
     base_seed: u64,
     episode_index: u64,
     opponent_physical_decision_index: u64,
@@ -310,7 +309,7 @@ pub(crate) fn derive_native_trainer_opponent_group_seed_v1(
     )
 }
 
-pub(crate) fn derive_native_trainer_opponent_action_seed_v1(
+pub fn derive_native_trainer_opponent_action_seed_v1(
     base_seed: u64,
     episode_index: u64,
     opponent_physical_decision_index: u64,

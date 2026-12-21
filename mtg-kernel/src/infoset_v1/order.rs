@@ -77,7 +77,7 @@ pub(crate) fn canonical_ids_v1(export: &super::InfosetV1) -> BTreeMap<u64, u64> 
 }
 
 /// The imported side's map: identity on the arena indices of `C:` handles.
-pub(crate) fn imported_ids_v1(handles: &[String]) -> BTreeMap<u64, u64> {
+pub fn imported_ids_v1(handles: &[String]) -> BTreeMap<u64, u64> {
     handles
         .iter()
         .enumerate()
@@ -89,7 +89,7 @@ pub(crate) fn imported_ids_v1(handles: &[String]) -> BTreeMap<u64, u64> {
 /// The canonical key of every row of the current decision, in the
 /// session's own row order. None at a terminal or when the V4 menu cannot
 /// be read.
-pub(crate) fn row_keys_v1(
+pub fn row_keys_v1(
     s: &FastActorSessionV1,
     ids: Option<&BTreeMap<u64, u64>>,
 ) -> Option<Vec<String>> {

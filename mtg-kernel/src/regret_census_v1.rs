@@ -262,7 +262,7 @@ fn evaluate_root(
         let det = mix(root_seed ^ (r as u64 + 1));
         let pol = [mix(det ^ 0xA1), mix(det ^ 0xB2)];
         for (i, &a) in evaluated.iter().enumerate() {
-            let mut s = session.census_redeterminized_clone_v1(det)?;
+            let mut s = session.census_redeterminized_clone_v1_ta1(det)?;
             s.step(d.episode_id, d.step, a as u32)
                 .map_err(|e| format!("root step {a}: {e:?}"))?;
             roll.reset_sampling_v1(pol);
@@ -334,7 +334,7 @@ fn opening_rollouts(
             }
         }
         if matches!(s.current_response(), FastActorResponseV1::Decision(_)) {
-            s = s.census_redeterminized_clone_v1(det)?;
+            s = s.census_redeterminized_clone_v1_ta1(det)?;
         }
         let (score, _, _) = play_out(&mut s, roll, observer)?;
         scores.push(score);
@@ -481,7 +481,7 @@ fn run_pilot_game(
                             let det = mix(root_seed ^ (r + 1));
                             let pol = [mix(det ^ 0xA1), mix(det ^ 0xB2)];
                             for (i, &c) in cand.iter().enumerate() {
-                                let mut s = match session.census_redeterminized_clone_v1(det) {
+                                let mut s = match session.census_redeterminized_clone_v1_ta1(det) {
                                     Ok(s) => s,
                                     Err(_) => continue,
                                 };
@@ -907,7 +907,7 @@ fn run_spyprobe_game(
                 for r in 0..m {
                     let det = mix(seed ^ mix(0x5059 ^ r as u64));
                     // Dread Return target after a forced self-mill.
-                    let mut s = session.census_redeterminized_clone_v1(det)?;
+                    let mut s = session.census_redeterminized_clone_v1_ta1(det)?;
                     s.step(d.episode_id, d.step, target_ix as u32)
                         .map_err(|e| format!("{e:?}"))?;
                     cand.reset_sampling_v1([mix(det ^ 0xA1), mix(det ^ 0xB2)]);
@@ -935,7 +935,7 @@ fn run_spyprobe_game(
                             .map_err(|e| format!("{e:?}"))?;
                     }
                     // Win rate from the live position under the candidate's own play.
-                    let mut s = session.census_redeterminized_clone_v1(det)?;
+                    let mut s = session.census_redeterminized_clone_v1_ta1(det)?;
                     cand.reset_sampling_v1([mix(det ^ 0xA1), mix(det ^ 0xB2)]);
                     refp.reset_sampling_v1([mix(det ^ 0xC3), mix(det ^ 0xD4)]);
                     let score = loop {

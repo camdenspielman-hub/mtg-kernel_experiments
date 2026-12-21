@@ -17,19 +17,18 @@ use super::*;
 use crate::flat_policy_v6::{FLAT_V9_OBJECT_EXTRA_DIM_V1, FLAT_V9_STATE_EXTRA_DIM_V1};
 
 /// Architecture identity of the FlatV9 net.
-pub(crate) const V9_MODEL_ARCHITECTURE_VERSION_V1: &str = "kernel-policy-value-net-8-v9-cube";
+pub const V9_MODEL_ARCHITECTURE_VERSION_V1: &str = "kernel-policy-value-net-8-v9-cube";
 /// FlatV9 object width.
 pub(crate) const V9_OBJECT_FEATURE_DIM_V1: usize =
     OBJECT_FEATURE_DIM_V1 + FLAT_V9_OBJECT_EXTRA_DIM_V1;
 /// FlatV9 state width.
 pub(crate) const V9_STATE_DIM_V1: usize = STATE_DIM_V1 + FLAT_V9_STATE_EXTRA_DIM_V1;
 /// `object_encoder.0`'s input width in the FlatV9 net.
-pub(crate) const V9_OBJECT_ENCODER_INPUT_V1: usize =
-    V9_OBJECT_FEATURE_DIM_V1 + CARD_EMBEDDING_DIM_V1;
+pub const V9_OBJECT_ENCODER_INPUT_V1: usize = V9_OBJECT_FEATURE_DIM_V1 + CARD_EMBEDDING_DIM_V1;
 /// `state_encoder.0`'s input width in the FlatV9 net.
-pub(crate) const V9_STATE_ENCODER_INPUT_V1: usize = V9_STATE_DIM_V1 + POOLED_OBJECT_DIM_V1;
+pub const V9_STATE_ENCODER_INPUT_V1: usize = V9_STATE_DIM_V1 + POOLED_OBJECT_DIM_V1;
 /// The V8 net's count plus the new first-layer columns.
-pub(crate) const V9_PARAMETER_COUNT_V1: usize = V8_PARAMETER_COUNT_V1
+pub const V9_PARAMETER_COUNT_V1: usize = V8_PARAMETER_COUNT_V1
     + HIDDEN_DIM_V1 * (FLAT_V9_OBJECT_EXTRA_DIM_V1 + FLAT_V9_STATE_EXTRA_DIM_V1);
 
 impl NativePolicyValueModelConfigV1 {
@@ -77,14 +76,14 @@ fn widened_v1(first: &LinearV1, at: usize, extra: usize, new: &[f32]) -> LinearV
 
 impl NativePolicyValueNetV1 {
     /// Whether this is the FlatV9 net.
-    pub(crate) fn is_v9_cube_v1(&self) -> bool {
+    pub fn is_v9_cube_v1(&self) -> bool {
         self.config.model_architecture_version == V9_MODEL_ARCHITECTURE_VERSION_V1
     }
 
     /// The FlatV9 net of `self` (a V8 inclusion net) with `object_columns`
     /// (row-major `[64, 33]`) and `state_columns` (row-major `[64, 71]`) as
     /// the new first-layer columns. Every V8 parameter keeps its bits.
-    pub(crate) fn into_v9_cube_v1(
+    pub fn into_v9_cube_v1(
         self,
         object_columns: &[f32],
         state_columns: &[f32],
@@ -129,7 +128,7 @@ impl NativePolicyValueNetV1 {
 
     /// A FlatV9 net to load a FlatV9 snapshot into
     /// (`replace_parameter_snapshot_v1`).
-    pub(crate) fn v9_cube_template_v1() -> Result<Self, NativePolicyValueErrorV1> {
+    pub fn v9_cube_template_v1() -> Result<Self, NativePolicyValueErrorV1> {
         Self::v8_inclusion_template_v1()?.into_v9_cube_v1(
             &[0.0; HIDDEN_DIM_V1 * FLAT_V9_OBJECT_EXTRA_DIM_V1],
             &[0.0; HIDDEN_DIM_V1 * FLAT_V9_STATE_EXTRA_DIM_V1],
@@ -138,7 +137,7 @@ impl NativePolicyValueNetV1 {
 
     /// The FlatV9 input config: the FlatV9 net's own; any other net's
     /// carries widths no FlatV9 view has, so its views are refused.
-    pub(crate) fn feature_transfer_config_v9(&self) -> NativePolicyValueModelConfigV1 {
+    pub fn feature_transfer_config_v9(&self) -> NativePolicyValueModelConfigV1 {
         if self.is_v9_cube_v1() {
             return self.config;
         }
@@ -153,7 +152,7 @@ impl NativePolicyValueNetV1 {
     }
 
     /// The reference forward over FlatV9 inputs (pairing relation included).
-    pub(crate) fn forward_feature_transfer_v9_mode(
+    pub fn forward_feature_transfer_v9_mode(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
         activation_mode: ForwardActivationModeV1,

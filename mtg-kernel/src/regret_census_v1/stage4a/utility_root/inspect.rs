@@ -91,7 +91,7 @@ fn inspect_root(root: &AuthenticatedRoot) -> Result<Value, String> {
     let d = decision(session).ok_or("utility inspection root is terminal")?;
     // This is the same frozen pending-trigger source projection as tree::raw_decision.
     let (observation, actions) = session
-        .actor_visible_decision_v4(d)
+        .actor_visible_decision_v4_ta1(d)
         .map_err(|_| "utility inspection actor-visible V4 projection unavailable")?;
     if actions.len() != d.legal_action_count as usize {
         return Err("utility inspection executable menu width differs".into());

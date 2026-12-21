@@ -1379,7 +1379,7 @@ fn add_count_v1(counts: &mut BTreeMap<u16, u32>, row: CardCountV1) {
 /// `AppliedSideboardReceiptV1.after_mainboard_sha256`, not an ad hoc third
 /// hash). Byte-identical to `DeckConfigurationV1::mainboard_sha256_v1()`
 /// for the same card sequence, since both call the same private helper.
-pub(crate) fn mainboard_slice_sha256_v1(mainboard: &[u16]) -> [u8; 32] {
+pub fn mainboard_slice_sha256_v1(mainboard: &[u16]) -> [u8; 32] {
     configuration_zone_sha256_v1(b"mainboard", mainboard)
 }
 

@@ -1129,7 +1129,7 @@ fn inner_playout(
     let FastActorResponseV1::Decision(d) = s.current_response() else {
         return Err("inner root is terminal".into());
     };
-    let mut c = s.census_redeterminized_clone_v1(det)?;
+    let mut c = s.census_redeterminized_clone_v1_ta1(det)?;
     c.step(d.episode_id, d.step, action)
         .map_err(|e| format!("inner root step {action}: {e:?}"))?;
     *transitions += 1;
@@ -1390,7 +1390,7 @@ impl SearchWorkerV1 {
             return Err("root is terminal".into());
         };
         let root_turn = root.game_state().turn;
-        let mut s = root.census_redeterminized_clone_v1(det)?;
+        let mut s = root.census_redeterminized_clone_v1_ta1(det)?;
         if opts.spy {
             out.spy.observe(&s, seat, action);
         }

@@ -370,7 +370,7 @@ fn price_case(
     let mut world_errors = 0u64;
     for k in 0..n {
         let world =
-            match s.census_redeterminized_clone_v1(mix(&case.id, case.index, k, 0x5752_4c44)) {
+            match s.census_redeterminized_clone_v1_ta1(mix(&case.id, case.index, k, 0x5752_4c44)) {
                 Ok(w) => w,
                 Err(_) => {
                     world_errors += 1;

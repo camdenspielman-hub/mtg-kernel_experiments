@@ -33,11 +33,11 @@ pub const SPELLBENCH_FLAG_X_KERNEL_INFOSET_REVEAL_V4: &str = "--x-kernel-infoset
 
 /// Per-game producer state of one bridge game.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct InfosetBridgeV1 {
+pub struct InfosetBridgeV1 {
     reveal_v4: bool,
     reveal_group_v4: Option<RevealGroupRootV4>,
     /// The extension of the decision being sent, if it is eligible.
-    pub(crate) pending: Option<Value>,
+    pub pending: Option<Value>,
     /// Eligible decisions so far, per seat (the payload's viewer-local
     /// decision index).
     pub(crate) eligible: [u64; 2],
@@ -62,14 +62,14 @@ struct RevealGroupRootV4 {
 }
 
 impl InfosetBridgeV1 {
-    pub(crate) fn reveal_v4() -> Self {
+    pub fn reveal_v4() -> Self {
         Self {
             reveal_v4: true,
             ..Self::default()
         }
     }
 
-    pub(crate) fn extension(&self) -> &'static str {
+    pub fn extension(&self) -> &'static str {
         if self.reveal_v4 {
             INFOSET_SCHEMA_REVEAL_V4
         } else {
@@ -77,7 +77,7 @@ impl InfosetBridgeV1 {
         }
     }
 
-    pub(crate) fn live_group_rows_v4(
+    pub fn live_group_rows_v4(
         &mut self,
         actor: PlayerSeatV1,
         support: &Value,
@@ -278,7 +278,7 @@ fn delivered(
     })
 }
 
-pub(crate) fn infoset_extension_v1(
+pub fn infoset_extension_v1(
     fast: &FastActorSessionV1,
     decision: &RlSessionDecisionV1,
     state: &mut InfosetBridgeV1,
@@ -433,7 +433,7 @@ pub(crate) const RECEIPT_DIR_ENV_V1: &str = "W1_INFOSET_RECEIPT_DIR";
 
 /// Writes the engine-side receipt line to stderr once, when a game ends, and
 /// to `$W1_INFOSET_RECEIPT_DIR/<game_id>.bridge.json` when that is set.
-pub(crate) fn write_receipt_v1(game_id: &str, state: &mut InfosetBridgeV1) {
+pub fn write_receipt_v1(game_id: &str, state: &mut InfosetBridgeV1) {
     state.pending = None;
     if !state.receipt_written {
         state.receipt_written = true;
@@ -478,7 +478,7 @@ pub(crate) fn receipt_v1(game_id: &str, state: &InfosetBridgeV1) -> String {
 /// The canonical keys of a private preview's rows, when the group's root
 /// decision (at `root_step`) carried a payload: the rows of a buffered
 /// group's later native points, keyed with the root export's id map.
-pub(crate) fn preview_row_keys_v1(
+pub fn preview_row_keys_v1(
     state: &InfosetBridgeV1,
     root_step: u64,
     fast: &FastActorSessionV1,

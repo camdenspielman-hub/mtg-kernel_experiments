@@ -407,7 +407,7 @@ pub(crate) fn granted_land(state: &GameState, player: PlayerId, id: ObjectId) ->
         ))
 }
 
-pub(crate) fn tablet(state: &GameState, source: ObjectId) -> bool {
+pub fn tablet(state: &GameState, source: ObjectId) -> bool {
     crate::full_text_v1::mana_definition(state, source).is_some_and(|def| def.name == TABLET)
         && crate::continuous_characteristics_v1::printed_abilities_active(state, source)
 }

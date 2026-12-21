@@ -1983,7 +1983,7 @@ impl<F: FlatScoredFamilyCore> LocalLaneCore<F> {
                         episode_id,
                         environment_seed,
                         &config.deck_ids,
-                        session.native_full_trajectory_deck_hashes_v1(),
+                        session.native_full_trajectory_deck_hashes_v1_ta1(),
                         learner_seat,
                     )
                 }
@@ -1993,7 +1993,7 @@ impl<F: FlatScoredFamilyCore> LocalLaneCore<F> {
                             episode_index: episode_id,
                             pair_environment_seed: environment_seed,
                             deck_ids: config.deck_ids.clone(),
-                            deck_hashes: session.native_full_trajectory_deck_hashes_v1(),
+                            deck_hashes: session.native_full_trajectory_deck_hashes_v1_ta1(),
                             learner_seat,
                         },
                     )
@@ -2030,7 +2030,7 @@ impl<F: FlatScoredFamilyCore> LocalLaneCore<F> {
                     episode_id,
                     environment_seed,
                     &config.deck_ids,
-                    session.native_full_trajectory_deck_hashes_v1(),
+                    session.native_full_trajectory_deck_hashes_v1_ta1(),
                     learner_seat,
                     digest,
                 )
@@ -3423,7 +3423,7 @@ pub(crate) fn select_search_root_for_collection_v3(
     match searcher.select_action(session, decision) {
         Ok(result) => Ok((result.selected_index, false)),
         Err(KernelNativeSearchErrorV1::DeterminizationReferenceConflict) if fresh => {
-            let (adapted, mapping) = session.kernel_search_v4_root_clone_v3(decision)?;
+            let (adapted, mapping) = session.kernel_search_v4_root_clone_v3_ta1(decision)?;
             let index = adapted.kernel_search_canonical_visible_first_v4(decision)?;
             Ok((mapping[index as usize], true))
         }

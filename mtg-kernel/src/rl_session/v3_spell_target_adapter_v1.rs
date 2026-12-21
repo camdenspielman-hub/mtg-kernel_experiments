@@ -82,7 +82,7 @@ impl FastActorSessionV1 {
 
     /// Diagnostic recording must validate the same public references as the
     /// explicitly adapted scorer. The original human transport stays unchanged.
-    pub(crate) fn diagnostic_visible_spell_adapter_v1(
+    pub fn diagnostic_visible_spell_adapter_v1(
         &self,
         expected: FastActorDecisionV1,
     ) -> Result<(ObservationV6, Vec<ActionSemanticV1>, bool), FlatActionDecisionSliceErrorV1> {

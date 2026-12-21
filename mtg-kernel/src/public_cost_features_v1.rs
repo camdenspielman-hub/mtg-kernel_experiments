@@ -36,7 +36,7 @@ pub struct PublicFeatureRowsV1 {
 
 impl PublicFeatureRowsV1 {
     /// Validate alignment of stored public rows with their actor tensor tokens.
-    pub(crate) fn validate_tokens(&self, tokens: &[i64]) -> Result<(), String> {
+    pub fn validate_tokens(&self, tokens: &[i64]) -> Result<(), String> {
         let catalog = catalog_v1()?;
         if self.schema != SCHEMA
             || self.registry_sha256 != catalog.registry_sha256
@@ -148,7 +148,7 @@ pub fn catalog_v1() -> Result<&'static PublicFeatureCatalogV1, String> {
 
 /// Caller supplies only the object tokens from the same validated actor V4
 /// decision. This pure auxiliary transform cannot access a live game state.
-pub(crate) fn from_actor_v4_v1(
+pub fn from_actor_v4_v1(
     observation: &ObservationV6,
     tokens: &[i64],
 ) -> Result<PublicFeatureRowsV1, String> {

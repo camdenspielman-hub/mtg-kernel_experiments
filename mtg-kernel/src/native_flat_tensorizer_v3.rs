@@ -14,28 +14,28 @@ use crate::native_policy_value_net_v1::{
 include!("../../data/flat_policy_v3/feature_identity.rs");
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct NativeFlatDecisionTensorV3 {
-    pub(crate) common: NativeFlatDecisionTensorV2,
+pub struct NativeFlatDecisionTensorV3 {
+    pub common: NativeFlatDecisionTensorV2,
 }
 
 #[derive(Default)]
-pub(crate) struct NativeFlatTensorizerV3 {
+pub struct NativeFlatTensorizerV3 {
     poisoned: bool,
     scratch: NativeFlatTensorScratchV3,
 }
 
 impl NativeFlatTensorizerV3 {
     /// See `NativeFlatTensorizerV2::set_state_digest_v1`.
-    pub(crate) fn set_state_digest_v1(&mut self, on: bool) {
+    pub fn set_state_digest_v1(&mut self, on: bool) {
         self.scratch.set_state_digest_v1(on);
     }
 
     /// See `NativeFlatTensorizerV2::set_action_digest_v1`.
-    pub(crate) fn set_action_digest_v1(&mut self, on: bool) {
+    pub fn set_action_digest_v1(&mut self, on: bool) {
         self.scratch.set_action_digest_v1(on);
     }
 
-    pub(crate) fn fill(
+    pub fn fill(
         &mut self,
         decision: FlatScoringDecisionViewV3<'_>,
         output: &mut NativeFlatDecisionTensorV3,
@@ -57,7 +57,7 @@ impl NativeFlatTensorizerV3 {
     }
 }
 
-pub(crate) fn schema_v3() -> NativeEncodedDecisionSchemaV1 {
+pub fn schema_v3() -> NativeEncodedDecisionSchemaV1 {
     NativeEncodedDecisionSchemaV1 {
         version: FEATURE_SCHEMA_VERSION_V3,
         registry_version: FEATURE_REGISTRY_VERSION_V3,
@@ -67,7 +67,7 @@ pub(crate) fn schema_v3() -> NativeEncodedDecisionSchemaV1 {
     }
 }
 
-pub(crate) fn encoded_decision_view_v3(
+pub fn encoded_decision_view_v3(
     tensor: &NativeFlatDecisionTensorV3,
 ) -> NativeEncodedDecisionViewV1<'_> {
     let t = &tensor.common;

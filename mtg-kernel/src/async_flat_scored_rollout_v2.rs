@@ -948,7 +948,7 @@ impl FlatScoredFamilyCore for FlatScoredFamilyV2 {
         expected: FastActorDecisionV1,
     ) -> Result<[u8; 16], ()> {
         session
-            .native_full_trajectory_current_binding_v2(expected)
+            .native_full_trajectory_current_binding_v2_ta1(expected)
             .map(|binding| binding.candidate_order_commitment)
             .map_err(|_| ())
     }

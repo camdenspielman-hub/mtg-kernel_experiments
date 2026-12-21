@@ -41,7 +41,7 @@ mod inherited_target_v1;
 mod interposed_v1;
 mod legend_v1;
 #[cfg(feature = "eternal-fixtures")]
-pub(crate) mod recorder_v1;
+pub mod recorder_v1;
 pub(crate) mod rule_h_v1;
 pub(crate) mod stack_targets_v1;
 
@@ -56,9 +56,9 @@ pub(crate) use legend_v1::{
 };
 
 /// Width of the FlatV9 columns appended to each object row.
-pub(crate) const FLAT_V9_OBJECT_EXTRA_DIM_V1: usize = 33;
+pub const FLAT_V9_OBJECT_EXTRA_DIM_V1: usize = 33;
 /// Width of the FlatV9 columns appended to the state row.
-pub(crate) const FLAT_V9_STATE_EXTRA_DIM_V1: usize = 53 + granted_abilities_v1::COLUMNS;
+pub const FLAT_V9_STATE_EXTRA_DIM_V1: usize = 53 + granted_abilities_v1::COLUMNS;
 
 /// The seven engine keyword bits FlatV8's fourteen keyword columns lack, in
 /// mask order (`FlatV9CardFactsV1::keywords`).
@@ -544,7 +544,7 @@ fn seat_index_v1(seat: PlayerSeatV1) -> usize {
 /// The FlatV9 columns of one decision: one row per public card, by its
 /// actor-relative group and position, and the state row.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub(crate) struct FlatV9ColumnsV1 {
+pub struct FlatV9ColumnsV1 {
     /// Self battlefield, opponent battlefield, self graveyard, opponent
     /// graveyard, exile, each in observation order.
     pub(crate) public_rows: [Vec<[f32; FLAT_V9_OBJECT_EXTRA_DIM_V1]>; 5],
@@ -785,17 +785,17 @@ pub(crate) fn columns_v1(
 /// A FlatV9 decision: the FlatV8 (V4-generation) decision of the relaxed
 /// observation and the FlatV9 columns.
 #[derive(Debug, Clone)]
-pub(crate) struct FlatDecisionV9 {
-    pub(crate) v4: crate::flat_policy_v4::FlatDecisionV4,
-    pub(crate) columns: FlatV9ColumnsV1,
+pub struct FlatDecisionV9 {
+    pub v4: crate::flat_policy_v4::FlatDecisionV4,
+    pub columns: FlatV9ColumnsV1,
 }
 
 /// Borrowed FlatV9 scorer view: the FlatV4-generation view and the FlatV9
 /// columns of the same decision.
 #[derive(Clone, Copy)]
-pub(crate) struct FlatScoringDecisionViewV9<'a> {
-    pub(crate) v4: crate::flat_policy_v4::FlatScoringDecisionViewV4<'a>,
-    pub(crate) columns: &'a FlatV9ColumnsV1,
+pub struct FlatScoringDecisionViewV9<'a> {
+    pub v4: crate::flat_policy_v4::FlatScoringDecisionViewV4<'a>,
+    pub columns: &'a FlatV9ColumnsV1,
 }
 
 impl crate::rl_session::FastActorSessionV1 {

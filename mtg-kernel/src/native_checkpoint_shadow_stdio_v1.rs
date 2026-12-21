@@ -2345,7 +2345,7 @@ struct KernelClockV2 {
 
 impl KernelClockV2 {
     fn from_session_v2(session: &FastActorSessionV1) -> Self {
-        let state = session.kernel_search_state_v1();
+        let state = session.kernel_search_state_v1_ta1();
         Self {
             turn: state.turn,
             phase_step: kernel_phase_step_name_v2(state.step),
@@ -2995,7 +2995,7 @@ impl ModelGuidedSearchRuntimeV1 {
         candidate_seat: PlayerSeatV1,
     ) -> Result<(), &'static str> {
         let live_identity = session
-            .kernel_search_private_diagnostic_identity_v1()
+            .kernel_search_private_diagnostic_identity_v1_ta1()
             .to_owned();
         if self.bound.is_none() {
             self.bound = Some(BoundModelGuidedSearchV1::bind_v1(

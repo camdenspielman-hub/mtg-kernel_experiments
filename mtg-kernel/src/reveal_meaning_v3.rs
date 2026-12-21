@@ -32,7 +32,7 @@ impl RevealV3 {
 }
 
 #[derive(Clone, Debug, Default)]
-pub(crate) struct RevealJournalV3 {
+pub struct RevealJournalV3 {
     viewers: Option<[Vec<Value>; 2]>,
     // Foretell commits an ordinary exile move before marking it face down.
     // Scope the override to that exact move and never export the native ID.

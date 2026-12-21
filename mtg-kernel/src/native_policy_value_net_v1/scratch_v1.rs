@@ -8,7 +8,7 @@ use super::*;
 use std::collections::HashMap;
 
 #[derive(Clone, Debug, Default)]
-pub(crate) struct NativePolicyValueForwardScratchV1 {
+pub struct NativePolicyValueForwardScratchV1 {
     input: Vec<f32>,
     hidden: Vec<f32>,
     object_base_hidden: Vec<f32>,
@@ -49,13 +49,13 @@ impl NativePolicyValueForwardScratchV1 {
 /// Available only after all input and output validation has succeeded. The
 /// borrow prevents reuse of the scratch storage while its output is in use.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct NativePolicyValueOutputViewV1<'a> {
-    pub(crate) logits: &'a [f32],
-    pub(crate) value: f32,
+pub struct NativePolicyValueOutputViewV1<'a> {
+    pub logits: &'a [f32],
+    pub value: f32,
 }
 
 impl NativePolicyValueNetV1 {
-    pub(crate) fn forward_with_scratch_v1<'a>(
+    pub fn forward_with_scratch_v1<'a>(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
         scratch: &'a mut NativePolicyValueForwardScratchV1,
@@ -65,7 +65,7 @@ impl NativePolicyValueNetV1 {
         self.forward_validated_with_scratch_v1(encoded, counts, scratch, activation_mode, None)
     }
 
-    pub(crate) fn forward_feature_transfer_v3_with_scratch_v1<'a>(
+    pub fn forward_feature_transfer_v3_with_scratch_v1<'a>(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
         scratch: &'a mut NativePolicyValueForwardScratchV1,
@@ -75,7 +75,7 @@ impl NativePolicyValueNetV1 {
         self.forward_validated_with_scratch_v1(encoded, counts, scratch, activation_mode, None)
     }
 
-    pub(crate) fn forward_feature_transfer_v4_with_scratch_v1<'a>(
+    pub fn forward_feature_transfer_v4_with_scratch_v1<'a>(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
         scratch: &'a mut NativePolicyValueForwardScratchV1,
@@ -86,7 +86,7 @@ impl NativePolicyValueNetV1 {
     }
 
     /// V7 sibling of `forward_feature_transfer_v4_with_scratch_v1`.
-    pub(crate) fn forward_feature_transfer_v7_with_scratch_v1<'a>(
+    pub fn forward_feature_transfer_v7_with_scratch_v1<'a>(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
         scratch: &'a mut NativePolicyValueForwardScratchV1,
@@ -98,7 +98,7 @@ impl NativePolicyValueNetV1 {
 
     /// FlatV8 sibling (`v8_inclusion_v1`): the view's pairing relation feeds
     /// the V8 net's pairing path.
-    pub(crate) fn forward_feature_transfer_v8_with_scratch_v1<'a>(
+    pub fn forward_feature_transfer_v8_with_scratch_v1<'a>(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
         scratch: &'a mut NativePolicyValueForwardScratchV1,
@@ -109,7 +109,7 @@ impl NativePolicyValueNetV1 {
     }
 
     /// The scratch forward over FlatV9 inputs (`v9_cube_v1`).
-    pub(crate) fn forward_feature_transfer_v9_with_scratch_v1<'a>(
+    pub fn forward_feature_transfer_v9_with_scratch_v1<'a>(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
         scratch: &'a mut NativePolicyValueForwardScratchV1,
@@ -121,7 +121,7 @@ impl NativePolicyValueNetV1 {
 
     /// `forward_with_scratch_v1` (flat, V3 or V4 transfer by `config`) using
     /// `rows` for the five row layers: the same output, bit for bit.
-    pub(crate) fn forward_rows_cached_with_scratch_v1<'a>(
+    pub fn forward_rows_cached_with_scratch_v1<'a>(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
         config: NativePolicyValueModelConfigV1,
@@ -523,7 +523,7 @@ const ROW_CACHE_ROWS_V1: usize = 2048;
 /// clears the cache. Only `FrozenPlayPolicyV1` and its replay storage
 /// (`ReplayForwardRowsV1`) use it.
 #[derive(Default)]
-pub(crate) struct ForwardRowCacheV1 {
+pub struct ForwardRowCacheV1 {
     /// The activation mode and arithmetic environment the stored rows were
     /// computed in.
     environment: Option<(ForwardActivationModeV1, u64)>,

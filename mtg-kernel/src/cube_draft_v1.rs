@@ -191,7 +191,7 @@ pub fn game_seed(pod_seed: u64, game: usize) -> u64 {
 }
 
 /// An unbiased index in `0..bound` (`bound > 0`).
-pub(crate) fn uniform_index(rng: &mut SplitMix64, bound: usize) -> usize {
+pub fn uniform_index(rng: &mut SplitMix64, bound: usize) -> usize {
     let bound = bound as u64;
     let threshold = bound.wrapping_neg() % bound;
     loop {

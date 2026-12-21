@@ -44,12 +44,12 @@ use std::io::Write;
 use std::path::Path;
 
 /// The directory the T13 panel records into, when set.
-pub(crate) const RECORD_DIR_ENV_V1: &str = "MTG_KERNEL_FLAT_V9_B21_RECORD_DIR";
+pub const RECORD_DIR_ENV_V1: &str = "MTG_KERNEL_FLAT_V9_B21_RECORD_DIR";
 
 /// The T13 panel's session settings: the Cube London reset with engine
 /// windows for both seats, limited40 (the staged trigger order) and a stack
 /// cap of 128 (`cube_t13_panel_v1`'s episode contract).
-pub(crate) const SESSION_T13_V1: &str = "cube-t13-v1";
+pub const SESSION_T13_V1: &str = "cube-t13-v1";
 
 /// The SHA-256 of a menu's rows in JSON: the exact decision a recorded visit
 /// names, its targets and options included.
@@ -112,7 +112,7 @@ pub(crate) fn recording_v1() -> bool {
 /// Opens `<dir>/<label>.json` (which must not exist) and records every
 /// decision FlatV9 encodes on this thread until `end_episode_v1`; `session`
 /// names the session settings the episode plays under.
-pub(crate) fn begin_episode_v1(dir: &Path, label: &str, session: &str) -> Result<(), String> {
+pub fn begin_episode_v1(dir: &Path, label: &str, session: &str) -> Result<(), String> {
     if label.is_empty()
         || !label
             .chars()
@@ -159,7 +159,7 @@ pub(crate) fn begin_episode_v1(dir: &Path, label: &str, session: &str) -> Result
 /// count; an error recorded on the way is returned instead (the file still
 /// ends with it, so the reader rejects the record). A last visit the episode
 /// never answered is written with a null `answer`.
-pub(crate) fn end_episode_v1(status: &str) -> Result<u64, String> {
+pub fn end_episode_v1(status: &str) -> Result<u64, String> {
     ACTIVE.with(|active| active.set(false));
     EPISODE.with(|cell| {
         let mut episode = cell

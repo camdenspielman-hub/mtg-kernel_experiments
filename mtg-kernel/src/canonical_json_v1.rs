@@ -143,7 +143,7 @@ enum CanonicalJsonValueV1 {
 /// tree. A complete JSON token contributes at least one byte, so charging the
 /// full token ceiling independently to values, strings, and object entries
 /// dominates every array/string/key population reached by that document.
-pub(crate) fn canonical_json_tree_allocation_layout_bytes_v1(
+pub fn canonical_json_tree_allocation_layout_bytes_v1(
     max_json_token_count: usize,
 ) -> Option<[u64; 3]> {
     Some([
@@ -196,7 +196,7 @@ pub fn count_canonical_json_bytes_v1<T: Serialize + ?Sized>(
 /// two fields retain the largest reachable object/string bounds so composing
 /// a closed shape cannot hide a codec-limit violation in a child.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) struct CanonicalJsonClosedMaxV1 {
+pub struct CanonicalJsonClosedMaxV1 {
     token_bytes: u64,
     depth: usize,
     max_object_keys: usize,
@@ -204,7 +204,7 @@ pub(crate) struct CanonicalJsonClosedMaxV1 {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum CanonicalJsonClosedMaxErrorV1 {
+pub enum CanonicalJsonClosedMaxErrorV1 {
     Arithmetic,
     InvalidLiteral,
     UnsortedOrDuplicateKey,
@@ -214,7 +214,7 @@ pub(crate) enum CanonicalJsonClosedMaxErrorV1 {
 }
 
 impl CanonicalJsonClosedMaxV1 {
-    pub(crate) const fn token_bytes(self) -> u64 {
+    pub const fn token_bytes(self) -> u64 {
         self.token_bytes
     }
 
@@ -233,27 +233,27 @@ impl CanonicalJsonClosedMaxV1 {
         self.max_string_bytes
     }
 
-    pub(crate) const fn null_v1() -> Self {
+    pub const fn null_v1() -> Self {
         Self::scalar_v1(4)
     }
 
-    pub(crate) const fn bool_v1(value: bool) -> Self {
+    pub const fn bool_v1(value: bool) -> Self {
         Self::scalar_v1(if value { 4 } else { 5 })
     }
 
-    pub(crate) const fn max_u63_v1() -> Self {
+    pub const fn max_u63_v1() -> Self {
         Self::scalar_v1(19)
     }
 
-    pub(crate) const fn max_u32_v1() -> Self {
+    pub const fn max_u32_v1() -> Self {
         Self::scalar_v1(10)
     }
 
-    pub(crate) const fn terminal_return_i8_v1() -> Self {
+    pub const fn terminal_return_i8_v1() -> Self {
         Self::scalar_v1(2)
     }
 
-    pub(crate) fn exact_unsigned_decimal_digits_v1(
+    pub fn exact_unsigned_decimal_digits_v1(
         digits: u8,
     ) -> std::result::Result<Self, CanonicalJsonClosedMaxErrorV1> {
         if !(1..=19).contains(&digits) {
@@ -262,7 +262,7 @@ impl CanonicalJsonClosedMaxV1 {
         Ok(Self::scalar_v1(u64::from(digits)))
     }
 
-    pub(crate) fn exact_u64_v1(mut value: u64) -> Self {
+    pub fn exact_u64_v1(mut value: u64) -> Self {
         let mut digits = 1_u64;
         while value >= 10 {
             value /= 10;
@@ -280,7 +280,7 @@ impl CanonicalJsonClosedMaxV1 {
         }
     }
 
-    pub(crate) fn fixed_ascii_string_v1(
+    pub fn fixed_ascii_string_v1(
         literal: &str,
     ) -> std::result::Result<Self, CanonicalJsonClosedMaxErrorV1> {
         if literal.len() > CANONICAL_JSON_MAX_STRING_BYTES_V1 {
@@ -305,7 +305,7 @@ impl CanonicalJsonClosedMaxV1 {
         })
     }
 
-    pub(crate) fn fixed_ascii_string_bytes_v1(
+    pub fn fixed_ascii_string_bytes_v1(
         decoded_bytes: u64,
     ) -> std::result::Result<Self, CanonicalJsonClosedMaxErrorV1> {
         let decoded = usize::try_from(decoded_bytes)
@@ -323,7 +323,7 @@ impl CanonicalJsonClosedMaxV1 {
         })
     }
 
-    pub(crate) fn choice_v1(
+    pub fn choice_v1(
         left: Self,
         right: Self,
     ) -> std::result::Result<Self, CanonicalJsonClosedMaxErrorV1> {
@@ -335,7 +335,7 @@ impl CanonicalJsonClosedMaxV1 {
         })
     }
 
-    pub(crate) fn array_v1(
+    pub fn array_v1(
         count: u64,
         child: Self,
     ) -> std::result::Result<Self, CanonicalJsonClosedMaxErrorV1> {
@@ -366,7 +366,7 @@ impl CanonicalJsonClosedMaxV1 {
     }
 
     /// Exact fixed array whose positions have distinct closed semantic roles.
-    pub(crate) fn fixed_array_v1(
+    pub fn fixed_array_v1(
         children: &[Self],
     ) -> std::result::Result<Self, CanonicalJsonClosedMaxErrorV1> {
         let mut token_bytes = 2_u64;
@@ -403,7 +403,7 @@ impl CanonicalJsonClosedMaxV1 {
     /// Builds an object from fields already arranged in canonical ASCII key
     /// order. Requiring the order here makes an omitted/renamed wire field a
     /// visible change beside the private wire that owns its grammar.
-    pub(crate) fn object_v1(
+    pub fn object_v1(
         fields: &[(&str, Self)],
     ) -> std::result::Result<Self, CanonicalJsonClosedMaxErrorV1> {
         if fields.len() > CANONICAL_JSON_MAX_OBJECT_KEYS_V1 {
@@ -450,7 +450,7 @@ impl CanonicalJsonClosedMaxV1 {
         })
     }
 
-    pub(crate) fn canonical_document_bytes_v1(
+    pub fn canonical_document_bytes_v1(
         self,
     ) -> std::result::Result<u64, CanonicalJsonClosedMaxErrorV1> {
         Self::validate_composed_v1(self)?

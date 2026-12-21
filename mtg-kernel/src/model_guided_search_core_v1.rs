@@ -1015,7 +1015,7 @@ fn run_simulation_puct_v1<E: ModelGuidedSearchLeafEvaluatorV1>(
         if action_index >= node.actions.len() {
             return Err(KernelNativeSearchErrorV1::CorruptTree.into());
         }
-        let binding = session.native_full_trajectory_current_binding_v2(decision)?;
+        let binding = session.native_full_trajectory_current_binding_v2_ta1(decision)?;
         let response =
             session.consume_current_flat_action_slice_v2(binding, action_index as u32)?;
         *transitions_used = transitions_used
@@ -1387,7 +1387,7 @@ impl ModelGuidedSearchCoreV1 {
             return Err(KernelNativeSearchErrorV1::InvalidDecision.into());
         };
         if live != expected
-            || session.kernel_search_private_diagnostic_identity_v1()
+            || session.kernel_search_private_diagnostic_identity_v1_ta1()
                 != self.authority.private_diagnostic_identity
         {
             return Err(KernelNativeSearchErrorV1::InvalidDecision.into());
@@ -1433,7 +1433,7 @@ impl ModelGuidedSearchCoreV1 {
                 u64::from(simulations),
                 root_player,
             );
-            let mut sampled = session.kernel_search_redeterminized_clone_v1(simulation_seed)?;
+            let mut sampled = session.kernel_search_redeterminized_clone_v1_ta1(simulation_seed)?;
             if search_node_key_v1(&sampled, expected, depth_cap)? != root_key {
                 return Err(KernelNativeSearchErrorV1::HiddenStateContract.into());
             }

@@ -66,7 +66,7 @@ pub(crate) fn libm_environment_token_v1() -> u32 {
 /// this, so a caller that times its searches (Stage 4a's seat clock) calls
 /// it at startup to keep the proof's 40 CPU seconds out of every search.
 /// Results are the same bits either way; only when the cost lands changes.
-pub(crate) fn prepare_v1() {
+pub fn prepare_v1() {
     #[cfg(all(windows, target_arch = "x86_64"))]
     if windows::default_mxcsr() && windows::fma3_enabled() {
         let _ = windows::proved();
@@ -82,7 +82,7 @@ pub(crate) fn prepare_v1() {
 /// record key above, when this process is in the state `tanh8` is proved
 /// for. None elsewhere (another OS, MXCSR state or FMA3 setting).
 #[cfg_attr(not(feature = "gpu-exact-v1"), allow(dead_code))]
-pub(crate) fn host_tanhf_identity_v1() -> Option<String> {
+pub fn host_tanhf_identity_v1() -> Option<String> {
     #[cfg(all(windows, target_arch = "x86_64"))]
     if windows::default_mxcsr() && windows::fma3_enabled() {
         return windows::key();
@@ -94,7 +94,7 @@ pub(crate) fn host_tanhf_identity_v1() -> Option<String> {
 /// covers: the default MXCSR and UCRT's FMA3 paths on. Checked per call by
 /// callers that rely on a proof made on another thread (`gpu_exact_v1`).
 #[cfg_attr(not(feature = "gpu-exact-v1"), allow(dead_code))]
-pub(crate) fn default_tanhf_environment_v1() -> bool {
+pub fn default_tanhf_environment_v1() -> bool {
     #[cfg(all(windows, target_arch = "x86_64"))]
     {
         windows::default_mxcsr() && windows::fma3_enabled()
@@ -106,7 +106,7 @@ pub(crate) fn default_tanhf_environment_v1() -> bool {
 }
 
 /// `*v = v.tanh()` for every value, with the same bits.
-pub(crate) fn libm_tanh_in_place_v1(values: &mut [f32]) {
+pub fn libm_tanh_in_place_v1(values: &mut [f32]) {
     #[cfg(all(windows, target_arch = "x86_64"))]
     if windows::default_mxcsr() && windows::fma3_enabled() && windows::proved() {
         // SAFETY: `proved` holds only where AVX2 and FMA are present.

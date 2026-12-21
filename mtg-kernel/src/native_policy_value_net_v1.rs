@@ -10,16 +10,16 @@ use sha2::{Digest, Sha256};
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
-pub(crate) mod own_registration;
-pub(crate) mod public_inputs_v1;
+pub mod own_registration;
+pub mod public_inputs_v1;
 mod scratch_v1;
-pub(crate) mod stack_inputs_v1;
-pub(crate) mod v8_inclusion_v1;
-pub(crate) mod v9_cube_v1;
+pub mod stack_inputs_v1;
+pub mod v8_inclusion_v1;
+pub mod v9_cube_v1;
 
 #[cfg(test)]
 use scratch_v1::NativePolicyValueOutputViewV1;
-pub(crate) use scratch_v1::{ForwardRowCacheV1, NativePolicyValueForwardScratchV1};
+pub use scratch_v1::{ForwardRowCacheV1, NativePolicyValueForwardScratchV1};
 
 /// Selects which `tanh` implementation the forward pass's activation
 /// primitive (`tanh_in_place_v1`, below) uses. `LibmTanh` is today's
@@ -42,7 +42,7 @@ pub(crate) use scratch_v1::{ForwardRowCacheV1, NativePolicyValueForwardScratchV1
     clippy::enum_variant_names,
     reason = "every mode is a tanh implementation"
 )]
-pub(crate) enum ForwardActivationModeV1 {
+pub enum ForwardActivationModeV1 {
     LibmTanh,
     KernelDeterministicTanh,
     /// Search-only: a branch-free rational tanh ([`fast_tanh_f32_v1`]) that
@@ -65,30 +65,30 @@ impl ForwardActivationModeV1 {
     }
 }
 
-pub(crate) const MODEL_CONFIG_SCHEMA_VERSION_V1: usize = 5;
-pub(crate) const MODEL_ARCHITECTURE_VERSION_V1: &str = "kernel-policy-value-net-8";
-pub(crate) const FEATURE_SCHEMA_VERSION_V1: &str = "actor-relative-v5-python-4";
-pub(crate) const FEATURE_REGISTRY_VERSION_V1: &str = "rust-observation-v5-action-v5-registry-4";
-pub(crate) const FEATURE_CONTRACT_DIGEST_V1: &str =
+pub const MODEL_CONFIG_SCHEMA_VERSION_V1: usize = 5;
+pub const MODEL_ARCHITECTURE_VERSION_V1: &str = "kernel-policy-value-net-8";
+pub const FEATURE_SCHEMA_VERSION_V1: &str = "actor-relative-v5-python-4";
+pub const FEATURE_REGISTRY_VERSION_V1: &str = "rust-observation-v5-action-v5-registry-4";
+pub const FEATURE_CONTRACT_DIGEST_V1: &str =
     "bcc808186e40a1ad6aec679d8a386631cb1226379366a632603f0beb95b47396";
-pub(crate) const FEATURE_ENCODING_DIGEST_V1: &str =
+pub const FEATURE_ENCODING_DIGEST_V1: &str =
     "918e57a0796807e84310026de48d30b500813ef37d939462ea85b7255a39111c";
-pub(crate) const MODEL_CONFIG_FINGERPRINT_V1: &str =
+pub const MODEL_CONFIG_FINGERPRINT_V1: &str =
     "f3836afa17acc74b4856fe18222345116f27c12fa5ad18c34b4dec3f04855251";
 pub(crate) const MODEL_PYTHON_AUTHORITY_SHA256_V1: &str =
     "2e3e830d4212b8c8f8085861b2508c49a6d7192b9621cef087dd396e22d12c59";
 pub(crate) const INITIALIZER_RUNNER_FIXED_V1: &str = "runner-fixed-v1";
 
-pub(crate) const STATE_DIM_V1: usize = 219;
-pub(crate) const OBJECT_FEATURE_DIM_V1: usize = 98;
-pub(crate) const EDGE_FEATURE_DIM_V1: usize = 41;
-pub(crate) const ACTION_FEATURE_DIM_V1: usize = 195;
-pub(crate) const ACTION_REF_FEATURE_DIM_V1: usize = 25;
-pub(crate) const OBJECT_GROUP_COUNT_V1: usize = 20;
-pub(crate) const HIDDEN_DIM_V1: usize = 64;
-pub(crate) const CARD_EMBEDDING_DIM_V1: usize = 16;
-pub(crate) const CARD_VOCAB_SIZE_V1: usize = 65_537;
-pub(crate) const PARAMETER_COUNT_V1: usize = 1_230_994;
+pub const STATE_DIM_V1: usize = 219;
+pub const OBJECT_FEATURE_DIM_V1: usize = 98;
+pub const EDGE_FEATURE_DIM_V1: usize = 41;
+pub const ACTION_FEATURE_DIM_V1: usize = 195;
+pub const ACTION_REF_FEATURE_DIM_V1: usize = 25;
+pub const OBJECT_GROUP_COUNT_V1: usize = 20;
+pub const HIDDEN_DIM_V1: usize = 64;
+pub const CARD_EMBEDDING_DIM_V1: usize = 16;
+pub const CARD_VOCAB_SIZE_V1: usize = 65_537;
+pub const PARAMETER_COUNT_V1: usize = 1_230_994;
 
 const OBJECT_ENCODER_INPUT_V1: usize = OBJECT_FEATURE_DIM_V1 + CARD_EMBEDDING_DIM_V1;
 const EDGE_ENCODER_INPUT_V1: usize = EDGE_FEATURE_DIM_V1 + HIDDEN_DIM_V1 * 2;
@@ -100,26 +100,26 @@ const ACTION_ENCODER_INPUT_V1: usize = ACTION_FEATURE_DIM_V1 + HIDDEN_DIM_V1;
 const SCORER_INPUT_V1: usize = HIDDEN_DIM_V1 * 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct NativePolicyValueModelConfigV1 {
-    pub(crate) schema_version: usize,
-    pub(crate) model_architecture_version: &'static str,
-    pub(crate) feature_schema_version: &'static str,
-    pub(crate) feature_registry_version: &'static str,
-    pub(crate) feature_contract_digest: &'static str,
-    pub(crate) feature_encoding_digest: &'static str,
-    pub(crate) card_vocab_size: usize,
-    pub(crate) card_embedding_dim: usize,
-    pub(crate) hidden_dim: usize,
-    pub(crate) state_dim: usize,
-    pub(crate) object_feature_dim: usize,
-    pub(crate) edge_feature_dim: usize,
-    pub(crate) action_feature_dim: usize,
-    pub(crate) object_group_count: usize,
-    pub(crate) action_ref_feature_dim: usize,
+pub struct NativePolicyValueModelConfigV1 {
+    pub schema_version: usize,
+    pub model_architecture_version: &'static str,
+    pub feature_schema_version: &'static str,
+    pub feature_registry_version: &'static str,
+    pub feature_contract_digest: &'static str,
+    pub feature_encoding_digest: &'static str,
+    pub card_vocab_size: usize,
+    pub card_embedding_dim: usize,
+    pub hidden_dim: usize,
+    pub state_dim: usize,
+    pub object_feature_dim: usize,
+    pub edge_feature_dim: usize,
+    pub action_feature_dim: usize,
+    pub object_group_count: usize,
+    pub action_ref_feature_dim: usize,
 }
 
 impl NativePolicyValueModelConfigV1 {
-    pub(crate) const fn contract_v1() -> Self {
+    pub const fn contract_v1() -> Self {
         Self {
             schema_version: MODEL_CONFIG_SCHEMA_VERSION_V1,
             model_architecture_version: MODEL_ARCHITECTURE_VERSION_V1,
@@ -170,21 +170,21 @@ impl NativePolicyValueModelConfigV1 {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct NativeEncodedDecisionSchemaV1 {
-    pub(crate) version: &'static str,
-    pub(crate) registry_version: &'static str,
-    pub(crate) contract_digest: &'static str,
-    pub(crate) encoding_digest: &'static str,
-    pub(crate) state_dim: usize,
-    pub(crate) object_feature_dim: usize,
-    pub(crate) edge_feature_dim: usize,
-    pub(crate) action_feature_dim: usize,
-    pub(crate) object_group_count: usize,
-    pub(crate) action_ref_feature_dim: usize,
+pub struct NativeEncodedDecisionSchemaV1 {
+    pub version: &'static str,
+    pub registry_version: &'static str,
+    pub contract_digest: &'static str,
+    pub encoding_digest: &'static str,
+    pub state_dim: usize,
+    pub object_feature_dim: usize,
+    pub edge_feature_dim: usize,
+    pub action_feature_dim: usize,
+    pub object_group_count: usize,
+    pub action_ref_feature_dim: usize,
 }
 
 impl NativeEncodedDecisionSchemaV1 {
-    pub(crate) const fn contract_v1() -> Self {
+    pub const fn contract_v1() -> Self {
         Self {
             version: FEATURE_SCHEMA_VERSION_V1,
             registry_version: FEATURE_REGISTRY_VERSION_V1,
@@ -226,30 +226,30 @@ impl NativeEncodedDecisionSchemaV1 {
 
 /// Borrowed mirror of Python `EncodedDecision`: schema plus thirteen tensors.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct NativeEncodedDecisionViewV1<'a> {
-    pub(crate) schema: NativeEncodedDecisionSchemaV1,
-    pub(crate) state: &'a [f32],
-    pub(crate) object_features: &'a [f32],
-    pub(crate) object_card_ids: &'a [i64],
-    pub(crate) object_groups: &'a [i64],
-    pub(crate) object_node_ids: &'a [i64],
-    pub(crate) edge_features: &'a [f32],
-    pub(crate) edge_source_indices: &'a [i64],
-    pub(crate) edge_target_indices: &'a [i64],
-    pub(crate) action_features: &'a [f32],
-    pub(crate) action_ref_features: &'a [f32],
-    pub(crate) action_ref_card_ids: &'a [i64],
-    pub(crate) action_ref_action_indices: &'a [i64],
-    pub(crate) action_ref_node_indices: &'a [i64],
+pub struct NativeEncodedDecisionViewV1<'a> {
+    pub schema: NativeEncodedDecisionSchemaV1,
+    pub state: &'a [f32],
+    pub object_features: &'a [f32],
+    pub object_card_ids: &'a [i64],
+    pub object_groups: &'a [i64],
+    pub object_node_ids: &'a [i64],
+    pub edge_features: &'a [f32],
+    pub edge_source_indices: &'a [i64],
+    pub edge_target_indices: &'a [i64],
+    pub action_features: &'a [f32],
+    pub action_ref_features: &'a [f32],
+    pub action_ref_card_ids: &'a [i64],
+    pub action_ref_action_indices: &'a [i64],
+    pub action_ref_node_indices: &'a [i64],
     /// FlatV8 only (`v8_inclusion_v1`): flattened `(blocker, attacker)` object
     /// node pairs of the pending blocker declaration. Empty for every other
     /// contract, whose forwards refuse a nonempty relation.
-    pub(crate) pairing_node_indices: &'a [i64],
+    pub pairing_node_indices: &'a [i64],
 }
 
 impl<'a> NativeEncodedDecisionViewV1<'a> {
     #[allow(clippy::too_many_arguments)]
-    pub(crate) const fn from_slices_unvalidated(
+    pub const fn from_slices_unvalidated(
         schema: NativeEncodedDecisionSchemaV1,
         state: &'a [f32],
         object_features: &'a [f32],
@@ -292,7 +292,7 @@ impl<'a> NativeEncodedDecisionViewV1<'a> {
         }
     }
 
-    pub(crate) fn validate(
+    pub fn validate(
         self,
         config: NativePolicyValueModelConfigV1,
     ) -> Result<ValidatedCountsV1, NativePolicyValueErrorV1> {
@@ -414,9 +414,9 @@ impl<'a> NativeEncodedDecisionViewV1<'a> {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct NativePolicyValueOutputV1 {
-    pub(crate) logits: Vec<f32>,
-    pub(crate) value: f32,
+pub struct NativePolicyValueOutputV1 {
+    pub logits: Vec<f32>,
+    pub value: f32,
 }
 
 #[cfg(test)]
@@ -433,18 +433,18 @@ pub(crate) struct NativeActionIngressCaptureV1 {
 /// (`HIDDEN_DIM_V1`) and each action row's scorer hidden after its tanh
 /// (rows times `HIDDEN_DIM_V1`, row major).
 #[derive(Clone, Debug, Default)]
-pub(crate) struct NativeHiddenCaptureV1 {
-    pub(crate) state_hidden: Vec<f32>,
-    pub(crate) scorer_hidden: Vec<f32>,
+pub struct NativeHiddenCaptureV1 {
+    pub state_hidden: Vec<f32>,
+    pub scorer_hidden: Vec<f32>,
 }
 
 /// Ordered, owned copy of one Torch-compatible named parameter.  The order
 /// and `[output, input]` linear-weight layout come from `named_parameters()`.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct NativeNamedParameterV1 {
-    pub(crate) name: &'static str,
-    pub(crate) shape: Vec<usize>,
-    pub(crate) values: Vec<f32>,
+pub struct NativeNamedParameterV1 {
+    pub name: &'static str,
+    pub shape: Vec<usize>,
+    pub values: Vec<f32>,
 }
 
 /// One named tensor borrowed where it is held: what a
@@ -454,16 +454,16 @@ pub(crate) struct NativeNamedParameterV1 {
 /// checkpoint codec), not with `==` on floats, which is why this has no
 /// `PartialEq`.
 #[derive(Clone, Debug)]
-pub(crate) struct NativeNamedTensorRefV1<'a> {
-    pub(crate) name: &'static str,
-    pub(crate) shape: Vec<usize>,
-    pub(crate) values: &'a [f32],
+pub struct NativeNamedTensorRefV1<'a> {
+    pub name: &'static str,
+    pub shape: Vec<usize>,
+    pub values: &'a [f32],
 }
 
 /// A named tensor's name, shape and values, however it is held: owned
 /// ([`NativeNamedParameterV1`]) or borrowed ([`NativeNamedTensorRefV1`]).
 /// What replaces parameters and validates train-state tensors reads it.
-pub(crate) trait NamedTensorV1 {
+pub trait NamedTensorV1 {
     fn tensor_name_v1(&self) -> &'static str;
     fn tensor_shape_v1(&self) -> &[usize];
     fn tensor_values_v1(&self) -> &[f32];
@@ -498,7 +498,7 @@ impl NamedTensorV1 for NativeNamedTensorRefV1<'_> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum NativePolicyValueErrorV1 {
+pub enum NativePolicyValueErrorV1 {
     ModelConfigMismatch(&'static str),
     SchemaMismatch(&'static str),
     ShapeMismatch {
@@ -538,11 +538,11 @@ impl Display for NativePolicyValueErrorV1 {
 impl Error for NativePolicyValueErrorV1 {}
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct ValidatedCountsV1 {
-    pub(crate) object_count: usize,
-    pub(crate) edge_count: usize,
-    pub(crate) action_count: usize,
-    pub(crate) action_ref_count: usize,
+pub struct ValidatedCountsV1 {
+    pub object_count: usize,
+    pub edge_count: usize,
+    pub action_count: usize,
+    pub action_ref_count: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -639,7 +639,7 @@ impl TwoLayerTanhV1 {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct NativePolicyValueNetV1 {
+pub struct NativePolicyValueNetV1 {
     config: NativePolicyValueModelConfigV1,
     card_embedding: Vec<f32>,
     object_encoder: TwoLayerTanhV1,
@@ -666,11 +666,11 @@ impl NativePolicyValueNetV1 {
     /// carries `kernel-policy-value-net-8w128`. A caller that pinned the
     /// former by hand would mislabel the latter, which is exactly the
     /// failure an architecture field exists to prevent.
-    pub(crate) fn architecture_identity_v1(&self) -> &'static str {
+    pub fn architecture_identity_v1(&self) -> &'static str {
         self.config.model_architecture_version
     }
 
-    pub(crate) fn runner_fixed_v1(
+    pub fn runner_fixed_v1(
         config: NativePolicyValueModelConfigV1,
     ) -> Result<Self, NativePolicyValueErrorV1> {
         config.validate()?;
@@ -704,13 +704,13 @@ impl NativePolicyValueNetV1 {
         Ok(model)
     }
 
-    pub(crate) fn config_v1(&self) -> NativePolicyValueModelConfigV1 {
+    pub fn config_v1(&self) -> NativePolicyValueModelConfigV1 {
         self.config
     }
 
     /// Computes into private temporaries and returns only after all final
     /// finiteness gates pass.
-    pub(crate) fn forward_v1(
+    pub fn forward_v1(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
     ) -> Result<NativePolicyValueOutputV1, NativePolicyValueErrorV1> {
@@ -745,7 +745,7 @@ impl NativePolicyValueNetV1 {
     /// Asserts the calling thread's MXCSR FTZ/DAZ/rounding-control state is
     /// pinned (Design v1 Section 1.5 property 5) before any arithmetic
     /// runs; see [`deterministic_math_v1::assert_pinned_mxcsr_state_v1`].
-    pub(crate) fn forward_search_deterministic_v1(
+    pub fn forward_search_deterministic_v1(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
     ) -> Result<NativePolicyValueOutputV1, NativePolicyValueErrorV1> {
@@ -770,7 +770,7 @@ impl NativePolicyValueNetV1 {
 
     /// Exact input contract for an explicitly recorded Net8 feature transfer.
     /// This does not change the model's original parameter-layout identity.
-    pub(crate) fn feature_transfer_config_v3(&self) -> NativePolicyValueModelConfigV1 {
+    pub fn feature_transfer_config_v3(&self) -> NativePolicyValueModelConfigV1 {
         use crate::native_flat_tensorizer_v3::*;
         NativePolicyValueModelConfigV1 {
             feature_schema_version: FEATURE_SCHEMA_VERSION_V3,
@@ -784,7 +784,7 @@ impl NativePolicyValueNetV1 {
     /// Explicit evaluation of Net8 parameters under V3 input semantics. The
     /// ordinary loader and forward retain their old contracts. Successor
     /// training checkpoints must record their own feature-transfer identity.
-    pub(crate) fn forward_feature_transfer_v3(
+    pub fn forward_feature_transfer_v3(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
     ) -> Result<NativePolicyValueOutputV1, NativePolicyValueErrorV1> {
@@ -792,7 +792,7 @@ impl NativePolicyValueNetV1 {
     }
 
     /// [`Self::forward_feature_transfer_v3`] with an explicit activation mode.
-    pub(crate) fn forward_feature_transfer_v3_mode(
+    pub fn forward_feature_transfer_v3_mode(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
         activation_mode: ForwardActivationModeV1,
@@ -804,7 +804,7 @@ impl NativePolicyValueNetV1 {
     /// V4 sibling of `feature_transfer_config_v3`, for the fresh-lineage
     /// (V7 observation-schema) successor contract. Additive: `feature_transfer_config_v3`
     /// is untouched, and this never compares against its constants.
-    pub(crate) fn feature_transfer_config_v4(&self) -> NativePolicyValueModelConfigV1 {
+    pub fn feature_transfer_config_v4(&self) -> NativePolicyValueModelConfigV1 {
         use crate::native_flat_tensorizer_v4::*;
         // The V8 inclusion net is of the V4 feature generation, whose inputs
         // for it are FlatV8's (`v8_inclusion_v1`): its own config, never a V4
@@ -823,7 +823,7 @@ impl NativePolicyValueNetV1 {
 
     /// V4 sibling of `forward_feature_transfer_v3`. The ordinary loader and
     /// forward, and the V3 feature-transfer path, retain their old contracts.
-    pub(crate) fn forward_feature_transfer_v4(
+    pub fn forward_feature_transfer_v4(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
     ) -> Result<NativePolicyValueOutputV1, NativePolicyValueErrorV1> {
@@ -831,7 +831,7 @@ impl NativePolicyValueNetV1 {
     }
 
     /// [`Self::forward_feature_transfer_v4`] with an explicit activation mode.
-    pub(crate) fn forward_feature_transfer_v4_mode(
+    pub fn forward_feature_transfer_v4_mode(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
         activation_mode: ForwardActivationModeV1,
@@ -843,7 +843,7 @@ impl NativePolicyValueNetV1 {
     /// FlatV7 (`native_flat_tensorizer_v7.rs`): the V4 config under the V7
     /// feature identity. Same shapes and parameters, so a V4 checkpoint
     /// enters only through the explicit V4-to-V7 transfer.
-    pub(crate) fn feature_transfer_config_v7(&self) -> NativePolicyValueModelConfigV1 {
+    pub fn feature_transfer_config_v7(&self) -> NativePolicyValueModelConfigV1 {
         use crate::native_flat_tensorizer_v7::*;
         NativePolicyValueModelConfigV1 {
             feature_schema_version: FEATURE_SCHEMA_VERSION_V7,
@@ -866,7 +866,7 @@ impl NativePolicyValueNetV1 {
     }
 
     /// Explicit V4 search-only forward; existing V4 inference remains LibmTanh.
-    pub(crate) fn forward_search_feature_transfer_v4(
+    pub fn forward_search_feature_transfer_v4(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
     ) -> Result<NativePolicyValueOutputV1, NativePolicyValueErrorV1> {
@@ -950,7 +950,7 @@ impl NativePolicyValueNetV1 {
     /// Measurement only (W4 combat diagnostics): the output is the reference
     /// forward's, and nothing that plays or trains calls this.
     #[cfg(any(test, feature = "experimental-burn-net8-packed-cuda-v1"))]
-    pub(crate) fn forward_feature_transfer_v4_hidden_v1(
+    pub fn forward_feature_transfer_v4_hidden_v1(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
         activation_mode: ForwardActivationModeV1,
@@ -1245,7 +1245,7 @@ impl NativePolicyValueNetV1 {
 
     /// The `f32` values a clone of this net copies: every parameter and each
     /// linear layer's derived transposed weight (`loaded_source_profile_v1`).
-    pub(crate) fn owned_f32_len_v1(&self) -> usize {
+    pub fn owned_f32_len_v1(&self) -> usize {
         let linear =
             |layer: &LinearV1| layer.weight.len() + layer.bias.len() + layer.weight_t.len();
         let two = |layers: &TwoLayerTanhV1| linear(&layers.first) + linear(&layers.second);
@@ -1265,13 +1265,13 @@ impl NativePolicyValueNetV1 {
             })
     }
 
-    pub(crate) fn parameter_count_v1(&self) -> usize {
+    pub fn parameter_count_v1(&self) -> usize {
         let mut count = 0usize;
         self.visit_parameters_v1(|_, _, values| count += values.len());
         count
     }
 
-    pub(crate) fn parameter_manifest_sha256_raw_v1(&self) -> [u8; 32] {
+    pub fn parameter_manifest_sha256_raw_v1(&self) -> [u8; 32] {
         let mut digest = Sha256::new();
         self.visit_parameters_v1(|name, shape, values| {
             let name_bytes = name.as_bytes();
@@ -1287,14 +1287,14 @@ impl NativePolicyValueNetV1 {
         digest.finalize().into()
     }
 
-    pub(crate) fn parameter_manifest_sha256_v1(&self) -> String {
+    pub fn parameter_manifest_sha256_v1(&self) -> String {
         self.parameter_manifest_sha256_raw_v1()
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect()
     }
 
-    pub(crate) fn parameter_snapshot_v1(&self) -> Vec<NativeNamedParameterV1> {
+    pub fn parameter_snapshot_v1(&self) -> Vec<NativeNamedParameterV1> {
         let mut parameters = Vec::new();
         self.visit_parameters_v1(|name, shape, values| {
             parameters.push(NativeNamedParameterV1 {
@@ -1309,7 +1309,7 @@ impl NativePolicyValueNetV1 {
     /// Replaces all named parameters as one transaction.  Names, shapes,
     /// finiteness, parameter count, and the padding embedding row are checked
     /// on a private clone before the live model changes.
-    pub(crate) fn replace_parameter_snapshot_v1(
+    pub fn replace_parameter_snapshot_v1(
         &mut self,
         replacement: &[NativeNamedParameterV1],
     ) -> Result<(), NativePolicyValueErrorV1> {
@@ -1322,7 +1322,7 @@ impl NativePolicyValueNetV1 {
     /// up, from tensors held anywhere: the same checks in the same order,
     /// with the values written into this model's own storage instead of a
     /// private clone's, since a refusal drops it.
-    pub(crate) fn with_parameters_v1<T: NamedTensorV1>(
+    pub fn with_parameters_v1<T: NamedTensorV1>(
         self,
         replacement: &[T],
     ) -> Result<Self, NativePolicyValueErrorV1> {
@@ -1390,7 +1390,7 @@ impl NativePolicyValueNetV1 {
         }
     }
 
-    pub(crate) fn validate_parameters_v1(&self) -> Result<(), NativePolicyValueErrorV1> {
+    pub fn validate_parameters_v1(&self) -> Result<(), NativePolicyValueErrorV1> {
         let expected_embedding = checked_product(
             self.config.card_vocab_size,
             self.config.card_embedding_dim,
@@ -1450,7 +1450,7 @@ impl NativePolicyValueNetV1 {
     /// Visits every named parameter in `named_parameters()` order. The
     /// values are the model's own stored tensors, borrowed for as long as the
     /// model is.
-    pub(crate) fn visit_parameters_v1<'a>(
+    pub fn visit_parameters_v1<'a>(
         &'a self,
         mut visitor: impl FnMut(&'static str, &[usize], &'a [f32]),
     ) {
@@ -1569,7 +1569,7 @@ impl NativePolicyValueNetV1 {
 /// bytes of one `update(value.to_bits().to_le_bytes())` per element, so every
 /// digest is unchanged, but in a few large updates. Per-element updates spent
 /// more time in call overhead than in hashing on CPUs with SHA instructions.
-pub(crate) fn sha256_update_f32_le_v1(hasher: &mut Sha256, values: &[f32]) {
+pub fn sha256_update_f32_le_v1(hasher: &mut Sha256, values: &[f32]) {
     const CHUNK_VALUES: usize = 4096;
     let mut bytes = [0u8; CHUNK_VALUES * 4];
     for chunk in values.chunks(CHUNK_VALUES) {
@@ -1589,7 +1589,7 @@ const VALIDITY_SCAN_BLOCK_V1: usize = 4096;
 /// first failure, which keeps it scalar, and a train state's checks run it
 /// over every parameter and both moments each time the state is hashed, copied
 /// or loaded. This one compiles to vector compares.
-pub(crate) fn all_finite_v1(values: &[f32]) -> bool {
+pub fn all_finite_v1(values: &[f32]) -> bool {
     values.chunks(VALIDITY_SCAN_BLOCK_V1).all(|block| {
         block
             .iter()
@@ -1600,7 +1600,7 @@ pub(crate) fn all_finite_v1(values: &[f32]) -> bool {
 /// Whether every value is finite and not below zero: the opposite answer of
 /// `values.iter().any(|value| !value.is_finite() || *value < 0.0)`, as
 /// [`all_finite_v1`] computes it. A negative zero passes, as it does there.
-pub(crate) fn all_finite_and_not_negative_v1(values: &[f32]) -> bool {
+pub fn all_finite_and_not_negative_v1(values: &[f32]) -> bool {
     values.chunks(VALIDITY_SCAN_BLOCK_V1).all(|block| {
         block.iter().fold(true, |valid, value| {
             valid & value.is_finite() & (*value >= 0.0)
@@ -1612,16 +1612,16 @@ pub(crate) fn all_finite_and_not_negative_v1(values: &[f32]) -> bool {
 /// offset of each tensor in `net8_forward.cu`'s `MtgLayout` order (input-major
 /// weights, as `LinearV1::weight_t`).
 #[cfg(feature = "gpu-exact-v1")]
-pub(crate) struct GpuExactNet8ParametersV1 {
-    pub(crate) values: Vec<f32>,
-    pub(crate) layout: Vec<i64>,
+pub struct GpuExactNet8ParametersV1 {
+    pub values: Vec<f32>,
+    pub layout: Vec<i64>,
 }
 
 #[cfg(feature = "gpu-exact-v1")]
 impl NativePolicyValueNetV1 {
     /// The parameters for the exact GPU forward, or None for a net it does
     /// not run (the V8 pairing net, or other widths).
-    pub(crate) fn gpu_exact_parameters_v1(&self) -> Option<GpuExactNet8ParametersV1> {
+    pub fn gpu_exact_parameters_v1(&self) -> Option<GpuExactNet8ParametersV1> {
         if self.pairing.is_some()
             || v8_inclusion_v1::include_guard_v1(self.config.action_feature_dim).is_some()
             || self.config.hidden_dim != HIDDEN_DIM_V1
@@ -1988,7 +1988,7 @@ fn zero_inputs_add_nothing_v1(
 /// Whether no value is a negative zero or a NaN: the sums that adding a
 /// zero can change, and the signaling NaNs among the rest.
 #[inline(always)]
-pub(crate) fn no_negative_zero_or_nan_v1(values: &[f32]) -> bool {
+pub fn no_negative_zero_or_nan_v1(values: &[f32]) -> bool {
     // No early exit, so the pass vectorizes.
     !values.iter().fold(false, |found, value| {
         found | (value.to_bits() == (-0.0f32).to_bits()) | value.is_nan()
@@ -2003,7 +2003,7 @@ pub(crate) fn no_negative_zero_or_nan_v1(values: &[f32]) -> bool {
 /// reference's operation). Sticky exception flags are not compared
 /// (`mxcsr_exceptions_masked_v1`). Other targets keep every operation.
 #[inline(always)]
-pub(crate) fn rounds_to_nearest_v1() -> bool {
+pub fn rounds_to_nearest_v1() -> bool {
     #[cfg(target_arch = "x86_64")]
     {
         deterministic_math_v1::verify_pinned_mxcsr_state_v1().is_ok()
@@ -2021,7 +2021,7 @@ pub(crate) fn rounds_to_nearest_v1() -> bool {
 /// same sequential f32 sum as the [output, input] loop. `weights_finite`
 /// says whether every weight of the matrix `weight_t` belongs to is finite
 /// (`accumulate_fixed_width_v1`); `false` is always correct.
-pub(crate) fn accumulate_input_major_row_v1(
+pub fn accumulate_input_major_row_v1(
     weight_t: &[f32],
     weights_finite: bool,
     input_row: &[f32],
@@ -2080,7 +2080,7 @@ unsafe fn accumulate_input_major_row_avx2_v1(
 /// for every row `r` in `0..rows`, tiling 4 independent rows at a time against
 /// shared weight loads while keeping every output's exact ascending non-FMA
 /// summation order.
-pub(crate) fn accumulate_input_major_rows_v1(
+pub fn accumulate_input_major_rows_v1(
     weight_t: &[f32],
     weights_finite: bool,
     input_dim: usize,
@@ -2825,13 +2825,13 @@ fn runner_fixed_rank1_v1(count: usize) -> Vec<f32> {
 // this marker. Diagnostic, non-evidence (see CAPACITY-EXPERIMENT-CONTRACT-DRAFT.md).
 // =============================================================================
 
-pub(crate) const W_MODEL_ARCHITECTURE_VERSION_V1: &str = "kernel-policy-value-net-8w128";
-pub(crate) const W_MODEL_CONFIG_FINGERPRINT_V1: &str =
+pub const W_MODEL_ARCHITECTURE_VERSION_V1: &str = "kernel-policy-value-net-8w128";
+pub const W_MODEL_CONFIG_FINGERPRINT_V1: &str =
     "b34c87f46e7709d8b03ee21710d7f0345ff0fcf49ec3d09cf25b94cfe71bf1c6";
-pub(crate) const W_HIDDEN_DIM_V1: usize = 128;
-pub(crate) const W_CARD_EMBEDDING_DIM_V1: usize = 32;
-pub(crate) const W_PARAMETER_COUNT_V1: usize = 2_750_754;
-pub(crate) const W_ARCHITECTURE_LABEL_V1: &str = "WIDE-DIAGNOSTIC-NON-EVIDENCE";
+pub const W_HIDDEN_DIM_V1: usize = 128;
+pub const W_CARD_EMBEDDING_DIM_V1: usize = 32;
+pub const W_PARAMETER_COUNT_V1: usize = 2_750_754;
+pub const W_ARCHITECTURE_LABEL_V1: &str = "WIDE-DIAGNOSTIC-NON-EVIDENCE";
 
 const W_OBJECT_ENCODER_INPUT_V1: usize = OBJECT_FEATURE_DIM_V1 + W_CARD_EMBEDDING_DIM_V1;
 const W_EDGE_ENCODER_INPUT_V1: usize = EDGE_FEATURE_DIM_V1 + W_HIDDEN_DIM_V1 * 2;
@@ -2845,7 +2845,7 @@ const W_SCORER_INPUT_V1: usize = W_HIDDEN_DIM_V1 * 2;
 impl NativePolicyValueModelConfigV1 {
     /// Wide-net sibling of [`Self::contract_v1`]. New constructor path; the
     /// frozen `contract_v1` is untouched.
-    pub(crate) const fn contract_wide_v1() -> Self {
+    pub const fn contract_wide_v1() -> Self {
         Self {
             schema_version: MODEL_CONFIG_SCHEMA_VERSION_V1,
             model_architecture_version: W_MODEL_ARCHITECTURE_VERSION_V1,
@@ -2918,7 +2918,7 @@ impl TwoLayerTanhWideV1 {
 /// and does not reference hidden_dim/card_embedding_dim), but does not alias
 /// or mutate any frozen struct, method, or constant.
 #[derive(Clone, Debug)]
-pub(crate) struct NativePolicyValueNetWideV1 {
+pub struct NativePolicyValueNetWideV1 {
     config: NativePolicyValueModelConfigV1,
     card_embedding: Vec<f32>,
     object_encoder: TwoLayerTanhWideV1,
@@ -2934,7 +2934,7 @@ pub(crate) struct NativePolicyValueNetWideV1 {
 }
 
 impl NativePolicyValueNetWideV1 {
-    pub(crate) fn runner_fixed_wide_v1(
+    pub fn runner_fixed_wide_v1(
         config: NativePolicyValueModelConfigV1,
     ) -> Result<Self, NativePolicyValueErrorV1> {
         config.validate_wide_v1()?;
@@ -2969,11 +2969,11 @@ impl NativePolicyValueNetWideV1 {
         Ok(model)
     }
 
-    pub(crate) fn config_wide_v1(&self) -> NativePolicyValueModelConfigV1 {
+    pub fn config_wide_v1(&self) -> NativePolicyValueModelConfigV1 {
         self.config
     }
 
-    pub(crate) fn forward_wide_v1(
+    pub fn forward_wide_v1(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
     ) -> Result<NativePolicyValueOutputV1, NativePolicyValueErrorV1> {
@@ -2983,7 +2983,7 @@ impl NativePolicyValueNetWideV1 {
 
     /// Wide sibling of [`NativePolicyValueNetV1::feature_transfer_config_v3`]:
     /// the V3 input contract over the wide parameters (config only).
-    pub(crate) fn feature_transfer_config_v3_wide_v1(&self) -> NativePolicyValueModelConfigV1 {
+    pub fn feature_transfer_config_v3_wide_v1(&self) -> NativePolicyValueModelConfigV1 {
         use crate::native_flat_tensorizer_v3::*;
         NativePolicyValueModelConfigV1 {
             feature_schema_version: FEATURE_SCHEMA_VERSION_V3,
@@ -2995,7 +2995,7 @@ impl NativePolicyValueNetWideV1 {
     }
 
     /// Wide sibling of [`NativePolicyValueNetV1::feature_transfer_config_v4`].
-    pub(crate) fn feature_transfer_config_v4_wide_v1(&self) -> NativePolicyValueModelConfigV1 {
+    pub fn feature_transfer_config_v4_wide_v1(&self) -> NativePolicyValueModelConfigV1 {
         use crate::native_flat_tensorizer_v4::*;
         NativePolicyValueModelConfigV1 {
             feature_schema_version: FEATURE_SCHEMA_VERSION_V4,
@@ -3018,7 +3018,7 @@ impl NativePolicyValueNetWideV1 {
     }
 
     /// V4 sibling of [`Self::forward_feature_transfer_v3_wide_v1`].
-    pub(crate) fn forward_feature_transfer_v4_wide_v1(
+    pub fn forward_feature_transfer_v4_wide_v1(
         &self,
         encoded: NativeEncodedDecisionViewV1<'_>,
     ) -> Result<NativePolicyValueOutputV1, NativePolicyValueErrorV1> {
@@ -3186,7 +3186,7 @@ impl NativePolicyValueNetWideV1 {
 
     /// The `f32` values a clone of this wide net holds: every parameter and
     /// each linear layer's transposed weight.
-    pub(crate) fn owned_f32_len_v1(&self) -> usize {
+    pub fn owned_f32_len_v1(&self) -> usize {
         let linear =
             |layer: &LinearV1| layer.weight.len() + layer.bias.len() + layer.weight_t.len();
         let two = |layers: &TwoLayerTanhWideV1| linear(&layers.first) + linear(&layers.second);
@@ -3203,13 +3203,13 @@ impl NativePolicyValueNetWideV1 {
             + linear(&self.value_second)
     }
 
-    pub(crate) fn parameter_count_wide_v1(&self) -> usize {
+    pub fn parameter_count_wide_v1(&self) -> usize {
         let mut count = 0usize;
         self.visit_parameters_wide_v1(|_, _, values| count += values.len());
         count
     }
 
-    pub(crate) fn parameter_manifest_sha256_raw_wide_v1(&self) -> [u8; 32] {
+    pub fn parameter_manifest_sha256_raw_wide_v1(&self) -> [u8; 32] {
         let mut digest = Sha256::new();
         self.visit_parameters_wide_v1(|name, shape, values| {
             let name_bytes = name.as_bytes();
@@ -3225,14 +3225,14 @@ impl NativePolicyValueNetWideV1 {
         digest.finalize().into()
     }
 
-    pub(crate) fn parameter_manifest_sha256_wide_v1(&self) -> String {
+    pub fn parameter_manifest_sha256_wide_v1(&self) -> String {
         self.parameter_manifest_sha256_raw_wide_v1()
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect()
     }
 
-    pub(crate) fn parameter_snapshot_wide_v1(&self) -> Vec<NativeNamedParameterV1> {
+    pub fn parameter_snapshot_wide_v1(&self) -> Vec<NativeNamedParameterV1> {
         let mut parameters = Vec::new();
         self.visit_parameters_wide_v1(|name, shape, values| {
             parameters.push(NativeNamedParameterV1 {
@@ -3246,7 +3246,7 @@ impl NativePolicyValueNetWideV1 {
 
     /// Replaces all named parameters as one transaction, mirroring
     /// [`NativePolicyValueNetV1::replace_parameter_snapshot_v1`].
-    pub(crate) fn replace_parameter_snapshot_wide_v1(
+    pub fn replace_parameter_snapshot_wide_v1(
         &mut self,
         replacement: &[NativeNamedParameterV1],
     ) -> Result<(), NativePolicyValueErrorV1> {
@@ -3283,7 +3283,7 @@ impl NativePolicyValueNetWideV1 {
         Ok(())
     }
 
-    pub(crate) fn validate_parameters_wide_v1(&self) -> Result<(), NativePolicyValueErrorV1> {
+    pub fn validate_parameters_wide_v1(&self) -> Result<(), NativePolicyValueErrorV1> {
         let expected_embedding = checked_product(
             self.config.card_vocab_size,
             self.config.card_embedding_dim,
@@ -3322,7 +3322,7 @@ impl NativePolicyValueNetWideV1 {
         Ok(())
     }
 
-    pub(crate) fn visit_parameters_wide_v1<'a>(
+    pub fn visit_parameters_wide_v1<'a>(
         &'a self,
         mut visitor: impl FnMut(&'static str, &[usize], &'a [f32]),
     ) {

@@ -399,7 +399,7 @@ pub(crate) fn menu_sha256(
     decision: FastActorDecisionV1,
 ) -> Result<String, String> {
     let (_, menu) = session
-        .diagnostic_current_decision_input_v4(decision)
+        .diagnostic_current_decision_input_v4_ta1(decision)
         .map_err(|e| format!("opponent menu binding: {e:?}"))?;
     Ok(sha(&serde_json::to_vec(&menu).map_err(err)?))
 }

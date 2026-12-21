@@ -34,13 +34,10 @@ pub struct GameplayTraceV1 {
     stopped: Option<&'static str>,
     previous_actor_record: [Option<u64>; 2],
 }
-pub(crate) type TraceHandle = Arc<Mutex<GameplayTraceV1>>;
+pub type TraceHandle = Arc<Mutex<GameplayTraceV1>>;
 
 impl GameplayTraceV1 {
-    pub(crate) fn open(
-        config: GameplayTraceConfigV1,
-        identity: Value,
-    ) -> Result<TraceHandle, String> {
+    pub fn open(config: GameplayTraceConfigV1, identity: Value) -> Result<TraceHandle, String> {
         if !config.path.is_absolute()
             || config.run_id.is_empty()
             || config.run_id.len() > 128
@@ -76,7 +73,7 @@ impl GameplayTraceV1 {
         Ok(Arc::new(Mutex::new(trace)))
     }
 
-    pub(crate) fn accepting(handle: &TraceHandle) -> bool {
+    pub fn accepting(handle: &TraceHandle) -> bool {
         let Ok(mut trace) = handle.lock() else {
             return false;
         };
@@ -130,7 +127,7 @@ impl GameplayTraceV1 {
         }
     }
 
-    pub(crate) fn error(handle: &TraceHandle, reason: &'static str) {
+    pub fn error(handle: &TraceHandle, reason: &'static str) {
         let Ok(mut trace) = handle.lock() else {
             return;
         };
@@ -171,7 +168,7 @@ impl Write for LimitedBuffer {
     }
 }
 
-pub(crate) struct PendingTrace {
+pub struct PendingTrace {
     pub handle: TraceHandle,
     pub decision: FastActorDecisionV1,
     pub selected: u32,
@@ -196,7 +193,7 @@ impl Drop for TraceSlot {
     }
 }
 
-pub(crate) fn tensor_value(t: &NativeFlatDecisionTensorV2) -> Value {
+pub fn tensor_value(t: &NativeFlatDecisionTensorV2) -> Value {
     let bits = |values: &[f32]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
     json!({"float_encoding":"IEEE754 binary32 u32 bits, flattened row-major",
         "state":bits(&t.state),"object_features":bits(&t.object_features),
@@ -207,7 +204,7 @@ pub(crate) fn tensor_value(t: &NativeFlatDecisionTensorV2) -> Value {
         "action_ref_action_indices":t.action_ref_action_indices,"action_ref_node_indices":t.action_ref_node_indices})
 }
 
-pub(crate) fn runtime_identity() -> Result<Value, String> {
+pub fn runtime_identity() -> Result<Value, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let bytes = std::fs::read(&exe).map_err(|e| e.to_string())?;
     Ok(

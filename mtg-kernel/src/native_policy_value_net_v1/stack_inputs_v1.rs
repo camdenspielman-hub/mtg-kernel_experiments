@@ -1,15 +1,15 @@
 //! Separate zero-initialized per-stack-message successor, no legacy loader change.
 use super::*;
 use crate::public_stack_features_v1::{StackEncodedDecisionV1, StackFeatureRowsV1, FEATURE_WIDTH};
-pub(crate) const ARCHITECTURE: &str = "native-net8-public-stack-messages/v1";
-pub(crate) const INPUT_WIDTH: usize = FEATURE_WIDTH + 2 * HIDDEN_DIM_V1;
+pub const ARCHITECTURE: &str = "native-net8-public-stack-messages/v1";
+pub const INPUT_WIDTH: usize = FEATURE_WIDTH + 2 * HIDDEN_DIM_V1;
 
 #[derive(Clone, Debug)]
-pub(crate) struct StackInputWeightsV1 {
-    pub(crate) values: Vec<f32>,
+pub struct StackInputWeightsV1 {
+    pub values: Vec<f32>,
 }
 impl StackInputWeightsV1 {
-    pub(crate) fn new(values: Vec<f32>) -> Result<Self, NativePolicyValueErrorV1> {
+    pub fn new(values: Vec<f32>) -> Result<Self, NativePolicyValueErrorV1> {
         exact_len(
             "stack_message_weights",
             values.len(),
@@ -22,7 +22,7 @@ impl StackInputWeightsV1 {
         }
         Ok(Self { values })
     }
-    pub(crate) fn zero() -> Self {
+    pub fn zero() -> Self {
         Self {
             values: vec![0.0; HIDDEN_DIM_V1 * INPUT_WIDTH],
         }
@@ -74,13 +74,13 @@ impl StackInputWeightsV1 {
 }
 
 #[derive(Clone)]
-pub(crate) struct NativeStackInputNetV1 {
+pub struct NativeStackInputNetV1 {
     base: NativePolicyValueNetV1,
     weights: StackInputWeightsV1,
     inputs_enabled: bool,
 }
 impl NativeStackInputNetV1 {
-    pub(crate) fn new(
+    pub fn new(
         base: NativePolicyValueNetV1,
         weights: StackInputWeightsV1,
     ) -> Result<Self, NativePolicyValueErrorV1> {
@@ -91,11 +91,11 @@ impl NativeStackInputNetV1 {
             inputs_enabled: true,
         })
     }
-    pub(crate) fn with_inputs_enabled(mut self, enabled: bool) -> Self {
+    pub fn with_inputs_enabled(mut self, enabled: bool) -> Self {
         self.inputs_enabled = enabled;
         self
     }
-    pub(crate) fn forward(
+    pub fn forward(
         &self,
         decision: &StackEncodedDecisionV1,
     ) -> Result<NativePolicyValueOutputV1, NativePolicyValueErrorV1> {

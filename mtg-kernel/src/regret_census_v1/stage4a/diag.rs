@@ -174,7 +174,7 @@ fn choose_all_start(sem: &[ActionSemanticV1]) -> Option<u16> {
 
 fn full_view(s: &FastActorSessionV1, d: &FastActorDecisionV1) -> Value {
     let canon = super::tree::canon(s, *d).ok();
-    let raw = s.actor_visible_decision_v4(*d).ok();
+    let raw = s.actor_visible_decision_v4_ta1(*d).ok();
     json!({
         "canon_obs": canon.as_ref().and_then(|c| serde_json::from_slice::<Value>(&c.obs).ok()),
         "canon_menu": canon.as_ref().map(|c| c.menu.iter().map(|m| String::from_utf8_lossy(m).into_owned()).collect::<Vec<_>>()),

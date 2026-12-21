@@ -36,7 +36,7 @@ pub(crate) use identity::*;
 /// The V8 tensorizer: the V7 fill, then the include column and the pairing
 /// relation. Poisoned by its first failure, as V7 is.
 #[derive(Default)]
-pub(crate) struct NativeFlatTensorizerV8 {
+pub struct NativeFlatTensorizerV8 {
     poisoned: bool,
     v7: NativeFlatTensorizerV7,
     v7_tensor: NativeFlatDecisionTensorV2,
@@ -45,18 +45,18 @@ pub(crate) struct NativeFlatTensorizerV8 {
 
 impl NativeFlatTensorizerV8 {
     /// See `NativeFlatTensorizerV2::set_state_digest_v1`.
-    pub(crate) fn set_state_digest_v1(&mut self, on: bool) {
+    pub fn set_state_digest_v1(&mut self, on: bool) {
         self.v7.set_state_digest_v1(on);
     }
 
     /// See `NativeFlatTensorizerV2::set_action_digest_v1`.
-    pub(crate) fn set_action_digest_v1(&mut self, on: bool) {
+    pub fn set_action_digest_v1(&mut self, on: bool) {
         self.v7.set_action_digest_v1(on);
     }
 
     /// Fills `common` (196-wide action rows) and `pairing` transactionally:
     /// on an error both keep their previous decision.
-    pub(crate) fn fill(
+    pub fn fill(
         &mut self,
         decision: FlatScoringDecisionViewV4<'_>,
         common: &mut NativeFlatDecisionTensorV2,
@@ -116,7 +116,7 @@ pub(crate) fn schema_v8() -> NativeEncodedDecisionSchemaV1 {
 
 /// A V8-labeled view of FlatV8 tensors (`common` with 196-wide action rows)
 /// and their pairing relation.
-pub(crate) fn encoded_decision_view_v8<'a>(
+pub fn encoded_decision_view_v8<'a>(
     t: &'a NativeFlatDecisionTensorV2,
     pairing_node_indices: &'a [i64],
 ) -> NativeEncodedDecisionViewV1<'a> {

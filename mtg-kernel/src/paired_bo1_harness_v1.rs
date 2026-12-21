@@ -207,7 +207,7 @@ impl<'a> PairedBo1PolicyInputV1<'a> {
     }
 
     pub(crate) fn diagnostic_continuation_headroom_v1(&self) -> [u64; 2] {
-        self.session.diagnostic_remaining_headroom_v1()
+        self.session.diagnostic_remaining_headroom_v1_ta1()
     }
 
     pub(crate) fn diagnostic_continuation_state_hash_v1(&self) -> u64 {
@@ -278,7 +278,7 @@ impl<'a> PairedBo1PolicyInputV1<'a> {
         String,
     > {
         self.session
-            .human_current_decision_input_v1(self.decision, self.decision.acting_player)
+            .human_current_decision_input_v1_ta1(self.decision, self.decision.acting_player)
             .map(|(observation, actions, _)| (observation, actions))
             .map_err(|error| format!("{error:?}"))
     }
@@ -310,7 +310,7 @@ impl<'a> PairedBo1PolicyInputV1<'a> {
         String,
     > {
         self.session
-            .diagnostic_current_decision_input_v4(self.decision)
+            .diagnostic_current_decision_input_v4_ta1(self.decision)
             .map_err(|error| format!("{error:?}"))
     }
 

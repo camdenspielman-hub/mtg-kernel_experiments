@@ -108,7 +108,7 @@ fn execute(
             && initial.environment_randomization_v2() == state.environment_randomization_v2(),
         "certificate execution crossed information/randomness boundary",
     )?;
-    let headroom = s.diagnostic_remaining_headroom_v1();
+    let headroom = s.diagnostic_remaining_headroom_v1_ta1();
     counts.minimum_headroom = Some(match counts.minimum_headroom {
         None => headroom,
         Some(old) => [old[0].min(headroom[0]), old[1].min(headroom[1])],
@@ -168,7 +168,7 @@ pub(super) fn report<T: Proof>(
     trees: &[(u32, T)],
 ) -> Result<Value, String> {
     let before = s.diagnostic_state_hash();
-    let headroom = s.diagnostic_remaining_headroom_v1();
+    let headroom = s.diagnostic_remaining_headroom_v1_ta1();
     let binding = Binding::capture(s, root)?;
     let mut reports = Vec::new();
     for (index, tree) in trees {
@@ -199,7 +199,7 @@ pub(super) fn report<T: Proof>(
         );
     }
     ensure(
-        before == s.diagnostic_state_hash() && headroom == s.diagnostic_remaining_headroom_v1(),
+        before == s.diagnostic_state_hash() && headroom == s.diagnostic_remaining_headroom_v1_ta1(),
         "executor mutated original session",
     )?;
     Ok(
@@ -250,7 +250,7 @@ pub(crate) fn invariance_report(
         ),
         ("randomness", None, true),
     ] {
-        let changed = s.diagnostic_certificate_perturbed_clone_v1(library, rng)?;
+        let changed = s.diagnostic_certificate_perturbed_clone_v1_ta1(library, rng)?;
         ensure(
             visible == serde_json::to_vec(&Binding::capture(&changed, root)?).map_err(err)?,
             "certificate perturbation was actor-visible",

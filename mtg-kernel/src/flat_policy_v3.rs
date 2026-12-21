@@ -109,7 +109,7 @@ pub struct FlatScoringDecisionViewV3<'a> {
 }
 
 impl<'a> FlatScoringDecisionViewV3<'a> {
-    pub(crate) fn new(
+    pub fn new(
         common: FlatScoringDecisionViewV2<'a>,
         extensions: &'a FlatScoringExtensionsV3,
     ) -> Self {

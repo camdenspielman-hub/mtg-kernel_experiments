@@ -502,7 +502,7 @@ impl WinSearchSessionV1 for crate::rl_session::FastActorSessionV1 {
     }
 
     fn resampled_world(&self, seed: u64) -> Result<Self, String> {
-        self.census_redeterminized_clone_v1(seed)
+        self.census_redeterminized_clone_v1_ta1(seed)
     }
 }
 

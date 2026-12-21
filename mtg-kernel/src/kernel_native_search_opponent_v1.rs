@@ -254,7 +254,7 @@ impl KernelNativeSearchAuthorityV1 {
     /// the raw bytes here means a record `validate` is buggy enough to
     /// accept can still be caught by this method on its own, because the
     /// comparison never asks `validate` for an opinion at all.
-    pub(crate) fn matches_fresh_reconstruction_v1(&self) -> bool {
+    pub fn matches_fresh_reconstruction_v1(&self) -> bool {
         let Ok(reconstructed) = Self::current_with_algorithm_v1(
             &self.algorithm_identity,
             self.tier,
@@ -500,17 +500,17 @@ impl KernelNativeSearchOpponentV1 {
 /// sharing, not a fork: v1's own tests (this module's `#[cfg(test)]`)
 /// exercise the identical type unchanged.
 #[derive(Debug, Clone)]
-pub(crate) struct SearchActionStatV1 {
-    pub(crate) visits: u32,
-    pub(crate) value_sum: i64,
+pub struct SearchActionStatV1 {
+    pub visits: u32,
+    pub value_sum: i64,
     /// Multiple information-set successors may follow one action across
     /// determinizations. The vector is insertion-ordered and contains no
     /// duplicates; no hash map participates in search.
-    pub(crate) child_nodes: Vec<usize>,
+    pub child_nodes: Vec<usize>,
 }
 
 impl SearchActionStatV1 {
-    pub(crate) fn mean(&self) -> i64 {
+    pub fn mean(&self) -> i64 {
         if self.visits == 0 {
             0
         } else {
@@ -758,7 +758,7 @@ fn select_tree_action_v1(
 /// one production call site below is updated from `select_final_root_action_v1(root)`
 /// to `select_final_root_action_v1(&root.actions)`, which reads the exact
 /// same data).
-pub(crate) fn select_final_root_action_v1(
+pub fn select_final_root_action_v1(
     actions: &[SearchActionStatV1],
 ) -> Result<u32, KernelNativeSearchErrorV1> {
     let mut best = None::<(usize, u32, i64)>;
@@ -782,7 +782,7 @@ pub(crate) fn select_final_root_action_v1(
 /// `model_guided_search_prior_quantization_v1::puct_bonus_v1`'s own doc
 /// comment, which names this exact function as the unchanged core it wraps.
 /// Visibility-only change; the arithmetic is untouched.
-pub(crate) fn integer_ucb_bonus_v1(parent_visits: u32, child_visits: u32) -> u64 {
+pub fn integer_ucb_bonus_v1(parent_visits: u32, child_visits: u32) -> u64 {
     debug_assert!(child_visits > 0);
     let log_term = integer_ilog2_v1(u64::from(parent_visits) + 1) + 1;
     let radicand = 1_000_000u64
@@ -849,7 +849,7 @@ fn search_node_key_for_contract_v3(
     }
 }
 
-pub(crate) fn search_node_key_v1(
+pub fn search_node_key_v1(
     session: &FastActorSessionV1,
     decision: FastActorDecisionV1,
     remaining_depth: u16,
@@ -879,7 +879,7 @@ pub(crate) fn search_node_key_v1(
 /// `seed_domain == KERNEL_NATIVE_SEARCH_SEED_DOMAIN_V1` byte-for-byte
 /// (`validate`'s `InvalidSeedDomain` check), so this is the same domain
 /// string, not a new one. Visibility-only change; behavior is untouched.
-pub(crate) fn derive_simulation_seed_v1(
+pub fn derive_simulation_seed_v1(
     authority_digest: [u8; 32],
     decision: FastActorDecisionV1,
     simulation_ordinal: u64,
@@ -919,7 +919,7 @@ fn terminal_value_v1(
 /// -10,000 for root win, draw, or loss. The value head is never invoked
 /// here"). `model_guided_search_core_v1` reuses this exact function for
 /// natural terminals; visibility-only change, behavior untouched.
-pub(crate) fn natural_terminal_value_v1(
+pub fn natural_terminal_value_v1(
     outcome: TerminalOutcomeV1,
     root_player: PlayerId,
 ) -> Result<i32, KernelNativeSearchErrorV1> {
@@ -1286,7 +1286,7 @@ fn unbiased_index_v1(rng: &mut SplitMix64, bound: u64) -> u64 {
 /// `pub(crate)`: trivial `PlayerSeatV1` -> `PlayerId` mapping, reused by
 /// `model_guided_search_core_v1` so both algorithms agree on the identical
 /// mapping by construction rather than by copy. Visibility-only change.
-pub(crate) fn player_id_v1(player: PlayerSeatV1) -> PlayerId {
+pub fn player_id_v1(player: PlayerSeatV1) -> PlayerId {
     match player {
         PlayerSeatV1::P0 => PlayerId::P0,
         PlayerSeatV1::P1 => PlayerId::P1,
