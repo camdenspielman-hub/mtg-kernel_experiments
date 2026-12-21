@@ -21,6 +21,7 @@ use crate::async_rollout_v2::{
 use crate::fast_sampler::{
     FastCategoricalError, FastCategoricalScratch, FAST_CATEGORICAL_MAX_ACTIONS,
 };
+use crate::flat_policy_owned_facade_v1::FlatScoringOwnedBuffersPubV1;
 use crate::flat_policy_v1::{
     FlatCompletedDungeonV1, FlatContextElementKindV1, FlatContextKindV1, FlatContextPathElementV1,
     FlatDecisionBindingV1, FlatDecisionEncoderV1, FlatDecisionErrorV1, FlatDecisionV1,
@@ -28,8 +29,8 @@ use crate::flat_policy_v1::{
     FlatObjectAbilityUseV1, FlatObjectCoreV1, FlatObjectGoadV1, FlatObjectGroupV1,
     FlatObjectSourceKindV1, FlatObjectSubtypeV1, FlatPendingEffectChoiceV1,
     FlatPolicyContractDigestsV1, FlatRelationV1, FlatRelativePlayerV1, FlatScorerActionCoreV1,
-    FlatScorerActionRefV1, FlatScoringDecisionViewV1, FlatScoringOwnedBuffersV1,
-    FLAT_ACTION_REF_INTERNAL_TO_PROJECTION_V1, FLAT_ACTION_REF_PROJECTION_ROLE_MAPPING_VERSION_V1,
+    FlatScorerActionRefV1, FlatScoringDecisionViewV1, FLAT_ACTION_REF_INTERNAL_TO_PROJECTION_V1,
+    FLAT_ACTION_REF_PROJECTION_ROLE_MAPPING_VERSION_V1,
     FLAT_POLICY_CONTEXT_SUBROLE_MAPPING_VERSION_V1, FLAT_POLICY_CONTRACT_DIGESTS_V1,
     FLAT_POLICY_ENUM_MAPPING_VERSION_V1, FLAT_POLICY_FEATURE_INVENTORY_VERSION_V1,
     FLAT_POLICY_OBJECT_GROUP_MAPPING_VERSION_V1, FLAT_POLICY_RELATION_ROLE_MAPPING_VERSION_V1,
@@ -1203,7 +1204,7 @@ impl OwnedFlatScoringDecisionV1 {
     }
 
     fn scorer_view(&self) -> FlatScoringDecisionViewV1<'_> {
-        FlatScoringDecisionViewV1::new(
+        FlatScoringDecisionViewV1::new_pub(
             &self.decision.globals,
             active_prefix(&self.objects, self.decision.active_object_count),
             active_prefix(&self.relations, self.decision.active_relation_count),
@@ -2417,10 +2418,10 @@ fn encode_packet(
     encoder: &mut FlatDecisionEncoderV1,
     mut packet: OwnedFlatScoringDecisionV1,
 ) -> Result<ValidatedOwnedFlatScoringDecisionV1, FlatDecisionErrorV1> {
-    let decision = session.encode_current_flat_scoring_decision_owned_v1(
+    let decision = session.encode_current_flat_scoring_decision_owned_pub_v1(
         expected,
         encoder,
-        &mut FlatScoringOwnedBuffersV1 {
+        &mut FlatScoringOwnedBuffersPubV1 {
             objects: &mut packet.objects,
             relations: &mut packet.relations,
             object_subtypes: &mut packet.object_subtypes,

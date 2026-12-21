@@ -353,24 +353,24 @@ impl<'a> PairedBo1PolicyInputV1<'a> {
     pub(crate) fn encode_scoring_owned_v3(
         &self,
         encoder: &mut crate::flat_policy_v3::FlatDecisionEncoderV3,
-        buffers: &mut crate::flat_policy_v2::FlatScoringOwnedBuffersV2<'_>,
+        buffers: &mut crate::flat_policy_owned_facade_v1::FlatScoringOwnedBuffersPubV2<'_>,
     ) -> Result<crate::flat_policy_v3::FlatDecisionV3, crate::flat_policy_v2::FlatDecisionErrorV2>
     {
         self.session
-            .encode_current_flat_scoring_decision_owned_v3(self.decision, encoder, buffers)
+            .encode_current_flat_scoring_decision_owned_pub_v3(self.decision, encoder, buffers)
     }
 
     #[cfg(any(test, feature = "experimental-burn-net8-packed-cuda-v1"))]
     pub(crate) fn encode_scoring_v3_spell_target_adapter_v1(
         &self,
         encoder: &mut crate::flat_policy_v3::FlatDecisionEncoderV3,
-        buffers: &mut crate::flat_policy_v2::FlatScoringOwnedBuffersV2<'_>,
+        buffers: &mut crate::flat_policy_owned_facade_v1::FlatScoringOwnedBuffersPubV2<'_>,
     ) -> Result<
         (crate::flat_policy_v3::FlatDecisionV3, bool),
         crate::flat_policy_v2::FlatDecisionErrorV2,
     > {
         self.session
-            .encode_v3_spell_target_adapter_v1(self.decision, encoder, buffers)
+            .encode_v3_spell_target_adapter_pub_v1(self.decision, encoder, buffers)
     }
 
     /// V4 sibling of `encode_scoring_owned_v3`, for a policy whose
@@ -378,21 +378,21 @@ impl<'a> PairedBo1PolicyInputV1<'a> {
     pub(crate) fn encode_scoring_owned_v4(
         &self,
         encoder: &mut crate::flat_policy_v4::FlatDecisionEncoderV4,
-        buffers: &mut crate::flat_policy_v2::FlatScoringOwnedBuffersV2<'_>,
+        buffers: &mut crate::flat_policy_owned_facade_v1::FlatScoringOwnedBuffersPubV2<'_>,
     ) -> Result<crate::flat_policy_v4::FlatDecisionV4, crate::flat_policy_v2::FlatDecisionErrorV2>
     {
         self.session
-            .encode_current_flat_scoring_decision_owned_v4(self.decision, encoder, buffers)
+            .encode_current_flat_scoring_decision_owned_pub_v4(self.decision, encoder, buffers)
     }
 
     pub(crate) fn encode_scoring_owned_v2(
         &self,
         encoder: &mut crate::flat_policy_v2::FlatDecisionEncoderV2,
-        buffers: &mut crate::flat_policy_v2::FlatScoringOwnedBuffersV2<'_>,
+        buffers: &mut crate::flat_policy_owned_facade_v1::FlatScoringOwnedBuffersPubV2<'_>,
     ) -> Result<crate::flat_policy_v2::FlatDecisionV2, crate::flat_policy_v2::FlatDecisionErrorV2>
     {
         self.session
-            .encode_current_flat_scoring_decision_owned_v2(self.decision, encoder, buffers)
+            .encode_current_flat_scoring_decision_owned_pub_v2(self.decision, encoder, buffers)
     }
 }
 

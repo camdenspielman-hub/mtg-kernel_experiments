@@ -1,0 +1,54 @@
+//! The Windows production build capture, included once in the engine crate.
+//!
+//! build.rs generates `$OUT_DIR/native_store_build_capture_v1.rs` for this crate. The capture
+//! guard (`native_store_production_capture_v2`, compiled by mtg-kernel-train) reads the values
+//! through these constants, so the generated file is included, and its values tracked, in one
+//! crate only.
+
+mod generated {
+    include!(concat!(
+        env!("OUT_DIR"),
+        "/native_store_build_capture_v1.rs"
+    ));
+}
+
+pub const NATIVE_STORE_BUILD_CARGO_LOCK_SHA256_V1: &str =
+    generated::NATIVE_STORE_BUILD_CARGO_LOCK_SHA256_V1;
+pub const NATIVE_STORE_BUILD_CRATE_MANIFEST_SHA256_V1: &str =
+    generated::NATIVE_STORE_BUILD_CRATE_MANIFEST_SHA256_V1;
+pub const NATIVE_STORE_BUILD_ENABLED_FEATURES_V1: &[&str] =
+    generated::NATIVE_STORE_BUILD_ENABLED_FEATURES_V1;
+pub const NATIVE_STORE_BUILD_HOST_TRIPLE_V1: &str = generated::NATIVE_STORE_BUILD_HOST_TRIPLE_V1;
+pub const NATIVE_STORE_BUILD_LLVM_VERSION_V1: &str = generated::NATIVE_STORE_BUILD_LLVM_VERSION_V1;
+pub const NATIVE_STORE_BUILD_PACKAGE_NAME_V1: &str = generated::NATIVE_STORE_BUILD_PACKAGE_NAME_V1;
+pub const NATIVE_STORE_BUILD_PACKAGE_VERSION_V1: &str =
+    generated::NATIVE_STORE_BUILD_PACKAGE_VERSION_V1;
+pub const NATIVE_STORE_BUILD_PROFILE_V1: &str = generated::NATIVE_STORE_BUILD_PROFILE_V1;
+pub const NATIVE_STORE_BUILD_RUSTC_COMMIT_DATE_V1: &str =
+    generated::NATIVE_STORE_BUILD_RUSTC_COMMIT_DATE_V1;
+pub const NATIVE_STORE_BUILD_RUSTC_COMMIT_HASH_V1: &str =
+    generated::NATIVE_STORE_BUILD_RUSTC_COMMIT_HASH_V1;
+pub const NATIVE_STORE_BUILD_RUSTC_RELEASE_V1: &str =
+    generated::NATIVE_STORE_BUILD_RUSTC_RELEASE_V1;
+pub const NATIVE_STORE_BUILD_RUSTC_VERBOSE_VERSION_LINE_ENDING_V1: &str =
+    generated::NATIVE_STORE_BUILD_RUSTC_VERBOSE_VERSION_LINE_ENDING_V1;
+pub const NATIVE_STORE_BUILD_RUSTC_VERBOSE_VERSION_SHA256_V1: &str =
+    generated::NATIVE_STORE_BUILD_RUSTC_VERBOSE_VERSION_SHA256_V1;
+pub const NATIVE_STORE_BUILD_SOURCE_GIT_COMMIT_V1: &str =
+    generated::NATIVE_STORE_BUILD_SOURCE_GIT_COMMIT_V1;
+pub const NATIVE_STORE_BUILD_SOURCE_GIT_STATUS_SHA256_V1: &str =
+    generated::NATIVE_STORE_BUILD_SOURCE_GIT_STATUS_SHA256_V1;
+pub const NATIVE_STORE_BUILD_SOURCE_TREE_RECIPE_BYTE_COUNT_V1: u64 =
+    generated::NATIVE_STORE_BUILD_SOURCE_TREE_RECIPE_BYTE_COUNT_V1;
+pub const NATIVE_STORE_BUILD_SOURCE_TREE_RECIPE_IDENTITY_V1: &str =
+    generated::NATIVE_STORE_BUILD_SOURCE_TREE_RECIPE_IDENTITY_V1;
+pub const NATIVE_STORE_BUILD_SOURCE_TREE_RECIPE_SHA256_V1: &str =
+    generated::NATIVE_STORE_BUILD_SOURCE_TREE_RECIPE_SHA256_V1;
+pub const NATIVE_STORE_BUILD_SOURCE_TREE_SHA256_V1: &str =
+    generated::NATIVE_STORE_BUILD_SOURCE_TREE_SHA256_V1;
+pub const NATIVE_STORE_BUILD_SOURCE_WORKTREE_CLEAN_V1: bool =
+    generated::NATIVE_STORE_BUILD_SOURCE_WORKTREE_CLEAN_V1;
+pub const NATIVE_STORE_BUILD_TARGET_TRIPLE_V1: &str =
+    generated::NATIVE_STORE_BUILD_TARGET_TRIPLE_V1;
+pub const NATIVE_STORE_BUILD_WORKSPACE_MANIFEST_SHA256_V1: &str =
+    generated::NATIVE_STORE_BUILD_WORKSPACE_MANIFEST_SHA256_V1;

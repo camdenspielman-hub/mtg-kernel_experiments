@@ -60,7 +60,7 @@ impl<'a> V4SearchLeafEvaluatorV1<'a> {
         let mut encoder = FlatDecisionEncoderV4::default();
         let mut owned = OwnedScoringV1::default();
         let encoded = session
-            .encode_current_flat_scoring_decision_owned_v4(
+            .encode_current_flat_scoring_decision_owned_pub_v4(
                 decision,
                 &mut encoder,
                 &mut owned.buffers(),
@@ -1083,7 +1083,7 @@ mod tests {
             };
             let mut owned = OwnedScoringV1::default();
             let encoded = s
-                .encode_current_flat_scoring_decision_owned_v4(
+                .encode_current_flat_scoring_decision_owned_pub_v4(
                     d,
                     &mut FlatDecisionEncoderV4::default(),
                     &mut owned.buffers(),

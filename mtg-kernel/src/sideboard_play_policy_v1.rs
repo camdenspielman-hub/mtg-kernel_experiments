@@ -15,11 +15,12 @@ use crate::fast_sampler::{
     FAST_CATEGORICAL_SAMPLER_VERSION, WIDE_CATEGORICAL_MAX_ACTIONS_V1,
     WIDE_CATEGORICAL_SAMPLER_VERSION_V1,
 };
+use crate::flat_policy_owned_facade_v1::FlatScoringOwnedBuffersPubV2;
 use crate::flat_policy_v2::{
     FlatCompletedDungeonV2, FlatContextPathElementV2, FlatDecisionEncoderV2, FlatDecisionErrorV2,
     FlatEffectSubtypeChangeV2, FlatGlobalsV2, FlatObjectAbilityUseV2, FlatObjectCoreV2,
     FlatObjectGoadV2, FlatObjectSubtypeV2, FlatRelationV2, FlatScorerActionCoreV2,
-    FlatScorerActionRefV2, FlatScoringDecisionViewV2, FlatScoringOwnedBuffersV2,
+    FlatScorerActionRefV2, FlatScoringDecisionViewV2,
 };
 use crate::flat_policy_v3::{
     FlatDecisionEncoderV3, FlatScoringDecisionViewV3, FlatScoringExtensionsV3,
@@ -2848,7 +2849,7 @@ impl FrozenPlayPolicyV1 {
             let span =
                 crate::search_profile_v1::span(crate::search_profile_v1::Bucket::PolicyEncode);
             let encoded = session
-                .encode_current_flat_scoring_decision_owned_v3(
+                .encode_current_flat_scoring_decision_owned_pub_v3(
                     decision,
                     &mut successor.encoder,
                     &mut self.owned.buffers(),
@@ -2865,7 +2866,7 @@ impl FrozenPlayPolicyV1 {
             let span =
                 crate::search_profile_v1::span(crate::search_profile_v1::Bucket::PolicyEncode);
             let encoded = session
-                .encode_current_flat_scoring_decision_owned_v9(
+                .encode_current_flat_scoring_decision_owned_pub_v9(
                     decision,
                     &mut fresh.encoder,
                     &mut self.owned.buffers(),
@@ -2896,7 +2897,7 @@ impl FrozenPlayPolicyV1 {
             let span =
                 crate::search_profile_v1::span(crate::search_profile_v1::Bucket::PolicyEncode);
             let encoded = session
-                .encode_current_flat_scoring_decision_owned_v4(
+                .encode_current_flat_scoring_decision_owned_pub_v4(
                     decision,
                     &mut fresh.encoder,
                     &mut self.owned.buffers(),
@@ -2911,7 +2912,7 @@ impl FrozenPlayPolicyV1 {
         }
         let span = crate::search_profile_v1::span(crate::search_profile_v1::Bucket::PolicyEncode);
         let encoded = session
-            .encode_current_flat_scoring_decision_owned_v2(
+            .encode_current_flat_scoring_decision_owned_pub_v2(
                 decision,
                 &mut self.encoder,
                 &mut self.owned.buffers(),
@@ -2938,7 +2939,7 @@ impl FrozenPlayPolicyV1 {
         successor.tensorizer.set_action_digest_v1(action_digest);
         let t0 = Instant::now();
         let encoded = session
-            .encode_current_flat_scoring_decision_owned_v3(
+            .encode_current_flat_scoring_decision_owned_pub_v3(
                 decision,
                 &mut successor.encoder,
                 &mut self.owned.buffers(),
@@ -4261,8 +4262,8 @@ struct OwnedScoringV1 {
 }
 
 impl OwnedScoringV1 {
-    fn buffers(&mut self) -> FlatScoringOwnedBuffersV2<'_> {
-        FlatScoringOwnedBuffersV2 {
+    fn buffers(&mut self) -> FlatScoringOwnedBuffersPubV2<'_> {
+        FlatScoringOwnedBuffersPubV2 {
             objects: &mut self.objects,
             relations: &mut self.relations,
             object_subtypes: &mut self.object_subtypes,
@@ -4276,7 +4277,7 @@ impl OwnedScoringV1 {
         }
     }
     fn view(&self) -> FlatScoringDecisionViewV2<'_> {
-        FlatScoringDecisionViewV2::new(
+        FlatScoringDecisionViewV2::new_pub(
             &self.globals,
             &self.objects,
             &self.relations,
@@ -5199,10 +5200,10 @@ mod tests {
             let mut actions = Vec::new();
             let mut action_refs = Vec::new();
             session
-                .encode_current_flat_scoring_decision_owned_v3(
+                .encode_current_flat_scoring_decision_owned_pub_v3(
                     expected,
                     &mut encoder,
-                    &mut FlatScoringOwnedBuffersV2 {
+                    &mut FlatScoringOwnedBuffersPubV2 {
                         objects: &mut objects,
                         relations: &mut relations,
                         object_subtypes: &mut object_subtypes,

@@ -8,6 +8,7 @@ use crate::async_flat_scored_rollout_v1::{
     FlatScoredTrajectoryObserverCore, RoundDecisionCore,
 };
 use crate::async_rollout_v2::AsyncRolloutConfigV2;
+use crate::flat_policy_owned_facade_v1::FlatScoringOwnedBuffersPubV2;
 use crate::flat_policy_v2::*;
 use crate::flat_policy_v4::{FlatDecisionEncoderV4, FlatDecisionV4};
 pub use crate::flat_policy_v4::{
@@ -108,7 +109,7 @@ impl Packet {
     fn view(&self) -> NativeSearchDecisionViewV3<'_> {
         let decision = self.decision.as_ref().expect("validated V4 packet");
         NativeSearchDecisionViewV3::new(
-            FlatScoringDecisionViewV2::new(
+            FlatScoringDecisionViewV2::new_pub(
                 &decision.globals,
                 &self.objects,
                 &self.relations,
@@ -171,10 +172,10 @@ impl FlatScoredFamilyCore for Family {
     ) -> Result<Packet, ()> {
         packet.decision = Some(
             session
-                .encode_current_flat_scoring_decision_owned_v4(
+                .encode_current_flat_scoring_decision_owned_pub_v4(
                     expected,
                     encoder,
-                    &mut FlatScoringOwnedBuffersV2 {
+                    &mut FlatScoringOwnedBuffersPubV2 {
                         objects: &mut packet.objects,
                         relations: &mut packet.relations,
                         object_subtypes: &mut packet.object_subtypes,

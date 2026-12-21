@@ -5,11 +5,11 @@
 
 use crate::agent_bridge_v1::seat_str_v1;
 use crate::card_def::KERNEL_CARDDB_HASH;
+use crate::flat_policy_owned_facade_v1::FlatScoringOwnedBuffersPubV2;
 use crate::flat_policy_v2::{
     FlatCompletedDungeonV2, FlatContextPathElementV2, FlatEffectSubtypeChangeV2,
     FlatObjectAbilityUseV2, FlatObjectCoreV2, FlatObjectGoadV2, FlatObjectSubtypeV2,
     FlatRelationV2, FlatScorerActionCoreV2, FlatScorerActionRefV2, FlatScoringDecisionViewV2,
-    FlatScoringOwnedBuffersV2,
 };
 use crate::flat_policy_v4::{FlatDecisionEncoderV4, FlatScoringDecisionViewV4};
 use crate::native_flat_tensorizer_v4::{
@@ -103,10 +103,10 @@ pub(crate) fn encode_flat_v4_tensor_v1(
         action_refs,
     } = scratch;
     let decision = fast
-        .encode_current_flat_scoring_decision_owned_v4(
+        .encode_current_flat_scoring_decision_owned_pub_v4(
             expected,
             encoder,
-            &mut FlatScoringOwnedBuffersV2 {
+            &mut FlatScoringOwnedBuffersPubV2 {
                 objects,
                 relations,
                 object_subtypes,
@@ -121,7 +121,7 @@ pub(crate) fn encode_flat_v4_tensor_v1(
         )
         .map_err(|error| FlatV4EncodeErrorV1::Encode(format!("{error:?}")))?;
     let view = FlatScoringDecisionViewV4::new(
-        FlatScoringDecisionViewV2::new(
+        FlatScoringDecisionViewV2::new_pub(
             &decision.globals,
             objects,
             relations,

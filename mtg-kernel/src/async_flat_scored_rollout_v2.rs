@@ -21,13 +21,13 @@ use crate::async_rollout_v2::{
     AsyncRolloutConfigV2, ASYNC_ROLLOUT_MAX_SESSIONS_PER_WORKER_V2, ASYNC_ROLLOUT_MAX_WORKERS_V2,
 };
 use crate::fast_sampler::{FastCategoricalError, FAST_CATEGORICAL_MAX_ACTIONS};
+use crate::flat_policy_owned_facade_v1::FlatScoringOwnedBuffersPubV2;
 use crate::flat_policy_v2::{
     FlatCompletedDungeonV2, FlatContextPathElementV2, FlatDecisionBindingV2, FlatDecisionEncoderV2,
     FlatDecisionV2, FlatEffectSubtypeChangeV2, FlatObjectAbilityUseV2, FlatObjectCoreV2,
     FlatObjectGoadV2, FlatObjectSubtypeV2, FlatPolicyContractDigestsV2, FlatRelationPayloadV2,
     FlatRelationV2, FlatScorerActionCoreV2, FlatScorerActionRefV2, FlatScoringDecisionViewV2,
-    FlatScoringOwnedBuffersV2, FLAT_ACTION_REF_INTERNAL_TO_PROJECTION_V2,
-    FLAT_ACTION_REF_PROJECTION_ROLE_MAPPING_VERSION_V2,
+    FLAT_ACTION_REF_INTERNAL_TO_PROJECTION_V2, FLAT_ACTION_REF_PROJECTION_ROLE_MAPPING_VERSION_V2,
     FLAT_POLICY_CONTEXT_SUBROLE_MAPPING_VERSION_V2, FLAT_POLICY_CONTRACT_DIGESTS_V2,
     FLAT_POLICY_ENUM_MAPPING_VERSION_V2, FLAT_POLICY_FEATURE_INVENTORY_VERSION_V2,
     FLAT_POLICY_OBJECT_GROUP_MAPPING_VERSION_V2, FLAT_POLICY_RELATION_ROLE_MAPPING_VERSION_V2,
@@ -590,7 +590,7 @@ impl OwnedFlatScoringDecisionV2 {
     }
 
     fn scorer_view(&self) -> FlatScoringDecisionViewV2<'_> {
-        FlatScoringDecisionViewV2::new(
+        FlatScoringDecisionViewV2::new_pub(
             &self.decision.globals,
             active_prefix(&self.objects, self.decision.active_object_count),
             active_prefix(&self.relations, self.decision.active_relation_count),
@@ -849,10 +849,10 @@ impl FlatScoredFamilyCore for FlatScoredFamilyV2 {
             &crate::native_flat_tensorizer_v2::cost_profile_v1::PACKET,
         );
         let decision = session
-            .encode_current_flat_scoring_decision_owned_v2(
+            .encode_current_flat_scoring_decision_owned_pub_v2(
                 expected,
                 encoder,
-                &mut FlatScoringOwnedBuffersV2 {
+                &mut FlatScoringOwnedBuffersPubV2 {
                     objects: &mut packet.objects,
                     relations: &mut packet.relations,
                     object_subtypes: &mut packet.object_subtypes,

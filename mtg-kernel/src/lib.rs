@@ -1384,3 +1384,17 @@ pub mod niv_consumer_v1;
 /// and the crate-local compiler environment), for code that mtg-kernel-train compiles.
 #[doc(hidden)]
 pub mod build_env_v1;
+
+/// Pub mirrors of the crate-private flat_policy_v1/v2 owned-buffer bridge, for mtg-kernel-train.
+#[doc(hidden)]
+pub mod flat_policy_owned_facade_v1;
+// The production build capture, included once here; `native_store_production_capture_v2` reads it.
+#[cfg(all(
+    feature = "native-training-store-v2-production",
+    target_os = "windows",
+    target_env = "msvc",
+    any(target_arch = "x86_64", target_arch = "aarch64"),
+    not(debug_assertions)
+))]
+#[doc(hidden)]
+pub mod native_store_build_capture_export_v1;

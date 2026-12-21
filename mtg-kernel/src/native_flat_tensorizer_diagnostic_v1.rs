@@ -4,11 +4,12 @@
 //! the Python-authoritative full-feature golden. This module deliberately
 //! exposes only an opaque repeated-run harness behind an opt-in feature.
 
+use crate::flat_policy_owned_facade_v1::FlatScoringOwnedBuffersPubV2;
 use crate::flat_policy_v2::{
     FlatCompletedDungeonV2, FlatContextPathElementV2, FlatDecisionEncoderV2,
     FlatEffectSubtypeChangeV2, FlatGlobalsV2, FlatObjectAbilityUseV2, FlatObjectCoreV2,
     FlatObjectGoadV2, FlatObjectSubtypeV2, FlatRelationV2, FlatScorerActionCoreV2,
-    FlatScorerActionRefV2, FlatScoringDecisionViewV2, FlatScoringOwnedBuffersV2,
+    FlatScorerActionRefV2, FlatScoringDecisionViewV2,
 };
 use crate::native_flat_tensorizer_v2::{NativeFlatDecisionTensorV2, NativeFlatTensorizerV2};
 use crate::rl_session::{FastActorResponseV1, FastActorSessionV1};
@@ -71,10 +72,10 @@ impl OwnedScoringDecisionV2 {
             action_refs: Vec::new(),
         };
         let encoded = session
-            .encode_current_flat_scoring_decision_owned_v2(
+            .encode_current_flat_scoring_decision_owned_pub_v2(
                 expected,
                 &mut encoder,
-                &mut FlatScoringOwnedBuffersV2 {
+                &mut FlatScoringOwnedBuffersPubV2 {
                     objects: &mut owned.objects,
                     relations: &mut owned.relations,
                     object_subtypes: &mut owned.object_subtypes,
@@ -93,7 +94,7 @@ impl OwnedScoringDecisionV2 {
     }
 
     fn view(&self) -> FlatScoringDecisionViewV2<'_> {
-        FlatScoringDecisionViewV2::new(
+        FlatScoringDecisionViewV2::new_pub(
             &self.globals,
             &self.objects,
             &self.relations,

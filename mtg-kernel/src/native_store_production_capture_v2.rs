@@ -42,12 +42,7 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::AsRawHandle;
 use std::path::{Component, Path, PathBuf};
 
-mod build_capture {
-    include!(concat!(
-        env!("OUT_DIR"),
-        "/native_store_build_capture_v1.rs"
-    ));
-}
+use crate::native_store_build_capture_export_v1 as build_capture;
 
 const EMPTY_SHA256: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 const FILE_SHARE_READ: u32 = 0x0000_0001;

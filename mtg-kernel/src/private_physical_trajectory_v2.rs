@@ -42,7 +42,7 @@ pub(crate) struct FlatOwnedScoringInputsV2 {
 
 impl FlatOwnedScoringInputsV2 {
     pub(crate) fn scoring_view_v2(&self) -> FlatScoringDecisionViewV2<'_> {
-        FlatScoringDecisionViewV2::new(
+        FlatScoringDecisionViewV2::new_pub(
             &self.globals,
             &self.objects,
             &self.relations,

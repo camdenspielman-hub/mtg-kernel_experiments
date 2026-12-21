@@ -1,4 +1,5 @@
 //! Bounded recorded-action reconstruction. No model or sampler is instantiated.
+use crate::flat_policy_owned_facade_v1::FlatScoringOwnedBuffersPubV2;
 use crate::flat_policy_v2::*;
 use crate::flat_policy_v4::{FlatDecisionEncoderV4, FlatScoringDecisionViewV4};
 use crate::human_bo3_v1::{HumanActionRequestV1, HumanDecisionProjectorV1};
@@ -544,10 +545,10 @@ fn capture(session: &FastActorSessionV1) -> Result<(Value, Value), String> {
     };
     let mut b = Buffers::default();
     let encoded = session
-        .encode_current_flat_scoring_decision_owned_v4(
+        .encode_current_flat_scoring_decision_owned_pub_v4(
             current,
             &mut FlatDecisionEncoderV4::default(),
-            &mut FlatScoringOwnedBuffersV2 {
+            &mut FlatScoringOwnedBuffersPubV2 {
                 objects: &mut b.objects,
                 relations: &mut b.relations,
                 object_subtypes: &mut b.subtypes,
@@ -561,7 +562,7 @@ fn capture(session: &FastActorSessionV1) -> Result<(Value, Value), String> {
             },
         )
         .map_err(|e| format!("live V4 encode: {e:?}"))?;
-    let common = FlatScoringDecisionViewV2::new(
+    let common = FlatScoringDecisionViewV2::new_pub(
         &encoded.globals,
         &b.objects,
         &b.relations,
